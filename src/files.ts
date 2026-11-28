@@ -6,7 +6,7 @@ import { askModelKind, openGenDialog } from './generators/dialog';
 import { getGenerator } from './generators/index';
 import { cutsThrough, IDENT, Layer, Mat, mul, Obj, pageName, TextShape, visibleLeaves, PALETTE, type ImageShape } from './model';
 import { boundsOf, subsToD, shapeSubs, textLayout, textOutline } from './geom';
-import { assetImage, assetRgba, assetUrl, flipImageV, hashId, imageRasterGeometry, outputGrid, processedPng, processImage, processImageAsync, readDpi, registerAsset } from './images';
+import { assetImage, assetRgba, assetUrl, flipImageV, hashId, maskImageData, imageRasterGeometry, outputGrid, processedPng, processImage, processImageAsync, readDpi, registerAsset } from './images';
 import { DEFAULT_IMAGE_MAX_PIXELS, rasterizeImage, resolveImageRasterGeometry } from './imageRaster';
 import { convertLbrn, cutOrderGroupOverride, finishLbrnTexts, isLbrn, LbrnResult, loadCutOrderApply, TextMeasure } from './lbrn';
 import { loadedFont, loadFont, textGlyphRuns, textToSubs } from './fonts';
@@ -115,7 +115,7 @@ async function measureText(t: TextShape): Promise<TextMeasure> {
 /** Aus LightBurn-Projekt (.lbrn2) ein KizamuBeam-Projekt (JSON) machen; Hinweise für die Statusleiste */
 async function lbrnProjectJson(ed: Editor, text: string): Promise<{ json: string; notes: string[]; cutOrder: LbrnResult['cutOrder'] }> {
   const bed = { ...ed.doc.bed };
-  const r = await convertLbrn(text, { bedH: bed.h, assetId: hashId, flipImage: flipImageV });
+  const r = await convertLbrn(text, { bedH: bed.h, assetId: hashId, flipImage: flipImageV, maskImage: maskImageData });
   await finishLbrnTexts(r, measureText);
   if (r.notes.length) for (const o of r.objs) o.importNote = r.notes.join(' ');
   const doc: Record<string, unknown> = { version: 2, bed, pages: [{ name: pageName(0), objs: r.objs }], page: 0, layers: r.layers, assets: r.assets };
@@ -740,7 +740,7 @@ async function parseFile(name: string, bytes: Uint8Array, bedH: () => number, be
   }
   const head = new TextDecoder().decode(bytes.slice(0, 512)).trimStart();
   if (ext === 'lbrn2' || ext === 'lbrn' || isLbrn(head)) {
-    const res = await convertLbrn(new TextDecoder().decode(bytes), { bedH: bedH(), assetId: hashId, flipImage: flipImageV });
+    const res = await convertLbrn(new TextDecoder().decode(bytes), { bedH: bedH(), assetId: hashId, flipImage: flipImageV, maskImage: maskImageData });
     await finishLbrnTexts(res, measureText);
     return { kind: 'lbrn', res };
   }

@@ -339,6 +339,65 @@ await test('Bild ohne Spiegelfunktion: Matrix spiegelt', async () => {
   assert.ok(apply(im.m, 15, 0).y > apply(im.m, 15, 20).y);
 });
 
+const MASKED = `<?xml version="1.0" encoding="UTF-8"?>
+<LightBurnProject AppVersion="2.1.03" FormatVersion="1">
+    <Shape Type="Bitmap" CutIndex="1" W="30" H="20" File="C:/Bilder/muenze.png" ShapeID="1" MaskID="2" Data="${PNG}">
+        <XForm>1 0 0 1 100 100</XForm>
+    </Shape>
+    <Shape Type="Ellipse" CutIndex="0" Rx="15" Ry="10" ShapeID="2" UsedByID="1">
+        <XForm>1 0 0 1 100 100</XForm>
+    </Shape>
+    <Shape Type="Bitmap" CutIndex="1" W="30" H="20" File="C:/Bilder/muenze.png">
+        <XForm>1 0 0 1 200 100</XForm>
+    </Shape>
+</LightBurnProject>
+`;
+
+await test('Bild ohne Daten nutzt die Daten eines früheren Bildes mit derselben Datei', async () => {
+  const r = await convertLbrn(MASKED, { bedH: BED, assetId: async (u) => 'id' + u.length });
+  const ims = r.objs.filter((o) => o.shape.kind === 'image');
+  assert.equal(ims.length, 2);
+  const [a, b] = ims.map((o) => (o.shape.kind === 'image' ? o.shape : null)!);
+  assert.equal(a.asset, b.asset);
+  assert.equal(b.pxW, 3);
+  assert.equal(b.name, 'muenze.png');
+  assert.ok(!r.notes.some((n) => n.includes('lesen')));
+});
+
+await test('Bildmaske wird in die Bilddaten eingerechnet, die Maskenform entfernt', async () => {
+  const calls: { url: string; subs: import('../src/model').SubPath[] }[] = [];
+  const r = await convertLbrn(MASKED, {
+    bedH: BED,
+    assetId: async (u) => (u === 'data:masked' ? 'masked' : 'id' + u.length),
+    flipImage: async (u) => u,
+    maskImage: async (url, subs) => (calls.push({ url, subs }), 'data:masked'),
+  });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.startsWith('data:image/png;base64,'));
+  // Die Ellipse deckt das ganze Bild (3 × 2 Bildpunkte) ab: Kontur von 0…3 × 0…2
+  const xs = calls[0].subs.flatMap((sp) => sp.nodes.map((n) => n.x)),
+    ys = calls[0].subs.flatMap((sp) => sp.nodes.map((n) => n.y));
+  near(Math.min(...xs), 0, 1e-6);
+  near(Math.max(...xs), 3, 1e-6);
+  near(Math.min(...ys), 0, 1e-6);
+  near(Math.max(...ys), 2, 1e-6);
+  assert.ok(calls[0].subs.every((sp) => sp.closed));
+  // Ellipse weg, maskiertes Bild mit neuen Daten, das Kopierte behält die Originaldaten
+  assert.ok(!r.objs.some((o) => o.shape.kind === 'ellipse'));
+  const ims = r.objs.map((o) => (o.shape.kind === 'image' ? o.shape : null)).filter((x) => x);
+  assert.equal(ims.length, 2);
+  assert.equal(ims[0]!.asset, 'masked');
+  assert.notEqual(ims[1]!.asset, 'masked');
+  assert.deepEqual(Object.keys(r.assets).sort(), [ims[1]!.asset, 'masked'].sort());
+  assert.ok(r.notes.some((n) => n.includes('Bildmaske angewendet')));
+});
+
+await test('Bildmaske ohne Maskenfunktion: Bild bleibt, Maskenform bleibt, Hinweis', async () => {
+  const r = await convertLbrn(MASKED, { bedH: BED, assetId: async (u) => 'id' + u.length });
+  assert.ok(r.objs.some((o) => o.shape.kind === 'ellipse'));
+  assert.ok(r.notes.some((n) => n.includes('ließ sich nicht anwenden')));
+});
+
 await test('Notizen und variabler Text', async () => {
   const r = await conv();
   assert.equal(r.projectNotes, 'Pappel 3 mm\nFokus 2 mm tiefer');

@@ -6127,5 +6127,9 @@
   "Zeiten berechnen": "Calculate times",
   "Eigener Ablauf, {n} Schritt": "Own laser job, {n} step",
   "Eigener Ablauf, {n} Schritte": "Own laser job, {n} steps",
-  "Laser-Ablauf …": "Laser job …"
+  "Laser-Ablauf …": "Laser job …",
+  "{n} Bildmaske angewendet, die Maskenform wurde entfernt.": "{n} image mask applied, the mask shape was removed.",
+  "{n} Bildmasken angewendet, die Maskenformen wurden entfernt.": "{n} image masks applied, the mask shapes were removed.",
+  "{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.": "{n} image mask could not be applied, the image is not clipped.",
+  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} image masks could not be applied, the images are not clipped."
 }
