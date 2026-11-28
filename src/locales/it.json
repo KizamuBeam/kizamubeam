@@ -6015,5 +6015,22 @@
   "Letzte Export-Einstellungen merken": "Ricorda le ultime impostazioni di esportazione",
   "Der Export-Dialog startet mit den zuletzt benutzten Einstellungen. Titel, Thema und Stichwörter gelten immer nur für einen Export.": "La finestra di esportazione parte con le ultime impostazioni usate. Titolo, oggetto e parole chiave valgono solo per una esportazione.",
   "Export-Einstellungen zurücksetzen": "Reimposta impostazioni di esportazione",
-  "Vergisst die gemerkten Einstellungen; der nächste Export startet mit den Standardwerten.": "Dimentica le impostazioni memorizzate; la prossima esportazione parte con i valori predefiniti."
+  "Vergisst die gemerkten Einstellungen; der nächste Export startet mit den Standardwerten.": "Dimentica le impostazioni memorizzate; la prossima esportazione parte con i valori predefiniti.",
+  "Alle Teile wieder einblenden, undurchsichtig zeigen und an ihren Platz in der Baugruppe setzen": "Mostra di nuovo tutte le parti, opache e al loro posto nell'assieme",
+  "Anordnung zurücksetzen": "Ripristina disposizione",
+  "Baugruppe": "Assieme",
+  "{deg}° um {axis}": "{deg}° attorno a {axis}",
+  "Transparent": "Trasparente",
+  "Mit der Maus drehen": "Ruota con il mouse",
+  "Umdrehen (180° um X)": "Capovolgi (180° attorno a X)",
+  "Nur dieses Teil zeigen": "Mostra solo questa parte",
+  "Nur diese Baugruppe zeigen": "Mostra solo questo assieme",
+  "Lage zurücksetzen": "Ripristina posizione",
+  "Ganze Baugruppe: {name}": "Intero assieme: {name}",
+  "Alle einblenden": "Mostra tutto",
+  "Verschieben entlang {axis}: {d}": "Sposta lungo {axis}: {d}",
+  "Verschieben: {d}": "Sposta: {d}",
+  "Klick setzt, Esc bricht ab, X/Y/Z sperrt die Achse, Umschalt: ganze mm": "Clic posiziona, Esc annulla, X/Y/Z blocca l'asse, Maiusc: mm interi",
+  "Drehen um {axis}: {d}": "Ruota attorno a {axis}: {d}",
+  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic posiziona, Esc annulla, X/Y/Z sceglie l'asse, Maiusc: passi di 15°"
 }
