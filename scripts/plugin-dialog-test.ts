@@ -67,7 +67,7 @@ await test('schema v1: sections are translated, advanced wins, a newer dialog sc
   assert.equal(g.schema[4].advanced, true);
   assert.equal(g.schema[2].options[1][1], 'Sliding');
   g.dispose();
-  assert.throws(() => manifest(TRAY, { dialog: { version: 7 } }), /neuere Version|newer version/);
+  assert.throws(() => manifest(TRAY, { dialog: { version: 8 } }), /neuere Version|newer version/);
   assert.throws(() => manifest(TRAY, { dialog: 'big' }), /dialog/);
   assert.throws(() => manifest(TRAY, { params: [{ key: 'a', type: 'bool', def: true, section: '<b>' }] }), /Abschnitt|section/);
 });
@@ -587,6 +587,88 @@ await test('surface events carry the held modifier keys (#385)', async () => {
   const m = manifest(code, { params: [], texts: { en: { name: 'Mods', desc: 'Mods' } }, dialog: { version: 3, surface: { views: [{ id: 'v' }] } } });
   const s = await runDialog(m, [{ $surface: [{ type: 'down', x: 1, y: 1, shift: true }] }, { $surface: [{ type: 'key', x: 0, y: 0, key: 'Delete', alt: true, ctrl: true }] }, { $surface: [{ type: 'dblclick', x: 1, y: 1 }] }]);
   assert.deepEqual(s.slice(1).map((x) => x.message), ['down+shift', 'key+alt+ctrl', 'dblclick']);
+});
+
+await test('dialog v7: model3d action with store/storeName and optional top-level model3d input', async () => {
+  const { encodeMesh, meshId, weld } = await import('../src/model3d/mesh');
+  const tet = encodeMesh(weld(Float32Array.from([[0, 0, 0], [9, 0, 0], [0, 9, 0], [0, 0, 0], [0, 0, 9], [9, 0, 0], [0, 0, 0], [0, 9, 0], [0, 0, 9], [9, 0, 0], [0, 0, 9], [0, 9, 0]].flat())));
+  const code = `const models = {};
+  globalThis.plugin = {
+    resource: ({ kind, id, data }) => { if (kind === 'model3d') models[id] = data.length; return null; },
+    validate: (p) => (p.src === 'imported' && !models[p.model]) ? [{ level: 'error', code: 'noModel' }] : [],
+    generate: (p) => {
+      const w = p.src === 'imported' ? models[p.model] / 10 : 12;
+      return { parts: [{ key: 'a', subs: [{ closed: true, nodes: [{x:0,y:0},{x:w,y:0},{x:0,y:1}] }], at: { x: 0, y: 0 } }], info: [['src', p.src], ['name', p.name]] };
+    },
+    onEvent: ({ action, inputs, params }) => {
+      if (action === 'pickModel') return { patch: { src: 'imported' }, message: ['loaded:', inputs.model?.name ?? '', ':', params.model ? 'ok' : 'none', ':', params.name] };
+      return null;
+    },
+  };`;
+  const params = [
+    { key: 'model', type: 'data', def: '', resource: 'model3d' },
+    { key: 'name', type: 'data', def: '' },
+    { key: 'src', type: 'enum', options: ['builtin', 'imported'], def: 'builtin' },
+  ];
+  const texts = { en: { name: 'Hybrid3D', desc: 'Hybrid', noModel: 'No model', src: 'Source', 'src.builtin': 'Built-in', 'src.imported': 'Imported', pick: 'Load 3D model' } };
+  const dialog = {
+    version: 7,
+    actions: [{ id: 'pickModel', label: 'pick', inputs: ['model3d'], store: 'model', storeName: 'name', showIf: { eq: ['src', 'imported'] } }],
+  };
+  const m = manifest(code, {
+    params,
+    texts,
+    dialog,
+    inputs: [{ kind: 'model3d', param: 'model', name: 'name', optional: true, action: 'pickModel' }],
+  });
+  assert.deepEqual(m.inputs, [{ kind: 'model3d', param: 'model', name: 'name', optional: true, action: 'pickModel' }]);
+  const g = pluginGenerator(m, { id: 'p', name: 'P' });
+  assert.deepEqual(g.inputs, [{ kind: 'model3d', optional: true }]);
+  assert.equal(g.actions![0].store, 'model');
+  assert.equal(g.actions![0].storeName, 'name');
+  g.dispose();
+
+  // Opening without a model uses the built-in default; pressing pickModel loads the STL/OBJ, stores id + name, and runs onEvent
+  const s = await runDialog(m, [
+    { src: 'imported' },
+    { $action: 'pickModel', $model: { name: 'tet', data: tet } },
+  ]);
+  assert.equal(s[0].parts[0].box.maxX, 12, 'defaults work without a 3D model');
+  assert.deepEqual(s[1].issues.map((i) => i.code), ['noModel']);
+  assert.equal(s[2].params.model, meshId(tet));
+  assert.equal(s[2].params.name, 'tet');
+  assert.equal(s[2].params.src, 'imported');
+  assert.equal(s[2].message, 'loaded:tet:ok:tet', 'store and storeName are written before onEvent');
+  assert.equal(s[2].parts[0].box.maxX, tet.length / 10);
+
+  // Dropping/importing a 3D model runs fromInputs + declared action, switching src to imported
+  const dropped = await runDialog(m, [{ $model: { name: 'drop', data: tet } }]);
+  assert.equal(dropped[1].params.model, meshId(tet));
+  assert.equal(dropped[1].params.name, 'drop');
+  assert.equal(dropped[1].params.src, 'imported');
+  assert.equal(dropped[1].parts[0].box.maxX, tet.length / 10);
+
+  // checkPlugin runs defaults without injecting a sample model when optional: true
+  assert.deepEqual((await checkPlugin(m)).errors, []);
+
+  // A plugin that ONLY loads models via a model3d action (no top-level inputs) also passes checkPlugin
+  const actionOnly = manifest(code, {
+    params: [
+      { key: 'model', type: 'data', def: '', resource: 'model3d' },
+      { key: 'name', type: 'data', def: '' },
+      { key: 'src', type: 'enum', options: ['builtin', 'imported'], def: 'imported' },
+    ],
+    texts,
+    dialog,
+  });
+  assert.deepEqual((await checkPlugin(actionOnly)).errors, []);
+
+  // Manifest checks: dialog version 7 required for model3d action, storeName, optional, and inputs.action
+  assert.throws(() => manifest(code, { params, texts, dialog: { ...dialog, version: 6 } }), /Version 7|version 7/);
+  assert.throws(() => manifest(code, { params, texts, dialog: { version: 6 }, inputs: [{ kind: 'model3d', param: 'model', optional: true }] }), /Version 7|version 7/);
+  assert.throws(() => manifest(code, { params: [{ key: 'model', type: 'data', def: '' }, { key: 'name', type: 'data', def: '' }], texts, dialog }), /store/);
+  assert.throws(() => manifest(code, { params: [...params, { key: 'sz', type: 'length', min: 1, max: 10, def: 5 }], texts, dialog: { version: 7, actions: [{ id: 'pickModel', inputs: ['model3d'], store: 'model', storeName: 'sz' }] } }), /storeName/);
+  assert.throws(() => manifest(code, { params, texts, dialog: { version: 7, actions: [{ id: 'other' }] }, inputs: [{ kind: 'model3d', param: 'model', action: 'other' }] }), /action/);
 });
 
 if (failed) {

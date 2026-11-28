@@ -921,6 +921,44 @@ export async function openModel(ed: Editor, name: string, bytes: Uint8Array, gen
   openGenDialog(ed, g.id, undefined, await g.fromInputs?.({ model: { id, name: name.replace(/\.[^.]*$/, '') } }));
 }
 
+/** Ask the user for a 3D model file (STL, OBJ), parse and store it in the model store; null on cancel or error */
+export async function pickModelFile(): Promise<{ id: string; name: string } | null> {
+  const load = (name: string, bytes: Uint8Array): { id: string; name: string } | null => {
+    try {
+      const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const mesh = parseMeshFile(name, buf);
+      return { id: addMesh(mesh), name: name.replace(/\.[^.]*$/, '') };
+    } catch (e) {
+      alert(t('{name} konnte nicht importiert werden: {message}', { name, message: (e as Error).message }));
+      return null;
+    }
+  };
+  if (isTauri()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const path = await invoke<string | null>('pick_file', { filters: [[t('3D-Modelle (STL, OBJ)'), MODEL_EXT]] });
+    if (!path) return null;
+    const buf = await invoke<ArrayBuffer>('read_file', { path });
+    return load(path.split(/[\\/]/).pop() ?? path, new Uint8Array(buf));
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = MODEL_EXT.map((e) => '.' + e).join(',');
+    let done = false;
+    const finish = (v: { id: string; name: string } | null) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    input.addEventListener('cancel', () => finish(null));
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      finish(f ? load(f.name, new Uint8Array(await f.arrayBuffer())) : null);
+    };
+    input.click();
+  });
+}
+
 /** Tile of a generator with a 3D model input: offer only STL and OBJ */
 export async function importModel(ed: Editor, gen: string) {
   const run = async (name: string, bytes: Uint8Array) => {

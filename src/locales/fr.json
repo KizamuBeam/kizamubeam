@@ -6036,5 +6036,8 @@
   "{n} Bildmaske angewendet, die Maskenform wurde entfernt.": "{n} masque d'image appliqué, la forme du masque a été supprimée.",
   "{n} Bildmasken angewendet, die Maskenformen wurden entfernt.": "{n} masques d'image appliqués, les formes des masques ont été supprimées.",
   "{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.": "{n} masque d'image n'a pas pu être appliqué, l'image n'est pas découpée.",
-  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} masques d'image n'ont pas pu être appliqués, les images ne sont pas découpées."
+  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} masques d'image n'ont pas pu être appliqués, les images ne sont pas découpées.",
+  "{where}: „store“ muss ein data-Parameter mit „resource“: „model3d“ sein": "{where} : « store » doit être un paramètre de données avec « resource » : « model3d »",
+  "{where}: „storeName“ muss ein Text-Parameter sein und braucht die Eingabe „model3d“": "{where} : « storeName » doit être un paramètre texte et nécessite l’entrée « model3d »",
+  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where} : « action » doit être une action avec l’entrée « model3d »"
 }

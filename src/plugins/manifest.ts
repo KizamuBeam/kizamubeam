@@ -136,10 +136,14 @@ export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter'] as const;
 export type PluginType = (typeof PLUGIN_TYPES)[number];
 
 /**
- * What the plugin can be opened with: a 3D model the user imports (its id into `param`, its file name into `name`),
- * or the current selection, handed to the action `action` (an action with the input selection) when the dialog opens
+ * What the plugin can be opened with: a 3D model the user imports (its id into `param`, its file name into `name`;
+ * `optional: true` opens the dialog directly from the toolbox instead of asking for a file first; `action` names a
+ * `model3d` action invoked when opened via model import), or the current selection, handed to the action `action`
+ * (an action with the input selection) when the dialog opens
  */
-export type PluginInput = { kind: 'model3d'; param: string; name?: string } | { kind: 'selection'; action: string };
+export type PluginInput =
+  | { kind: 'model3d'; param: string; name?: string; optional?: boolean; action?: string }
+  | { kind: 'selection'; action: string };
 
 /**
  * Context a generator may ask the app for with host.context (#386): the material of the layer the part goes on
@@ -157,9 +161,10 @@ export class ManifestError extends Error {}
  * (selection, an image file, the camera image) and a number field next to a button. Version 3: a drawing surface
  * (draw, onSurface) with views, selectable rows and row buttons in lists, placeholders for number columns, and
  * conditions on action buttons. A plugin that needs a newer schema is refused with an update hint instead of being
- * shown half-broken. Version 6: the surface help as a list of texts in the right column.
+ * shown half-broken. Version 6: the surface help as a list of texts in the right column. Version 7: 3D model
+ * picker action input ("model3d") with store/storeName, and optional/action on top-level model3d inputs.
  */
-export const DIALOG_VERSION = 6;
+export const DIALOG_VERSION = 7;
 const MAX_HELP = 12;
 const MAX_STEPS = 8;
 const MAX_VIEWS = 6;
@@ -167,7 +172,7 @@ const MAX_ROW_ACTIONS = 4;
 const MAX_LISTS = 4;
 const MAX_COLUMNS = 8;
 const MAX_ACTIONS = 8;
-const INPUTS = ['selection', 'image', 'selectedImage', 'camera'] as const;
+const INPUTS = ['selection', 'image', 'selectedImage', 'camera', 'model3d'] as const;
 
 const ID_RE = /^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/;
 const KEY_RE = /^[a-zA-Z][a-zA-Z0-9_]{0,40}$/;
@@ -375,13 +380,27 @@ function dialogParts(d: Record<string, unknown>, schema: ParamSpec[], keys: Set<
         if (!Array.isArray(a.inputs) || !a.inputs.every((x) => (INPUTS as readonly unknown[]).includes(x))) throw new ManifestError(t('{where}: unbekannte Eingabe', { where: at }));
         act.inputs = [...new Set(a.inputs as GenActionInput[])];
         if (act.inputs.includes('selectedImage')) needs4(at);
+        if (act.inputs.includes('model3d')) needs(7, at);
       }
       if (a.store !== undefined) {
-        needs4(at);
         const f = schema.find((s) => s.key === a.store);
-        if (!f || f.type !== 'data' || f.resource !== 'image' || !act.inputs?.some((x) => x === 'image' || x === 'selectedImage'))
-          throw new ManifestError(t('{where}: „store“ muss ein data-Parameter mit „resource“: „image“ sein, und die Aktion braucht ein Bild', { where: at }));
+        if (act.inputs?.includes('model3d')) {
+          needs(7, at);
+          if (!f || f.type !== 'data' || f.resource !== 'model3d')
+            throw new ManifestError(t('{where}: „store“ muss ein data-Parameter mit „resource“: „model3d“ sein', { where: at }));
+        } else {
+          needs4(at);
+          if (!f || f.type !== 'data' || f.resource !== 'image' || !act.inputs?.some((x) => x === 'image' || x === 'selectedImage'))
+            throw new ManifestError(t('{where}: „store“ muss ein data-Parameter mit „resource“: „image“ sein, und die Aktion braucht ein Bild', { where: at }));
+        }
         act.store = f.key;
+      }
+      if (a.storeName !== undefined) {
+        needs(7, at);
+        const n = schema.find((s) => s.key === a.storeName);
+        if (!act.inputs?.includes('model3d') || !n || (n.type !== 'data' && n.type !== 'text'))
+          throw new ManifestError(t('{where}: „storeName“ muss ein Text-Parameter sein und braucht die Eingabe „model3d“', { where: at }));
+        act.storeName = n.key;
       }
       if (a.field !== undefined) {
         const f = schema.find((s) => s.key === a.field);
@@ -530,6 +549,7 @@ export function parsePlugin(raw: unknown, where: string): PluginManifest {
     }
     if (raw.inputs !== undefined) {
       if (!Array.isArray(raw.inputs) || raw.inputs.length > 4) fail(t('ungültige Angabe „inputs“'));
+      const dv = isObj(raw.dialog) ? (raw.dialog.version as number) : 1;
       m.inputs = (raw.inputs as unknown[]).map((x, i): PluginInput => {
         const at = `inputs[${i}]`;
         // The selection goes to an action that takes it (the same answer as pressing its button)
@@ -546,6 +566,19 @@ export function parsePlugin(raw: unknown, where: string): PluginManifest {
           const n = schema.find((s) => s.key === x.name);
           if (!n || (n.type !== 'data' && n.type !== 'text')) return fail(t('{where}: „name“ muss ein Text-Parameter sein', { where: at }));
           out.name = n.key;
+        }
+        if (x.optional !== undefined) {
+          if (typeof x.optional !== 'boolean') return fail(t('ungültige Angabe „inputs“'));
+          if (x.optional) {
+            if (dv < 7) return fail(t('{where}: braucht „dialog“ Version {n}', { where: at, n: 7 }));
+            out.optional = true;
+          }
+        }
+        if (x.action !== undefined) {
+          if (dv < 7) return fail(t('{where}: braucht „dialog“ Version {n}', { where: at, n: 7 }));
+          const a = m.actions?.find((y) => y.id === x.action);
+          if (!a?.inputs?.includes('model3d')) return fail(t('{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein', { where: at }));
+          out.action = a.id;
         }
         return out;
       });

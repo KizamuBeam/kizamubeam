@@ -270,18 +270,34 @@ export function openGenDialog(ed: Editor, genId: string, o?: Obj, init?: Params,
   // Steps (#211 stage 7): numbered tabs above the fields, one step shown at a time
   const stepTabs = (g.steps ?? []).map((st, i) => h('button', { class: 'tab', type: 'button', onclick: () => showStep(i) }, `${i + 1} ${st.label}`));
   const stepPanels = (g.steps ?? []).map((st) => {
-    const form = h('div', { class: 'form' });
-    const panel = h('div', { class: 'gen-step' }, form);
+    const panel = h('div', { class: 'gen-step' });
+    let form: HTMLElement | null = null;
+    const flushForm = () => {
+      if (form && form.childElementCount) panel.append(form);
+      form = null;
+    };
     for (const item of st.items) {
       const fieldEls = rows.get(item);
-      if (fieldEls?.length && !actionFields.has(item)) form.append(...fieldEls);
-      else if (item === 'surface' && surface) panel.append(surface.el);
-      else {
-        const box = lists?.listEl(item) ?? lists?.actionEl(item);
-        if (box) panel.append(h('div', { class: 'jig-panel gen-lists' }, box));
+      if (fieldEls?.length && !actionFields.has(item)) {
+        form ??= h('div', { class: 'form' });
+        form.append(...fieldEls);
+      } else if (item === 'surface' && surface) {
+        flushForm();
+        panel.append(surface.el);
+      } else {
+        const listBox = lists?.listEl(item);
+        const actBox = lists?.actionEl(item);
+        if (listBox) {
+          flushForm();
+          panel.append(h('div', { class: 'jig-panel gen-lists' }, listBox));
+        } else if (actBox) {
+          flushForm();
+          actBox.classList.add('jig-panel');
+          panel.append(actBox);
+        }
       }
     }
-    if (!form.childElementCount) form.remove();
+    flushForm();
     return panel;
   });
   // The panel of the lists under the steps grows only when a list is left in it (not all went into steps)

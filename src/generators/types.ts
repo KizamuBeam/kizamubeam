@@ -196,9 +196,10 @@ export interface GenStep {
 
 /**
  * What an action asks the app for: the selected objects, an image file the user picks (the dialog opens a file
- * picker first) or the calibrated camera image (the button is hidden while there is none)
+ * picker first), the selected image of the drawing, the calibrated camera image (the button is hidden while there
+ * is none), or a 3D model file (STL/OBJ) the user picks
  */
-export type GenActionInput = 'selection' | 'image' | 'selectedImage' | 'camera';
+export type GenActionInput = 'selection' | 'image' | 'selectedImage' | 'camera' | 'model3d';
 
 /** A button in the dialog that sends an event to the generator (onEvent) with the inputs it declares */
 export interface GenAction {
@@ -211,10 +212,15 @@ export interface GenAction {
   /** Show the button only while this condition holds */
   showIf?: Rule;
   /**
-   * A data parameter with resource "image": the picked or selected image is kept with the project and its id goes
-   * into this parameter (before onEvent), so the generator can compute from it again later
+   * A data parameter with resource "image" or "model3d": the picked or selected resource is kept with the project
+   * and its id goes into this parameter (before onEvent), so the generator can compute from it again later
    */
   store?: string;
+  /**
+   * A data or text parameter (with input "model3d"): the picked file's name without extension goes into this
+   * parameter before onEvent runs
+   */
+  storeName?: string;
 }
 
 /** An RGBA image, at most 1200 pixels on its longer side */
@@ -237,6 +243,8 @@ export interface GenEvent {
     image?: GenImage & { name: string };
     /** The camera image in bed size (it covers 0 … bed.w × 0 … bed.h mm) and the photo of the empty bed, if taken */
     camera?: GenImage & { bed: { w: number; h: number }; empty?: GenImage };
+    /** The picked 3D model's file name without extension (its id is stored in action.store; mesh arrives via resource) */
+    model?: { name: string };
   };
 }
 
@@ -401,8 +409,8 @@ export interface GenSurfaceResult extends GenSurfaceChange {
 
 /** What a generator needs before its dialog opens */
 export type GenInput =
-  /** A 3D model (STL, OBJ) picked by the user; offered when a model is imported, see GenInputs.model */
-  | { kind: 'model3d' }
+  /** A 3D model (STL, OBJ) picked by the user; offered when a model is imported, see GenInputs.model. With optional: true, opening from the toolbox opens the dialog directly. */
+  | { kind: 'model3d'; optional?: boolean }
   /** The current selection (top-level objects as outlines); Generator.fromInputs turns it into parameters */
   | { kind: 'selection' };
 
