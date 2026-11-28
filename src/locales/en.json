@@ -6032,5 +6032,9 @@
   "Letzte Export-Einstellungen merken": "Remember last export settings",
   "Der Export-Dialog startet mit den zuletzt benutzten Einstellungen. Titel, Thema und Stichwörter gelten immer nur für einen Export.": "The export dialog starts with the settings used last. Title, subject and keywords always apply to one export only.",
   "Export-Einstellungen zurücksetzen": "Reset export settings",
-  "Vergisst die gemerkten Einstellungen; der nächste Export startet mit den Standardwerten.": "Forgets the remembered settings; the next export starts with the defaults."
+  "Vergisst die gemerkten Einstellungen; der nächste Export startet mit den Standardwerten.": "Forgets the remembered settings; the next export starts with the defaults.",
+  "{n} Bildmaske angewendet, die Maskenform wurde entfernt.": "{n} image mask applied, the mask shape was removed.",
+  "{n} Bildmasken angewendet, die Maskenformen wurden entfernt.": "{n} image masks applied, the mask shapes were removed.",
+  "{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.": "{n} image mask could not be applied, the image is not clipped.",
+  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} image masks could not be applied, the images are not clipped."
 }

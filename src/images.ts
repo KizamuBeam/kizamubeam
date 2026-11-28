@@ -1,6 +1,7 @@
 // Rasterbilder: Asset-Speicher (Bilddaten außerhalb von Undo und Dokument-JSON),
 // Bildverarbeitung (Helligkeit, Kontrast, Gamma, Schärfen, Negativ, Dithering) und Zwischenspeicher der Ergebnisse.
-import { DEFAULT_ADJUST, defaultImageLayer, ImageEdit, ImageOutput, ImageShape, Mat } from './model';
+import { DEFAULT_ADJUST, defaultImageLayer, ImageEdit, ImageOutput, ImageShape, Mat, SubPath } from './model';
+import { subsToPath2D } from './geom';
 import { t } from './i18n';
 import { hasNative, native } from './native';
 import { DEFAULT_IMAGE_MAX_PIXELS, resolveImageRasterGeometry } from './imageRaster';
@@ -94,6 +95,22 @@ export async function flipImageV(dataUrl: string): Promise<string> {
   ctx.translate(0, c.height);
   ctx.scale(1, -1);
   ctx.drawImage(img, 0, 0);
+  return c.toDataURL('image/png');
+}
+
+/**
+ * Apply an image mask: only the inside of the contours (pixels, even-odd) is kept, the rest becomes transparent.
+ * Returns a PNG data URL at the original resolution (e.g. masked images from LightBurn projects).
+ */
+export async function maskImageData(dataUrl: string, subs: SubPath[]): Promise<string> {
+  const img = await decode(dataUrl);
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fill(subsToPath2D(subs), 'evenodd');
   return c.toDataURL('image/png');
 }
 

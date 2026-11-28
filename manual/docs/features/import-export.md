@@ -34,7 +34,7 @@ The first PDF page lands on the current page, every further page on a new projec
 
 ### LightBurn projects
 
-`.lbrn2` files can be opened (**File → Open with preview**, as a new project) or imported into the current project. Shapes, groups, images with their adjustments and positions are kept. Layers take over name, mode, speed, power, passes, output, order, fill and image settings, sub-layers, perforation, lead-ins, overcut, power ramp and Z settings. Text stays editable text when the font is installed; otherwise its outlines are kept as a path. Elements that could not be imported are listed in the status bar and in the design check.
+`.lbrn2` files can be opened (**File → Open with preview**, as a new project) or imported into the current project. Shapes, groups, images with their adjustments and positions are kept. Image masks are applied to the image, and the mask shape is removed. Layers take over name, mode, speed, power, passes, output, order, fill and image settings, sub-layers, perforation, lead-ins, overcut, power ramp and Z settings. Text stays editable text when the font is installed; otherwise its outlines are kept as a path. Elements that could not be imported are listed in the status bar and in the design check.
 
 LightBurn material libraries (`.clb`) can be imported in the material library.
 

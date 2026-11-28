@@ -6032,5 +6032,9 @@
   "Verschieben: {d}": "Mover: {d}",
   "Klick setzt, Esc bricht ab, X/Y/Z sperrt die Achse, Umschalt: ganze mm": "Clic coloca, Esc cancela, X/Y/Z bloquea el eje, Mayús: mm enteros",
   "Drehen um {axis}: {d}": "Girar alrededor de {axis}: {d}",
-  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic coloca, Esc cancela, X/Y/Z elige el eje, Mayús: pasos de 15°"
+  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic coloca, Esc cancela, X/Y/Z elige el eje, Mayús: pasos de 15°",
+  "{n} Bildmaske angewendet, die Maskenform wurde entfernt.": "{n} máscara de imagen aplicada, se eliminó la forma de la máscara.",
+  "{n} Bildmasken angewendet, die Maskenformen wurden entfernt.": "{n} máscaras de imagen aplicadas, se eliminaron las formas de las máscaras.",
+  "{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.": "No se pudo aplicar {n} máscara de imagen, la imagen no está recortada.",
+  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "No se pudieron aplicar {n} máscaras de imagen, las imágenes no están recortadas."
 }

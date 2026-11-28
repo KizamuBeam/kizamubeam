@@ -11,9 +11,9 @@
 import { lbCutSetting } from './materials';
 import { t, tn } from './i18n';
 import {
-  DEFAULT_ADJUST, defaultLayer, defaultSubLayer, IDENT, ImageAdjust, inv, Layer, Mat, mul, newId, Node, Obj, SubLayer, SubPath, TextShape, translate, VarText,
+  DEFAULT_ADJUST, defaultLayer, defaultSubLayer, IDENT, ImageAdjust, inv, Layer, leaves, Mat, mul, newId, Node, Obj, SubLayer, SubPath, TextShape, translate, VarText,
 } from './model';
-import { boundsOf } from './geom';
+import { boundsOf, shapeSubs } from './geom';
 import { transformSubs } from './importers';
 
 // ---------- Kleiner XML-Leser (die Dateien sind einfach aufgebaut; läuft auch ohne DOM, z. B. in Tests) ----------
@@ -272,6 +272,12 @@ export interface LbrnOptions {
    * die Matrix spiegelt es.
    */
   flipImage?: (dataUrl: string) => Promise<string>;
+  /**
+   * Apply an image mask (canvas in the app): only the inside of the closed contours (in the image's pixels,
+   * even-odd) is kept, the rest becomes transparent. Without it, masked images stay unclipped and the mask
+   * shape is kept.
+   */
+  maskImage?: (dataUrl: string, subs: SubPath[]) => Promise<string>;
 }
 
 export const isLbrn = (text: string) => /^\s*(<\?xml[^>]*>\s*)?<LightBurnProject[\s>]/.test(text.slice(0, 600));
@@ -544,12 +550,27 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
     return subs;
   };
 
+  // Copied bitmaps often carry no Data and reuse the pixels of an earlier bitmap with the same File
+  const bitmapData = new Map<string, string>();
+  // Image masks: a bitmap with MaskID = n is clipped by the shape with ShapeID = n (which carries UsedByID = bitmap)
+  const shapeIds = new Map<Obj, string>();
+  const maskIds = new Map<Obj, string>();
+
   const layerOf = (n: XNode) => {
     const v = Math.round(Number(n.attrs.CutIndex));
     return v >= 0 && v < 32 ? v : 0;
   };
 
   const conv = async (n: XNode, P: Mat): Promise<Obj | null> => {
+    const o = await convShape(n, P);
+    if (o) {
+      if (n.attrs.ShapeID !== undefined) shapeIds.set(o, n.attrs.ShapeID);
+      if (o.shape.kind === 'image' && n.attrs.MaskID !== undefined && n.attrs.MaskID !== '-1') maskIds.set(o, n.attrs.MaskID);
+    }
+    return o;
+  };
+
+  const convShape = async (n: XNode, P: Mat): Promise<Obj | null> => {
     const type = n.attrs.Type ?? '';
     const X = parseXForm(n);
     const layer = layerOf(n);
@@ -598,7 +619,10 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
         return o;
       }
       case 'Bitmap': {
-        const data = (n.attrs.Data ?? '').replace(/\s+/g, '');
+        const key = n.attrs.File ?? '';
+        let data = (n.attrs.Data ?? '').replace(/\s+/g, '');
+        if (data) bitmapData.set(key, data);
+        else data = bitmapData.get(key) ?? '';
         const w = num('W'),
           h = num('H');
         const info = data ? imageInfo(data) : null;
@@ -658,6 +682,8 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
     const o = await conv(n, F);
     if (o) res.objs.push(o);
   }
+
+  if (maskIds.size) await applyMasks(res, shapeIds, maskIds, opts, note);
 
   const nt = child(proj, 'Notes');
   if (nt?.attrs.Notes?.trim()) res.projectNotes = nt.attrs.Notes;
@@ -744,9 +770,69 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
     if (k === 'image') res.notes.push(tn('{n} Bild ließ sich nicht lesen.', '{n} Bilder ließen sich nicht lesen.', n));
     else if (k === 'path') res.notes.push(tn('{n} Pfad ohne Punkte übersprungen.', '{n} Pfade ohne Punkte übersprungen.', n));
     else if (k === 'tabs') res.notes.push(t('Von Hand gesetzte Haltestege werden nicht übernommen.'));
+    else if (k === 'masked') res.notes.push(tn('{n} Bildmaske angewendet, die Maskenform wurde entfernt.', '{n} Bildmasken angewendet, die Maskenformen wurden entfernt.', n));
+    else if (k === 'mask') res.notes.push(tn('{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.', '{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.', n));
     else if (k === 'sublayer') res.notes.push(t('Sub-Layer mit unbekannter Art übersprungen.'));
     else if (k === 'zaxis') res.notes.push(t('Z-Versatz übernommen: Richtung vor dem Lasern prüfen (positiv = Fokus tiefer).'));
     else if (k.startsWith('type:')) res.notes.push(tn('{n} Element vom Typ „{type}“ übersprungen.', '{n} Elemente vom Typ „{type}“ übersprungen.', n, { type: k.slice(5) }));
   }
   return res;
+}
+
+/**
+ * Apply LightBurn image masks: the mask shape is baked into the pixels (outside transparent, so not lasered)
+ * and then removed, like masking in the app (cropImageSel).
+ */
+async function applyMasks(res: LbrnResult, shapeIds: Map<Obj, string>, maskIds: Map<Obj, string>, opts: LbrnOptions, note: (key: string) => void) {
+  type Entry = { o: Obj; list: Obj[]; parent: Mat; m: Mat };
+  const all: Entry[] = [];
+  const walk = (list: Obj[], parent: Mat) => {
+    for (const o of list) {
+      const m = mul(parent, o.m);
+      all.push({ o, list, parent, m });
+      if (o.shape.kind === 'group') walk(o.shape.children, m);
+    }
+  };
+  walk(res.objs, IDENT);
+  const byId = new Map<string, Entry>();
+  for (const e of all) {
+    const id = shapeIds.get(e.o);
+    if (id !== undefined && e.o.shape.kind !== 'image') byId.set(id, e);
+  }
+  const drop = new Set<Obj>();
+  for (const e of all) {
+    const mid = maskIds.get(e.o);
+    const s = e.o.shape;
+    if (mid === undefined || s.kind !== 'image') continue;
+    const mk = byId.get(mid);
+    if (!mk || !opts.maskImage) {
+      note('mask');
+      continue;
+    }
+    // World → image pixels
+    const toPx = mul([s.pxW / s.w, 0, 0, s.pxH / s.h, 0, 0], inv(e.m));
+    const subs: SubPath[] = [];
+    for (const [leaf, m] of leaves([mk.o], mk.parent)) {
+      if (leaf.shape.kind === 'image' || leaf.shape.kind === 'text') continue;
+      subs.push(...transformSubs(shapeSubs(leaf.shape).filter((sp) => sp.closed && sp.nodes.length > 1), mul(toPx, m)));
+    }
+    const url = res.assets[s.asset];
+    if (!subs.length || !url) {
+      note('mask');
+      continue;
+    }
+    const out = await opts.maskImage(url, subs);
+    const asset = await opts.assetId(out);
+    res.assets[asset] = out;
+    e.o.shape = { ...s, asset };
+    drop.add(mk.o);
+    note('masked');
+  }
+  if (!drop.size) return;
+  for (const e of all) if (drop.has(e.o)) e.list.splice(e.list.indexOf(e.o), 1);
+  res.texts = res.texts.filter((x) => !drop.has(x.obj));
+  // Drop image data that is no longer used
+  const used = new Set<string>();
+  for (const [o] of leaves(res.objs)) if (o.shape.kind === 'image') used.add(o.shape.asset);
+  for (const id of Object.keys(res.assets)) if (!used.has(id)) delete res.assets[id];
 }
