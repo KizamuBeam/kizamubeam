@@ -6032,5 +6032,9 @@
   "Verschieben: {d}": "Sposta: {d}",
   "Klick setzt, Esc bricht ab, X/Y/Z sperrt die Achse, Umschalt: ganze mm": "Clic posiziona, Esc annulla, X/Y/Z blocca l'asse, Maiusc: mm interi",
   "Drehen um {axis}: {d}": "Ruota attorno a {axis}: {d}",
-  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic posiziona, Esc annulla, X/Y/Z sceglie l'asse, Maiusc: passi di 15°"
+  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic posiziona, Esc annulla, X/Y/Z sceglie l'asse, Maiusc: passi di 15°",
+  "{n} Bildmaske angewendet, die Maskenform wurde entfernt.": "{n} maschera immagine applicata, la forma della maschera è stata rimossa.",
+  "{n} Bildmasken angewendet, die Maskenformen wurden entfernt.": "{n} maschere immagine applicate, le forme delle maschere sono state rimosse.",
+  "{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.": "Impossibile applicare {n} maschera immagine, l'immagine non è ritagliata.",
+  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "Impossibile applicare {n} maschere immagine, le immagini non sono ritagliate."
 }

@@ -6032,5 +6032,9 @@
   "Verschieben: {d}": "Déplacer : {d}",
   "Klick setzt, Esc bricht ab, X/Y/Z sperrt die Achse, Umschalt: ganze mm": "Clic pour placer, Échap pour annuler, X/Y/Z verrouille l’axe, Maj : mm entiers",
   "Drehen um {axis}: {d}": "Pivoter autour de {axis} : {d}",
-  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic pour placer, Échap pour annuler, X/Y/Z choisit l’axe, Maj : pas de 15°"
+  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic pour placer, Échap pour annuler, X/Y/Z choisit l’axe, Maj : pas de 15°",
+  "{n} Bildmaske angewendet, die Maskenform wurde entfernt.": "{n} masque d'image appliqué, la forme du masque a été supprimée.",
+  "{n} Bildmasken angewendet, die Maskenformen wurden entfernt.": "{n} masques d'image appliqués, les formes des masques ont été supprimées.",
+  "{n} Bildmaske ließ sich nicht anwenden, das Bild ist unbeschnitten.": "{n} masque d'image n'a pas pu être appliqué, l'image n'est pas découpée.",
+  "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} masques d'image n'ont pas pu être appliqués, les images ne sont pas découpées."
 }

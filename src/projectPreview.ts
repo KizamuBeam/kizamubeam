@@ -6,7 +6,7 @@ import { isOff, loadDoc, pageName, visibleLeaves, PALETTE, DEFAULT_ADJUST, type 
 import { boundsOf, drawText, shapeSubs, subsToPath2D } from './geom';
 import { convertLbrn, isLbrn } from './lbrn';
 import { importSvg, type ImportResult, type SvgDpi } from './importers';
-import { flipImageV } from './images';
+import { flipImageV, maskImageData } from './images';
 
 export interface PreviewPage {
   name: string;
@@ -46,6 +46,7 @@ export async function parsePreviewProject(
         return id;
       },
       flipImage: flipImageV,
+      maskImage: maskImageData,
     });
     const named = new Map<string, string>();
     for (const [id, url] of assets) named.set(id, url);

@@ -34,7 +34,7 @@ La prima pagina del PDF finisce nella pagina corrente, ogni pagina successiva in
 
 ### Progetti LightBurn
 
-I file `.lbrn2` si possono aprire (**File → Apri con anteprima**, come nuovo progetto) o importare nel progetto corrente. Forme, gruppi, immagini con le loro regolazioni e posizioni vengono mantenuti. I livelli riprendono nome, modalità, velocità, potenza, passaggi, uscita, ordine, impostazioni di riempimento e immagine, sotto-livelli, perforazione, entrate, sovrataglio, rampa di potenza e impostazioni Z. Il testo resta testo modificabile se il font è installato; altrimenti i suoi contorni restano come percorso. Gli elementi non importabili sono elencati nella barra di stato e nel controllo del progetto.
+I file `.lbrn2` si possono aprire (**File → Apri con anteprima**, come nuovo progetto) o importare nel progetto corrente. Forme, gruppi, immagini con le loro regolazioni e posizioni vengono mantenuti. Le maschere immagine vengono applicate all’immagine e la forma della maschera viene rimossa. I livelli riprendono nome, modalità, velocità, potenza, passaggi, uscita, ordine, impostazioni di riempimento e immagine, sotto-livelli, perforazione, entrate, sovrataglio, rampa di potenza e impostazioni Z. Il testo resta testo modificabile se il font è installato; altrimenti i suoi contorni restano come percorso. Gli elementi non importabili sono elencati nella barra di stato e nel controllo del progetto.
 
 Le librerie di materiali LightBurn (`.clb`) si possono importare nella libreria dei materiali.
 
