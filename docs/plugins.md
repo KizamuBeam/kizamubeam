@@ -96,6 +96,11 @@ Labels, titles, `empty` and option labels are text keys. A list must name a `dat
 
 - **Help as a list** (`"surface": { …, "help": ["key", …] }`, 1 to 12 text keys): the help is shown as a short list in the right column, under the preview and the info, while the step with the surface is shown, instead of a line under the surface. A single text key keeps working as before.
 
+**Version 7** adds:
+
+- **3D model action input** (`"inputs": ["model3d"]` on an action): opens the STL/OBJ file picker, parses and stores the mesh in the app's model store, writes its id into `"store"` (a `data` parameter with `"resource": "model3d"`) and optionally the file name without extension into `"storeName"` (a `data` or `text` parameter) before calling `onEvent` with `inputs.model = { name }`.
+- **Optional top-level `model3d` input** (`"inputs": [{ "kind": "model3d", "param": "model", "name"?: "name", "optional": true, "action"?: "<action id>" }]`): clicking the plugin in the toolbox opens its dialog directly instead of prompting for a file first (for plugins with built-in models or an in-dialog picker button), while importing or dropping an STL/OBJ file still offers the plugin. When `"action"` names a `model3d` action, importing a file also invokes that action so the plugin can adjust its parameters (e.g. switch a source selector to imported).
+
 Newer apps also take three more things from `draw` (older ones ignore them, so they need no new version):
 
 - **Fields** (`fields: [{ id, label, value, min?, max?, readonly?, title? }]`, at most 8): number fields (mm) in the right column, above the help, for example the measures of the selected shape. `label` and `title` are texts like in issues. A value the user types (Enter or leaving the field) is sent to `onSurface` as `{ type: "field", x: 0, y: 0, field: <id>, value }`, clamped to `min` and `max`; the field then shows what the next drawing says, so a refused value goes back. `readonly` shows a value that cannot be typed (say why in `title`).

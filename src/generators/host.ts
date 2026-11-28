@@ -22,6 +22,8 @@ export interface GenHost {
   selectedImage?(): { image: CanvasImageSource; width: number; height: number; asset: string; name: string } | null;
   /** Keep an image file with the project (image store); its id, or null when it cannot be read */
   keepImage?(file: Blob): Promise<string | null>;
+  /** Ask the user for a 3D model file (STL, OBJ) and keep it in the model store; null on cancel or error */
+  pickModel?(): Promise<{ id: string; name: string } | null>;
 }
 
 /** What the app hands to Generator.fromInputs for the inputs a generator declares */
