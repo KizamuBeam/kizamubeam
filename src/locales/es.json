@@ -6015,5 +6015,22 @@
   "Letzte Export-Einstellungen merken": "Recordar los últimos ajustes de exportación",
   "Der Export-Dialog startet mit den zuletzt benutzten Einstellungen. Titel, Thema und Stichwörter gelten immer nur für einen Export.": "El diálogo de exportación empieza con los últimos ajustes usados. Título, tema y palabras clave valen solo para una exportación.",
   "Export-Einstellungen zurücksetzen": "Restablecer ajustes de exportación",
-  "Vergisst die gemerkten Einstellungen; der nächste Export startet mit den Standardwerten.": "Olvida los ajustes guardados; la próxima exportación empieza con los valores predeterminados."
+  "Vergisst die gemerkten Einstellungen; der nächste Export startet mit den Standardwerten.": "Olvida los ajustes guardados; la próxima exportación empieza con los valores predeterminados.",
+  "Alle Teile wieder einblenden, undurchsichtig zeigen und an ihren Platz in der Baugruppe setzen": "Volver a mostrar todas las piezas, opacas y en su lugar dentro del conjunto",
+  "Anordnung zurücksetzen": "Restablecer disposición",
+  "Baugruppe": "Conjunto",
+  "{deg}° um {axis}": "{deg}° alrededor de {axis}",
+  "Transparent": "Transparente",
+  "Mit der Maus drehen": "Girar con el ratón",
+  "Umdrehen (180° um X)": "Dar la vuelta (180° alrededor de X)",
+  "Nur dieses Teil zeigen": "Mostrar solo esta pieza",
+  "Nur diese Baugruppe zeigen": "Mostrar solo este conjunto",
+  "Lage zurücksetzen": "Restablecer posición",
+  "Ganze Baugruppe: {name}": "Todo el conjunto: {name}",
+  "Alle einblenden": "Mostrar todo",
+  "Verschieben entlang {axis}: {d}": "Mover a lo largo de {axis}: {d}",
+  "Verschieben: {d}": "Mover: {d}",
+  "Klick setzt, Esc bricht ab, X/Y/Z sperrt die Achse, Umschalt: ganze mm": "Clic coloca, Esc cancela, X/Y/Z bloquea el eje, Mayús: mm enteros",
+  "Drehen um {axis}: {d}": "Girar alrededor de {axis}: {d}",
+  "Klick setzt, Esc bricht ab, X/Y/Z wählt die Achse, Umschalt: 15°-Schritte": "Clic coloca, Esc cancela, X/Y/Z elige el eje, Mayús: pasos de 15°"
 }
