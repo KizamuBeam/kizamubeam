@@ -6039,5 +6039,11 @@
   "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} máscaras de imagem não puderam ser aplicadas, as imagens não estão recortadas.",
   "{where}: „store“ muss ein data-Parameter mit „resource“: „model3d“ sein": "{where}: “store” deve ser um parâmetro data com “resource”: “model3d”",
   "{where}: „storeName“ muss ein Text-Parameter sein und braucht die Eingabe „model3d“": "{where}: “storeName” deve ser um parâmetro de texto e precisa da entrada “model3d”",
-  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where}: “action” deve ser uma ação com a entrada “model3d”"
+  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where}: “action” deve ser uma ação com a entrada “model3d”",
+  "{name} ist zu groß (höchstens {mb} MB).": "{name} é muito grande (no máximo {mb} MB).",
+  "Dateien ({list})": "Arquivos ({list})",
+  "{where}: „persist“ muss true oder false sein": "{where}: \"persist\" deve ser true ou false",
+  "{where}: „persist“ lässt sich nicht mit „resource“ kombinieren": "{where}: \"persist\" não pode ser combinado com \"resource\"",
+  "{where}: „accept“ braucht die Eingabe „file“ und 1 bis {n} Dateiendungen": "{where}: \"accept\" requer a entrada \"file\" e de 1 a {n} extensões de arquivo",
+  "{where}: ungültige Dateiendung in „accept“": "{where}: extensão de arquivo inválida em \"accept\""
 }

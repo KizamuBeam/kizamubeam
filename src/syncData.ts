@@ -13,8 +13,8 @@ export const SETTINGS_KEYS = [
   'crosshair', 'bedCenterCross', 'importAutoSelect', 'importCenterInBed', 'importSkippedNote', 'importAutoGroup', 'svgDpi', 'dxfFallbackUnit', 'importCloseTolerance', 'importHiddenLayers', 'canvasFilled', 'imageSmoothing', 'curveQuality', 'cutOrderApply', 'patternfill', 'uiTypography', 'electricityTariff', 'electricityCurrency',
   'cutSelectedDefault', 'jobOriginDefault', 'layerCategories', 'spell', 'pdfExport', 'pdfExportRemember',
 ].map((k) => PRE + k);
-/** Schlüssel mit diesem Anfang zählen auch zu den Einstellungen (letzte Werte der Generatoren und der Werkzeuge aus Erweiterungen) */
-export const SETTINGS_PREFIXES = [PRE + 'gen.', PRE + 'tool.'];
+/** Schlüssel mit diesem Anfang zählen auch zu den Einstellungen (letzte Werte der Generatoren, Werkzeuge und gespeicherte Bibliotheken aus Erweiterungen) */
+export const SETTINGS_PREFIXES = [PRE + 'gen.', PRE + 'tool.', PRE + 'pluginData.'];
 /** Oberfläche: Fenster, Leisten, Werkzeugkasten */
 export const UI_KEYS = ['layout', 'toolbars', 'objectsPanel', 'apps', 'groupedTabs', 'tabPages'].map((k) => PRE + k);
 export const CAMERA_KEYS = [PRE + 'camera'];

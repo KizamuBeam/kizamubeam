@@ -46,5 +46,7 @@ export function genHost(ed: Editor): GenHost {
       }
     },
     pickModel: async () => (await import('./files')).pickModelFile(),
+    pickTextFile: async (accept) => (await import('./files')).pickPluginTextFile(accept),
+    saveTextFile: async (file) => (await import('./files')).savePluginTextFile(file),
   };
 }

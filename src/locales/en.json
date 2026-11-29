@@ -6039,5 +6039,11 @@
   "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} image masks could not be applied, the images are not clipped.",
   "{where}: „store“ muss ein data-Parameter mit „resource“: „model3d“ sein": "{where}: “store” must be a data parameter with “resource”: “model3d”",
   "{where}: „storeName“ muss ein Text-Parameter sein und braucht die Eingabe „model3d“": "{where}: “storeName” must be a text parameter and needs the “model3d” input",
-  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where}: “action” must be an action with the “model3d” input"
+  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where}: “action” must be an action with the “model3d” input",
+  "{name} ist zu groß (höchstens {mb} MB).": "{name} is too large (at most {mb} MB).",
+  "Dateien ({list})": "Files ({list})",
+  "{where}: „persist“ muss true oder false sein": "{where}: \"persist\" must be true or false",
+  "{where}: „persist“ lässt sich nicht mit „resource“ kombinieren": "{where}: \"persist\" cannot be combined with \"resource\"",
+  "{where}: „accept“ braucht die Eingabe „file“ und 1 bis {n} Dateiendungen": "{where}: \"accept\" requires input \"file\" and 1 to {n} file extensions",
+  "{where}: ungültige Dateiendung in „accept“": "{where}: invalid file extension in \"accept\""
 }

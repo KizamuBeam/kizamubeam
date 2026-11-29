@@ -134,13 +134,21 @@ await test('host functions from JavaScript: boolean, offset, fit, trace, progres
   const gray = Buffer.from(px).toString('base64');
   const src = `globalThis.plugin = { generate: () => {
     const sq = (x, y, s) => ({ closed: true, nodes: [{ x, y }, { x: x + s, y }, { x: x + s, y: y + s }, { x, y: y + s }] });
+    const k = 1.4 * 0.55228475;
+    const hole = { closed: true, nodes: [
+      { x: 6.4, y: 5, cin: { x: 6.4, y: 5 - k }, cout: { x: 6.4, y: 5 + k } },
+      { x: 5, y: 6.4, cin: { x: 5 + k, y: 6.4 }, cout: { x: 5 - k, y: 6.4 } },
+      { x: 3.6, y: 5, cin: { x: 3.6, y: 5 + k }, cout: { x: 3.6, y: 5 - k } },
+      { x: 5, y: 3.6, cin: { x: 5 - k, y: 3.6 }, cout: { x: 5 + k, y: 3.6 } },
+    ] };
     const u = host.boolean({ op: 'union', a: [sq(0, 0, 10)], b: [sq(5, 5, 10)] });
     const o = host.offset({ subs: [sq(0, 0, 10)], delta: 1, join: 'miter' });
+    const oh = host.offset({ subs: host.boolean({ op: 'difference', a: [sq(0, 0, 10)], b: [hole] }), delta: 0.05, join: 'miter' });
     const f = host.fit({ pts: [[0, 0], [5, 2], [10, 0]] });
     const t = host.trace({ width: 4, height: 4, data: '${gray}', smooth: 0, ignoreLess: 0, scale: 2 });
     host.progress(0.5); host.progress({ done: 2, text: 'fast' });
     let err = ''; try { host.boolean({ op: 'nope', a: [] }); } catch (e) { err = e.message; }
-    return { parts: [{ key: 'u', at: { x: 0, y: 0 }, subs: u }, { key: 'o', at: { x: 0, y: 0 }, subs: o }, { key: 'f', at: { x: 0, y: 0 }, subs: [f] }, { key: 't', at: { x: 0, y: 0 }, subs: t }], info: [['err', err]] };
+    return { parts: [{ key: 'u', at: { x: 0, y: 0 }, subs: u }, { key: 'o', at: { x: 0, y: 0 }, subs: o }, { key: 'f', at: { x: 0, y: 0 }, subs: [f] }, { key: 't', at: { x: 0, y: 0 }, subs: t }, { key: 'oh', at: { x: 0, y: 0 }, subs: oh }], info: [['err', err]] };
   } };`;
   const p = inProcess('js', src, ['boolean', 'offset', 'fit', 'trace']);
   const seen: [number, string | undefined][] = [];
@@ -155,6 +163,7 @@ await test('host functions from JavaScript: boolean, offset, fit, trace, progres
   assert.deepEqual(box('o').map((v) => Math.round(v * 100) / 100), [-1, 11]);
   assert.equal(r.parts[2].subs[0].nodes[0].x, 0);
   assert.ok(r.parts[3].subs.length === 1 && box('t')[1] <= 6.01 && box('t')[0] >= 1.99, 'traced square, scaled ×2');
+  assert.equal(r.parts[4].subs.length, 2, 'host.offset preserves 2-node closed Bézier holes');
   assert.equal(r.info[0][1], 'host-bad-input');
   assert.deepEqual(seen, [[0.5, undefined], [1, 'fast']]);
 });

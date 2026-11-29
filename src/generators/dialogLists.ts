@@ -221,17 +221,30 @@ export function listsArea(g: Generator, p: Params, set: (patch: Params) => void,
     if (!isOpen() || token !== seq || !r) return;
     // With a surface, its line shows the message (e.g. how to draw); otherwise the line under the buttons
     if (r.patch && Object.keys(r.patch).length) set(r.patch);
+    if (r.save) void host.saveTextFile?.(r.save);
     if (surface && (r.state !== undefined || r.view !== undefined || r.select)) surface.change(r, r.message);
     else if (r.message !== undefined) note.textContent = r.message;
   };
 
-  // An image or 3D model action asks for a file first; a camera action is offered only while there is a camera image
+  // An image, text file or 3D model action asks for a file first; a camera action is offered only while there is a camera image
   const hasCamera = host.cameraImages().some((v) => v.image);
   /** Buttons with a condition, hidden while it does not hold */
   const conditional: { a: GenAction; els: HTMLElement[] }[] = [];
   const plainButton = (a: GenAction): HTMLElement[] => {
     if (a.inputs?.includes('camera') && !hasCamera) return [];
     const extra = a.field ? fieldEls(a.field) : [];
+    if (a.inputs?.includes('file'))
+      return [
+        h('button', {
+          class: 'btn small', title: a.title ?? '',
+          onclick: async () => {
+            const picked = await host.pickTextFile?.(a.accept);
+            if (!picked || !isOpen()) return;
+            void run(a, { file: picked });
+          },
+        }, a.label),
+        ...extra,
+      ];
     if (a.inputs?.includes('model3d'))
       return [
         h('button', {

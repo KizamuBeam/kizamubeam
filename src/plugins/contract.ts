@@ -64,6 +64,8 @@ export const LIMITS = {
   imageSide: 8000,
   /** Objects a path tool gets or returns */
   objects: 5000,
+  /** Size of a UTF-8 text file handed to or saved by a plugin action (Dialog v8) */
+  fileBytes: 2 * 1024 * 1024,
 };
 
 /**
@@ -341,6 +343,7 @@ export function eventInputs(inp: GenEvent['inputs']): Record<string, unknown> {
   if (inp.image) out.image = { ...pluginImage(inp.image), name: inp.image.name };
   if (inp.camera) out.camera = { ...pluginImage(inp.camera), bed: inp.camera.bed, ...(inp.camera.empty ? { empty: pluginImage(inp.camera.empty) } : {}) };
   if (inp.model) out.model = { name: inp.model.name };
+  if (inp.file) out.file = { name: inp.file.name, ext: inp.file.ext, text: inp.file.text };
   return out;
 }
 
@@ -355,6 +358,7 @@ export interface PluginSurfaceChange {
 export interface PluginEventResult extends PluginSurfaceChange {
   patch?: Record<string, unknown>;
   message?: PluginText;
+  save?: { name: string; ext?: string; text: string };
 }
 
 /** Answer of onSurface(): like onEvent */
@@ -408,6 +412,8 @@ export function checkView(v: unknown): PluginView {
   return out;
 }
 
+const SAVE_EXT_RE = /^[a-z0-9][a-z0-9_-]{0,15}$/;
+
 /** Check and copy the answer of onEvent() or onSurface(); null means nothing to do */
 export function checkEvent(v: unknown): PluginEventResult {
   if (v === null || v === undefined) return {};
@@ -425,6 +431,20 @@ export function checkEvent(v: unknown): PluginEventResult {
   if (v.select !== undefined) {
     if (!isObj(v.select)) fail('select');
     out.select = Object.fromEntries(Object.entries(v.select as Record<string, unknown>).slice(0, 8).map(([k, x]) => [str(k, 'select key', 80), typeof x === 'number' && Number.isInteger(x) && x >= -1 ? x : fail('select row')]));
+  }
+  if (v.save !== undefined) {
+    const sv = v.save;
+    if (!isObj(sv)) return fail('save');
+    const name = str(sv.name, 'save name', 120).trim();
+    if (!name) fail('save name');
+    const text = str(sv.text, 'save text', LIMITS.fileBytes);
+    let ext: string | undefined;
+    if (sv.ext !== undefined) {
+      const e = str(sv.ext, 'save ext', 16).toLowerCase();
+      if (!SAVE_EXT_RE.test(e)) fail('save ext');
+      ext = e;
+    }
+    out.save = { name, ...(ext ? { ext } : {}), text };
   }
   return out;
 }

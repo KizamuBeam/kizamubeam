@@ -163,8 +163,10 @@ export class ManifestError extends Error {}
  * conditions on action buttons. A plugin that needs a newer schema is refused with an update hint instead of being
  * shown half-broken. Version 6: the surface help as a list of texts in the right column. Version 7: 3D model
  * picker action input ("model3d") with store/storeName, and optional/action on top-level model3d inputs.
+ * Version 8: text file picker action input ("file") with accept, file save in onEvent, and app-wide persisted
+ * data parameters ("persist": true).
  */
-export const DIALOG_VERSION = 7;
+export const DIALOG_VERSION = 8;
 const MAX_HELP = 12;
 const MAX_STEPS = 8;
 const MAX_VIEWS = 6;
@@ -172,11 +174,13 @@ const MAX_ROW_ACTIONS = 4;
 const MAX_LISTS = 4;
 const MAX_COLUMNS = 8;
 const MAX_ACTIONS = 8;
-const INPUTS = ['selection', 'image', 'selectedImage', 'camera', 'model3d'] as const;
+const MAX_ACCEPT = 12;
+const INPUTS = ['selection', 'image', 'selectedImage', 'camera', 'model3d', 'file'] as const;
 
 const ID_RE = /^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/;
 const KEY_RE = /^[a-zA-Z][a-zA-Z0-9_]{0,40}$/;
 const TEXT_KEY_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}$/;
+const EXT_RE = /^[a-z0-9][a-z0-9_-]{0,15}$/;
 const LANG_RE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 /** Toolbox group, tile id or version of a tile */
@@ -260,10 +264,15 @@ function param(v: unknown, i: number): ParamSpec {
   }
   if (type === 'text' || type === 'data') {
     if (typeof v.def !== 'string' || v.def.length > 10_000) throw new ManifestError(t('{where}: def muss ein Text sein', { where: at }));
+    if (type === 'data' && v.persist !== undefined) {
+      if (typeof v.persist !== 'boolean') throw new ManifestError(t('{where}: „persist“ muss true oder false sein', { where: at }));
+      if (v.persist && v.resource !== undefined) throw new ManifestError(t('{where}: „persist“ lässt sich nicht mit „resource“ kombinieren', { where: at }));
+    }
     if (type === 'data' && v.resource !== undefined) {
       if (v.resource !== 'model3d' && v.resource !== 'image') throw new ManifestError(t('{where}: unbekannte Ressource „{kind}“', { where: at, kind: String(v.resource) }));
       return { ...base, type, def: v.def, resource: v.resource };
     }
+    if (type === 'data' && v.persist === true) return { ...base, type, def: v.def, persist: true };
     return { ...base, type, def: v.def };
   }
   throw new ManifestError(t('{where}: unbekannter Typ „{type}“', { where: at, type: String(type) }));
@@ -381,6 +390,17 @@ function dialogParts(d: Record<string, unknown>, schema: ParamSpec[], keys: Set<
         act.inputs = [...new Set(a.inputs as GenActionInput[])];
         if (act.inputs.includes('selectedImage')) needs4(at);
         if (act.inputs.includes('model3d')) needs(7, at);
+        if (act.inputs.includes('file')) needs(8, at);
+      }
+      if (a.accept !== undefined) {
+        needs(8, at);
+        if (!act.inputs?.includes('file') || !Array.isArray(a.accept) || !a.accept.length || a.accept.length > MAX_ACCEPT)
+          throw new ManifestError(t('{where}: „accept“ braucht die Eingabe „file“ und 1 bis {n} Dateiendungen', { where: at, n: MAX_ACCEPT }));
+        const exts = a.accept.map((x) => {
+          if (typeof x !== 'string' || !EXT_RE.test(x.toLowerCase())) throw new ManifestError(t('{where}: ungültige Dateiendung in „accept“', { where: at }));
+          return x.toLowerCase();
+        });
+        act.accept = [...new Set(exts)];
       }
       if (a.store !== undefined) {
         const f = schema.find((s) => s.key === a.store);
@@ -542,6 +562,10 @@ export function parsePlugin(raw: unknown, where: string): PluginManifest {
       if (!isObj(tl) || typeof tl.group !== 'string' || !TILE_RE.test(tl.group) || !ok(tl.before) || !ok(tl.since)) fail(t('ungültige Angabe „{key}“', { key: 'tile' }));
       const x = tl as { group: string; before?: string; since?: string };
       m.tile = { group: x.group, ...(x.before ? { before: x.before } : {}), ...(x.since ? { since: x.since } : {}) };
+    }
+    const dialogVer = isObj(raw.dialog) ? (raw.dialog.version as number) : 1;
+    for (const s of schema) {
+      if (s.type === 'data' && s.persist && dialogVer < 8) fail(t('{where}: braucht „dialog“ Version {n}', { where: s.key, n: 8 }));
     }
     if (isObj(raw.dialog) && (raw.dialog.lists !== undefined || raw.dialog.actions !== undefined || raw.dialog.surface !== undefined)) {
       if ((raw.dialog.version as number) < 2) fail(t('Listen und Aktionen brauchen „dialog“ Version 2'));

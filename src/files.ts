@@ -959,6 +959,59 @@ export async function pickModelFile(): Promise<{ id: string; name: string } | nu
   });
 }
 
+const MAX_PLUGIN_TEXT_BYTES = 2 * 1024 * 1024;
+
+/** Ask the user for a UTF-8 text file for a plugin action (Dialog v8); null on cancel or error */
+export async function pickPluginTextFile(accept?: string[]): Promise<{ name: string; ext: string; text: string } | null> {
+  const exts = accept?.length ? accept : ['json', 'svg', 'txt'];
+  const label = exts.map((e) => e.toUpperCase()).join(', ');
+  const parse = (rawName: string, text: string): { name: string; ext: string; text: string } | null => {
+    if (text.length > MAX_PLUGIN_TEXT_BYTES) {
+      alert(t('{name} ist zu groß (höchstens {mb} MB).', { name: rawName, mb: MAX_PLUGIN_TEXT_BYTES / 1024 / 1024 }));
+      return null;
+    }
+    const dot = rawName.lastIndexOf('.');
+    const ext = dot > 0 ? rawName.slice(dot + 1).toLowerCase() : '';
+    const name = dot > 0 ? rawName.slice(0, dot) : rawName;
+    return { name, ext, text };
+  };
+  if (isTauri()) {
+    const res = await openText(t('Dateien ({list})', { list: label }), exts);
+    return res ? parse(res[0], res[1]) : null;
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = exts.map((e) => '.' + e).join(',');
+    let done = false;
+    const finish = (v: { name: string; ext: string; text: string } | null) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    input.addEventListener('cancel', () => finish(null));
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return finish(null);
+      if (f.size > MAX_PLUGIN_TEXT_BYTES) {
+        alert(t('{name} ist zu groß (höchstens {mb} MB).', { name: f.name, mb: MAX_PLUGIN_TEXT_BYTES / 1024 / 1024 }));
+        return finish(null);
+      }
+      finish(parse(f.name, await f.text()));
+    };
+    input.click();
+  });
+}
+
+/** Offer to save a UTF-8 text file produced by a plugin action (Dialog v8) */
+export async function savePluginTextFile(file: { name: string; ext?: string; text: string }): Promise<boolean> {
+  const ext = (file.ext ?? 'json').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'txt';
+  const safeBase = file.name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'export';
+  const fileName = safeBase.toLowerCase().endsWith('.' + ext) ? safeBase : `${safeBase}.${ext}`;
+  const mime = ext === 'json' ? 'application/json' : ext === 'svg' ? 'image/svg+xml' : 'text/plain;charset=utf-8';
+  return (await saveTextAs(fileName, ext.toUpperCase(), ext, mime, file.text)) !== null;
+}
+
 /** Tile of a generator with a 3D model input: offer only STL and OBJ */
 export async function importModel(ed: Editor, gen: string) {
   const run = async (name: string, bytes: Uint8Array) => {
