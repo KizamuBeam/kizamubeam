@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-11-28T22:57:34.643Z",
+ "generated": "2026-11-29T18:19:55.496Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -181,7 +181,7 @@
    "codeSize": 12700,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/layered-art",
    "file": "org.kizamubeam.layered-art.kzp",
-   "sha256": "2a02099c712c7570c103385b2a0dd8b500139903196e80f973e0a63248f499b5",
+   "sha256": "aad96aad8d42821fb385602f05591d5599a2bbfbf48c2815da6e0a9e2e70e70e",
    "size": 25812
   },
   {
@@ -283,7 +283,7 @@
    ],
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/street-map",
    "file": "org.kizamubeam.street-map.kzp",
-   "sha256": "f66cef1765d8c1b3182409318cfecc34d7589e919a17909905215c103fa9a6b2",
+   "sha256": "0fe7e184f777a76350f4bb6150492197d3ec69f5afff691414621ca760dadb72",
    "size": 20593
   }
  ]
