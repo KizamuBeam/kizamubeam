@@ -63,9 +63,9 @@ export type ParamSpec =
   /** Text, der nicht im Dialog erscheint (z. B. Kennung eines eingelesenen 3D-Modells) */
   /**
    * resource: the value is the id of data the app keeps (a 3D model, or an image kept with the project); plugins get
-   * that data before they compute
+   * that data before they compute. persist: the app stores the string in its synced user settings across projects.
    */
-  | (SpecBase & { type: 'data'; def: string; resource?: 'model3d' | 'image' });
+  | (SpecBase & { type: 'data'; def: string; resource?: 'model3d' | 'image'; persist?: boolean });
 
 export interface Issue {
   /** Betroffenes Feld (fehlt bei Problemen, die mehrere Felder betreffen) */
@@ -197,9 +197,9 @@ export interface GenStep {
 /**
  * What an action asks the app for: the selected objects, an image file the user picks (the dialog opens a file
  * picker first), the selected image of the drawing, the calibrated camera image (the button is hidden while there
- * is none), or a 3D model file (STL/OBJ) the user picks
+ * is none), a 3D model file (STL/OBJ) the user picks, or a UTF-8 text file (JSON, SVG, KiCad …)
  */
-export type GenActionInput = 'selection' | 'image' | 'selectedImage' | 'camera' | 'model3d';
+export type GenActionInput = 'selection' | 'image' | 'selectedImage' | 'camera' | 'model3d' | 'file';
 
 /** A button in the dialog that sends an event to the generator (onEvent) with the inputs it declares */
 export interface GenAction {
@@ -207,6 +207,8 @@ export interface GenAction {
   label: string;
   title?: string;
   inputs?: GenActionInput[];
+  /** Allowed lowercase extensions without dot for input "file" (e.g. ["json", "svg", "kicad_mod"]) */
+  accept?: string[];
   /** A number parameter shown next to the button instead of among the fields (e.g. the real width of an image) */
   field?: string;
   /** Show the button only while this condition holds */
@@ -245,6 +247,8 @@ export interface GenEvent {
     camera?: GenImage & { bed: { w: number; h: number }; empty?: GenImage };
     /** The picked 3D model's file name without extension (its id is stored in action.store; mesh arrives via resource) */
     model?: { name: string };
+    /** The picked UTF-8 text file (input "file"): name without extension, lowercase extension, UTF-8 text */
+    file?: { name: string; ext: string; text: string };
   };
 }
 
@@ -252,6 +256,8 @@ export interface GenEvent {
 export interface GenEventResult extends GenSurfaceChange {
   patch?: Params;
   message?: string;
+  /** Offer to save a UTF-8 text file (e.g. an exported component library) */
+  save?: { name: string; ext?: string; text: string };
 }
 
 /**
@@ -405,6 +411,7 @@ export interface GenSurfaceChange {
 export interface GenSurfaceResult extends GenSurfaceChange {
   patch?: Params;
   message?: string;
+  save?: { name: string; ext?: string; text: string };
 }
 
 /** What a generator needs before its dialog opens */

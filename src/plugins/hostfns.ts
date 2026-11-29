@@ -76,7 +76,7 @@ function offset(input: unknown): SubPath[] {
   const delta = num(input.delta, 'delta', -1000, 1000);
   const join = input.join === 'miter' ? JoinType.jtMiter : input.join === 'square' ? JoinType.jtSquare : JoinType.jtRound;
   const co = new ClipperOffset(4, (FLATTEN_TOL / 4) * SCALE);
-  const closed = subs.filter((s) => s.closed && s.nodes.length >= 3);
+  const closed = subs.filter((s) => s.closed && (s.nodes.length >= 3 || (s.nodes.length === 2 && s.nodes.some((n) => n.cin || n.cout))));
   const open = subs.filter((s) => !s.closed && s.nodes.length >= 2);
   if (closed.length) co.AddPaths(execute(ClipType.ctUnion, flat(closed), [], PolyFillType.pftEvenOdd), join, EndType.etClosedPolygon);
   if (open.length) co.AddPaths(flat(open), join, join === JoinType.jtRound ? EndType.etOpenRound : EndType.etOpenButt);

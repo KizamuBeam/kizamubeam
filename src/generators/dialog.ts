@@ -20,10 +20,40 @@ import { setContextLayer } from '../plugins/context';
 import { surfaceArea } from './dialogSurface';
 
 const LAST_KEY = (id: string) => `kizamubeam.gen.${id}`;
+const PLUGIN_DATA_KEY = (id: string, key: string) => `kizamubeam.pluginData.${id}.${key}`;
+const MAX_PERSIST_BYTES = 512 * 1024;
 /** Marks remembered values written with total play (#402); the values are synced, so the mark travels with them */
 const PLAY_TOTAL = '_playTotal';
 /** Parameters that are the total play of a joint and were the play per side before #402 (ParamSpec.playTotal) */
 const playKeys = (g: Pick<Generator, 'schema'>) => g.schema.filter((s) => s.playTotal).map((s) => s.key);
+/** Data parameters persisted app-wide across projects (Dialog v8, synced via SETTINGS_PREFIXES) */
+const persistKeys = (g: Pick<Generator, 'schema'>) => g.schema.filter((s) => s.type === 'data' && s.persist).map((s) => s.key);
+
+/** Load app-wide persisted plugin data parameters into p (fails silently without storage) */
+export function loadPersistData(g: Pick<Generator, 'id' | 'schema'>, p: Params): Params {
+  for (const k of persistKeys(g)) {
+    try {
+      const v = localStorage.getItem(PLUGIN_DATA_KEY(g.id, k));
+      if (v !== null) p[k] = v;
+    } catch {
+      /* Speicher nicht verfügbar */
+    }
+  }
+  return p;
+}
+
+/** Save updated persisted plugin data parameters to app-wide synced storage */
+export function savePersistData(g: Pick<Generator, 'id' | 'schema'>, patch: Params) {
+  const keys = new Set(persistKeys(g));
+  for (const [k, v] of Object.entries(patch)) {
+    if (!keys.has(k) || typeof v !== 'string' || v.length > MAX_PERSIST_BYTES) continue;
+    try {
+      localStorage.setItem(PLUGIN_DATA_KEY(g.id, k), v);
+    } catch {
+      /* Speicher nicht verfügbar */
+    }
+  }
+}
 
 /**
  * Remembered values of a generator. Those written before #402 have the play per side: doubled once, so a new box gets
@@ -52,7 +82,7 @@ export function initialDialogParams(g: Generator, old: GenShape | null, init?: P
   const p = old ? normalizeParams(g, old.params) : init ? normalizeParams(g, init, lastParams(g)) : lastParams(g);
   // E.g. new multi-part objects are nested compactly, even if the last-used settings came from a saved one
   if (!old) for (const s of g.schema) if (s.resetOnNew) p[s.key] = s.def;
-  return p;
+  return loadPersistData(g, p);
 }
 
 const UNIT: Record<string, string> = { length: 'mm', angle: '°' };
@@ -509,14 +539,17 @@ export function openGenDialog(ed: Editor, genId: string, o?: Obj, init?: Params,
   function patchFields(key: string, patch: Params) {
     const keys = Object.keys(patch).filter((k) => k !== key && g!.schema.some((s) => s.key === k));
     const np = normalizeParams(g!, { ...p, ...patch }, p);
+    const updated: Params = {};
     for (const k of keys) {
       p[k] = np[k];
+      updated[k] = np[k];
       delete binds[k];
       const control = textInputs.get(k);
       if (control) control.value = String(np[k]);
       else showValue(k);
       if (isSuggested(g!, k, p)) p[k] = '';
     }
+    savePersistData(g!, updated);
     update();
   }
   /** Show a value set by the generator in its field (number, choice, switch) */
@@ -575,7 +608,9 @@ export function openGenDialog(ed: Editor, genId: string, o?: Obj, init?: Params,
       if (answer === 'cancel') return dlg.close();
     }
     try {
-      localStorage.setItem(LAST_KEY(g.id), JSON.stringify({ ...r.parts[0].shape.params, ...(playKeys(g).length ? { [PLAY_TOTAL]: true } : {}) }));
+      const remembered: Record<string, unknown> = { ...r.parts[0].shape.params, ...(playKeys(g).length ? { [PLAY_TOTAL]: true } : {}) };
+      for (const k of persistKeys(g)) delete remembered[k];
+      localStorage.setItem(LAST_KEY(g.id), JSON.stringify(remembered));
     } catch {
       /* Speicher nicht verfügbar */
     }

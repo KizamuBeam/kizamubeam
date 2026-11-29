@@ -6039,5 +6039,11 @@
   "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "Impossibile applicare {n} maschere immagine, le immagini non sono ritagliate.",
   "{where}: „store“ muss ein data-Parameter mit „resource“: „model3d“ sein": "{where}: “store” deve essere un parametro data con “resource”: “model3d”",
   "{where}: „storeName“ muss ein Text-Parameter sein und braucht die Eingabe „model3d“": "{where}: “storeName” deve essere un parametro testo e richiede l’input “model3d”",
-  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where}: “action” deve essere un’azione con l’input “model3d”"
+  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where}: “action” deve essere un’azione con l’input “model3d”",
+  "{name} ist zu groß (höchstens {mb} MB).": "{name} è troppo grande (al massimo {mb} MB).",
+  "Dateien ({list})": "File ({list})",
+  "{where}: „persist“ muss true oder false sein": "{where}: \"persist\" deve essere true o false",
+  "{where}: „persist“ lässt sich nicht mit „resource“ kombinieren": "{where}: \"persist\" non può essere combinato con \"resource\"",
+  "{where}: „accept“ braucht die Eingabe „file“ und 1 bis {n} Dateiendungen": "{where}: \"accept\" richiede l’input \"file\" e da 1 a {n} estensioni di file",
+  "{where}: ungültige Dateiendung in „accept“": "{where}: estensione di file non valida in \"accept\""
 }

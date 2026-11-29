@@ -24,6 +24,10 @@ export interface GenHost {
   keepImage?(file: Blob): Promise<string | null>;
   /** Ask the user for a 3D model file (STL, OBJ) and keep it in the model store; null on cancel or error */
   pickModel?(): Promise<{ id: string; name: string } | null>;
+  /** Ask the user for a UTF-8 text file (JSON, SVG, KiCad …); null on cancel or error */
+  pickTextFile?(accept?: string[]): Promise<{ name: string; ext: string; text: string } | null>;
+  /** Offer to save a UTF-8 text file returned by a plugin action; false on cancel */
+  saveTextFile?(file: { name: string; ext?: string; text: string }): Promise<boolean>;
 }
 
 /** What the app hands to Generator.fromInputs for the inputs a generator declares */

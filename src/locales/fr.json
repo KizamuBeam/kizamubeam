@@ -6039,5 +6039,11 @@
   "{n} Bildmasken ließen sich nicht anwenden, die Bilder sind unbeschnitten.": "{n} masques d'image n'ont pas pu être appliqués, les images ne sont pas découpées.",
   "{where}: „store“ muss ein data-Parameter mit „resource“: „model3d“ sein": "{where} : « store » doit être un paramètre de données avec « resource » : « model3d »",
   "{where}: „storeName“ muss ein Text-Parameter sein und braucht die Eingabe „model3d“": "{where} : « storeName » doit être un paramètre texte et nécessite l’entrée « model3d »",
-  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where} : « action » doit être une action avec l’entrée « model3d »"
+  "{where}: „action“ muss eine Aktion mit der Eingabe „model3d“ sein": "{where} : « action » doit être une action avec l’entrée « model3d »",
+  "{name} ist zu groß (höchstens {mb} MB).": "{name} est trop volumineux (au maximum {mb} Mo).",
+  "Dateien ({list})": "Fichiers ({list})",
+  "{where}: „persist“ muss true oder false sein": "{where}: « persist » doit être true ou false",
+  "{where}: „persist“ lässt sich nicht mit „resource“ kombinieren": "{where}: « persist » ne peut pas être combiné avec « resource »",
+  "{where}: „accept“ braucht die Eingabe „file“ und 1 bis {n} Dateiendungen": "{where}: « accept » nécessite l’entrée « file » et 1 à {n} extensions de fichier",
+  "{where}: ungültige Dateiendung in „accept“": "{where}: extension de fichier invalide dans « accept »"
 }

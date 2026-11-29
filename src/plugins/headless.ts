@@ -79,6 +79,8 @@ export interface DialogState {
   rows: Record<string, string[]>;
   /** Message of an action or a surface event in this step (onEvent, onSurface) */
   message?: string;
+  /** File offered for saving by an action in this step (Dialog v8) */
+  saved?: { name: string; ext?: string; text: string };
   /** The drawing surface after the step: its view, state, selected rows and what draw() returned (counted) */
   surface?: GenSurfaceState & { items: number; layers: number; track: boolean; cursor?: 'default' | 'crosshair'; escape?: boolean; fields?: { id: string; label: string; value: number; readonly?: true }[]; highlight?: number };
 }
@@ -94,12 +96,13 @@ export class ScriptError extends Error {}
  * of { name, polys }) as the selection it hands over. `$model` opens a 3D model like the user importing one:
  * `{ name, data }` with data in the app's `kzm1:` format (see encodeMesh); it fills the parameters the manifest's
  * `inputs` name. `$image` is the picked (or selected) image of an action, { name?, width, height, data } with RGBA as
- * base64; an action with `store` keeps it in that parameter like the app does. `$move: { list, from, to }` drags a
+ * base64; an action with `store` keeps it in that parameter like the app does. `$file` is the picked UTF-8 text file
+ * of a Dialog v8 `file` action ({ name, ext?, text }). `$move: { list, from, to }` drags a
  * row of a sortable list to another place. `$row` with `$action` clicks a button of that list row. `$view` switches the drawing surface to a
  * view, `$surface` sends it a list of pointer events ({ type, x, y, hit?, from?, drag?, key? }, mm in the view; a value typed
  * into a field of the drawing is { type: "field", x: 0, y: 0, field, value }).
  */
-export async function runDialog(m: PluginManifest, steps: Record<string, unknown>[] = [], opts: { context?: HeadlessContext } = {}): Promise<DialogState[]> {
+export async function runDialog(m: PluginManifest, steps: Record<string, unknown>[] = [], opts: { context?: HeadlessContext; persist?: Record<string, string> } = {}): Promise<DialogState[]> {
   const models = new Map<string, string>();
   const images = new Map<string, string>();
   const ctx = { ...SAMPLE_CONTEXT, ...opts.context };
@@ -110,6 +113,10 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
   try {
     const out: DialogState[] = [];
     let p = defaultParams(g);
+    const persistKeys = new Set(g.schema.filter((s) => s.type === 'data' && s.persist).map((s) => s.key));
+    if (opts.persist) {
+      for (const k of persistKeys) if (typeof opts.persist[k] === 'string') p[k] = opts.persist[k];
+    }
     const surf: GenSurfaceState = { view: g.surface?.views[0].id ?? '', state: null, selected: {} };
     /** Apply an answer of onEvent or onSurface like the dialog: parameters checked like user input, then the surface */
     const apply = (r: GenSurfaceResult | void) => {
@@ -117,7 +124,10 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
       if (r.patch) {
         const keys = Object.keys(r.patch).filter((k) => g.schema.some((s) => s.key === k));
         const np = normalizeParams(g, { ...p, ...r.patch }, p);
-        for (const k of keys) p[k] = np[k];
+        for (const k of keys) {
+          p[k] = np[k];
+          if (opts.persist && persistKeys.has(k) && typeof np[k] === 'string') opts.persist[k] = np[k];
+        }
       }
       if (r.state !== undefined) surf.state = r.state;
       if (r.view !== undefined && g.surface?.views.some((v) => v.id === r.view)) surf.view = r.view;
@@ -126,8 +136,9 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
     for (let i = 0; i <= steps.length; i++) {
       let ask: DialogState['ask'];
       let message: string | undefined;
+      let saved: DialogState['saved'];
       if (i > 0) {
-        const { $answer, $action, $row, $selection, $image, $camera, $model, $view, $surface, $move, ...step } = steps[i - 1];
+        const { $answer, $action, $row, $selection, $image, $camera, $model, $file, $view, $surface, $move, ...step } = steps[i - 1];
         if ($move !== undefined) {
           // A row dragged to another place in a sortable list, like the dialog does it
           const mv = $move as { list?: unknown; from?: unknown; to?: unknown };
@@ -168,7 +179,10 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
           }
           const keys = Object.keys(patch).filter((k) => k !== key && g.schema.some((s) => s.key === k));
           const np = normalizeParams(g, { ...p, ...patch }, p);
-          for (const k of keys) p[k] = np[k];
+          for (const k of keys) {
+            p[k] = np[k];
+            if (opts.persist && persistKeys.has(k) && typeof np[k] === 'string') opts.persist[k] = np[k];
+          }
         }
         if ($view !== undefined) {
           if (!g.surface?.views.some((v) => v.id === $view)) throw new ScriptError(`step ${i}: no view "${String($view)}"`);
@@ -204,6 +218,11 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
             if (storeName) p = { ...p, [storeName]: name };
             inputs.model = { name };
           }
+          if (a.inputs?.includes('file') && $file !== undefined) {
+            const fl = $file as { name?: unknown; ext?: unknown; text?: unknown };
+            if (typeof fl.text !== 'string') throw new ScriptError(`step ${i}: $file needs text`);
+            inputs.file = { name: String(fl.name ?? ''), ext: String(fl.ext ?? '').toLowerCase(), text: fl.text };
+          }
           if (a.inputs?.includes('camera') && $camera !== undefined) {
             const c = $camera as { bed?: { w: number; h: number }; empty?: unknown };
             if (!c.bed || !(c.bed.w > 0 && c.bed.h > 0)) throw new ScriptError(`step ${i}: $camera needs bed: { w, h }`);
@@ -212,6 +231,7 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
           const ev: GenEvent = { action: a.id, inputs, ...($row !== undefined ? { row: $row as number } : {}), ...(g.surface ? { surface: { ...surf, selected: { ...surf.selected } } } : {}) };
           const r = await g.onEvent!(ev, p);
           if (r?.message !== undefined) message = r.message;
+          if (r?.save) saved = r.save;
           apply(r);
         }
         if ($surface !== undefined) {
@@ -221,6 +241,7 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
             if (!ev || typeof ev.type !== 'string' || !Number.isFinite(ev.x ?? 0) || !Number.isFinite(ev.y ?? 0)) throw new ScriptError(`step ${i}: a $surface event needs type, x and y`);
             const r = await g.onSurface(ev, { ...surf, selected: { ...surf.selected } }, p);
             if (r?.message !== undefined) message = r.message;
+            if (r?.save) saved = r.save;
             apply(r);
           }
         }
@@ -252,6 +273,7 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
         rows: g.view?.(p).rows ?? {},
         ...(ask ? { ask } : {}),
         ...(message !== undefined ? { message } : {}),
+        ...(saved ? { saved } : {}),
         ...(drawn ? { surface: { ...surf, selected: { ...surf.selected }, items: drawn.items.length, layers: drawn.layers?.length ?? 0, track: !!drawn.track, ...(drawn.cursor ? { cursor: drawn.cursor } : {}), ...(drawn.escape !== undefined ? { escape: drawn.escape } : {}), ...(drawn.fields ? { fields: drawn.fields.map((f) => ({ id: f.id, label: f.label, value: f.value, ...(f.readonly ? { readonly: true as const } : {}) })) } : {}), ...(drawn.highlight ? { highlight: drawn.highlight.length } : {}) } } : {}),
       });
     }
