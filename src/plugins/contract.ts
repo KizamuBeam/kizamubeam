@@ -340,6 +340,7 @@ export function eventInputs(inp: GenEvent['inputs']): Record<string, unknown> {
   if (inp.selection) out.selection = inp.selection;
   if (inp.image) out.image = { ...pluginImage(inp.image), name: inp.image.name };
   if (inp.camera) out.camera = { ...pluginImage(inp.camera), bed: inp.camera.bed, ...(inp.camera.empty ? { empty: pluginImage(inp.camera.empty) } : {}) };
+  if (inp.model) out.model = { name: inp.model.name };
   return out;
 }
 

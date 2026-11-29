@@ -191,15 +191,18 @@ export function listsArea(g: Generator, p: Params, set: (patch: Params) => void,
   };
   surface?.onSelect(mark);
 
-  const run = async (a: GenAction, extra: GenEvent['inputs'] = {}, row?: number, kept?: string) => {
-    if (!g.onEvent) return;
+  const run = async (a: GenAction, extra: GenEvent['inputs'] = {}, row?: number, kept?: string, keptName?: string) => {
     const token = ++seq;
     note.textContent = '';
-    // An image the action keeps with the project: its id goes into the parameter first, like user input
-    if (a.store && kept) {
-      set({ [a.store]: kept });
-      current = { ...current, [a.store]: kept };
+    // A resource the action keeps with the project (image or 3D model): its id (and optional file name) goes into the parameter first, like user input
+    const stored: Params = {};
+    if (a.store && kept) stored[a.store] = kept;
+    if (a.storeName && keptName !== undefined) stored[a.storeName] = keptName;
+    if (Object.keys(stored).length) {
+      set(stored);
+      current = { ...current, ...stored };
     }
+    if (!g.onEvent) return;
     const inputs: GenEvent['inputs'] = { ...extra };
     if (a.inputs?.includes('selection')) inputs.selection = host.selection();
     if (a.inputs?.includes('camera')) {
@@ -222,18 +225,25 @@ export function listsArea(g: Generator, p: Params, set: (patch: Params) => void,
     else if (r.message !== undefined) note.textContent = r.message;
   };
 
-  // An image action asks for a file first; a camera action is offered only while there is a camera image
+  // An image or 3D model action asks for a file first; a camera action is offered only while there is a camera image
   const hasCamera = host.cameraImages().some((v) => v.image);
   /** Buttons with a condition, hidden while it does not hold */
   const conditional: { a: GenAction; els: HTMLElement[] }[] = [];
-  const button = (a: GenAction): HTMLElement[] => {
-    const els = plainButton(a);
-    if (a.showIf) conditional.push({ a, els });
-    return els;
-  };
   const plainButton = (a: GenAction): HTMLElement[] => {
     if (a.inputs?.includes('camera') && !hasCamera) return [];
     const extra = a.field ? fieldEls(a.field) : [];
+    if (a.inputs?.includes('model3d'))
+      return [
+        h('button', {
+          class: 'btn small', title: a.title ?? '',
+          onclick: async () => {
+            const picked = await host.pickModel?.();
+            if (!picked || !isOpen()) return;
+            void run(a, { model: { name: picked.name } }, undefined, picked.id, picked.name);
+          },
+        }, a.label),
+        ...extra,
+      ];
     if (a.inputs?.includes('selectedImage'))
       return [
         h('button', {
@@ -269,8 +279,11 @@ export function listsArea(g: Generator, p: Params, set: (patch: Params) => void,
   };
   const listBoxes = lists.map((list, i) => h('div', { class: 'gen-list' }, h('h4', {}, list.label), listEls[i]));
   const actionBoxes = actions.map((a) => {
-    const els = button(a);
-    return els.length ? h('span', { class: 'gen-action' }, ...els) : null;
+    const els = plainButton(a);
+    if (!els.length) return null;
+    const box = h('span', { class: 'gen-action' }, ...els);
+    if (a.showIf) conditional.push({ a, els: [box, ...els] });
+    return box;
   });
   const el = h('div', { class: 'jig-panel gen-lists' },
     ...listBoxes,

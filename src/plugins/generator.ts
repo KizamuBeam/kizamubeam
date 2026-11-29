@@ -287,7 +287,7 @@ export function pluginGenerator(m: PluginManifest, pack: { id: string; name: str
     ...(m.preview ? { preview: m.preview } : {}),
     ...(m.inputs?.length
       ? {
-          inputs: m.inputs.map((x) => ({ kind: x.kind })),
+          inputs: m.inputs.map((x) => ({ kind: x.kind, ...(x.kind === 'model3d' && x.optional ? { optional: true } : {}) })),
           fromInputs(inp) {
             // The selection: the answer of the declared action, as if its button was pressed in a new dialog
             const sel = m.inputs!.find((i) => i.kind === 'selection');
@@ -297,7 +297,12 @@ export function pluginGenerator(m: PluginManifest, pack: { id: string; name: str
             }
             const x = m.inputs!.find((i) => i.kind === 'model3d');
             if (x?.kind !== 'model3d' || !inp.model) return undefined;
-            return { [x.param]: inp.model.id, ...(x.name ? { [x.name]: inp.model.name } : {}) };
+            const base: Params = { [x.param]: inp.model.id, ...(x.name ? { [x.name]: inp.model.name } : {}) };
+            if (x.action) {
+              const p = { ...Object.fromEntries(schema.map((s) => [s.key, s.def])), ...base } as Params;
+              return Promise.resolve(g.onEvent!({ action: x.action, inputs: { model: { name: inp.model.name } } }, p)).then((r) => ({ ...base, ...(r?.patch ?? {}) }));
+            }
+            return base;
           },
         }
       : {}),

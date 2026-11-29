@@ -137,7 +137,8 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
           if (v === null) throw new ScriptError(`step ${i}: row ${String(mv.from)} cannot move to ${String(mv.to)}`);
           p = normalizeParams(g, { ...p, [list.param]: v }, p);
         }
-        if ($model !== undefined) {
+        const modelForAction = $action !== undefined && $row === undefined && !!g.actions?.find((x) => x.id === $action)?.inputs?.includes('model3d');
+        if ($model !== undefined && !modelForAction) {
           const md = $model as { name?: unknown; data?: unknown };
           if (typeof md.data !== 'string' || !md.data.startsWith('kzm1:')) throw new ScriptError(`step ${i}: $model needs data in the kzm1: format`);
           if (!g.fromInputs) throw new ScriptError(`step ${i}: the plugin does not take a 3D model`);
@@ -190,6 +191,18 @@ export async function runDialog(m: PluginManifest, steps: Record<string, unknown
               images.set(id, `rgba1:${inputs.image.width},${inputs.image.height},${toBase64(inputs.image.data)}`);
               p = { ...p, [store]: id };
             }
+          }
+          if (a.inputs?.includes('model3d') && $model !== undefined) {
+            const md = $model as { name?: unknown; data?: unknown };
+            if (typeof md.data !== 'string' || !md.data.startsWith('kzm1:')) throw new ScriptError(`step ${i}: $model needs data in the kzm1: format`);
+            const id = meshId(md.data);
+            const name = String(md.name ?? '');
+            models.set(id, md.data);
+            const store = 'store' in a ? a.store : undefined;
+            const storeName = 'storeName' in a ? a.storeName : undefined;
+            if (store) p = { ...p, [store]: id };
+            if (storeName) p = { ...p, [storeName]: name };
+            inputs.model = { name };
           }
           if (a.inputs?.includes('camera') && $camera !== undefined) {
             const c = $camera as { bed?: { w: number; h: number }; empty?: unknown };
@@ -365,25 +378,31 @@ async function checkTool(m: PluginManifest, errors: string[], codes: Set<string>
 
 /** Check a generator plugin: defaults (with a sample model or selection when it needs one), every choice and view */
 async function checkGenerator(m: PluginManifest, errors: string[], note: (states: DialogState[], what: string) => void) {
-  // A plugin that is opened with a 3D model gets a sample model; a dialog that starts empty (a list filled from
-  // the selection) is filled once with a sample selection
-  let start: Record<string, unknown>[] = m.inputs?.some((x) => x.kind === 'model3d') ? [{ $model: SAMPLE_MODEL }] : [];
+  // A plugin that is opened with a required 3D model gets a sample model; a dialog that starts empty (a list
+  // filled from the selection, or an image/model action) is filled once with a sample
+  let start: Record<string, unknown>[] = m.inputs?.some((x) => x.kind === 'model3d' && !x.optional) ? [{ $model: SAMPLE_MODEL }] : [];
   let first = (await runDialog(m, start)).slice(start.length ? 1 : 0);
   const fill = m.actions?.find((a) => a.inputs?.includes('selection'));
   if (!first[0].parts.length && fill) {
     start = [...start, { $action: fill.id, $selection: SAMPLE_SELECTION }];
     first = await runDialog(m, start);
   }
-  // A plugin that keeps an image (#211 stage 6) is opened once with a sample image
-  const keep = m.actions?.find((a) => a.store);
-  if (!first[first.length - 1].parts.length && keep) {
-    start = [...start, { $action: keep.id, $image: sampleImage() }];
+  // A plugin that keeps an image (#211 stage 6) or a 3D model (dialog v7) is opened once with a sample
+  const keepImg = m.actions?.find((a) => a.store && a.inputs?.some((x) => x === 'image' || x === 'selectedImage'));
+  if (!first[first.length - 1].parts.length && keepImg) {
+    start = [...start, { $action: keepImg.id, $image: sampleImage() }];
+    first = await runDialog(m, start);
+  }
+  const keepModel = m.actions?.find((a) => a.store && a.inputs?.includes('model3d'));
+  if (!first[first.length - 1].parts.length && keepModel) {
+    start = [...start, { $action: keepModel.id, $model: SAMPLE_MODEL }];
     first = await runDialog(m, start);
   }
   note(first, 'defaults');
   const d = first[first.length - 1];
   if (d.issues.some((i) => i.level === 'error')) errors.push(`defaults: ${d.issues.filter((i) => i.level === 'error').map((i) => i.code ?? i.msg).join(', ')}`);
-  if (!d.parts.length) errors.push(fill || keep ? `defaults: no parts, even after action "${(fill ?? keep)!.id}" with a sample ${fill ? 'selection' : 'image'}` : 'defaults: no parts');
+  const tried = fill ?? keepImg ?? keepModel;
+  if (!d.parts.length) errors.push(tried ? `defaults: no parts, even after action "${tried.id}" with a sample ${fill ? 'selection' : keepImg ? 'image' : '3D model'}` : 'defaults: no parts');
   const again = (await runDialog(m, start)).pop()!;
   if (again.geometry !== d.geometry || JSON.stringify(again.info) !== JSON.stringify(d.info)) errors.push('defaults: two runs give different results (use a seed parameter instead of randomness or time)');
   // Every choice once, starting from the defaults

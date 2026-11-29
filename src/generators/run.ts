@@ -7,7 +7,7 @@ import type { Generator } from './types';
 
 export function openGenerator(ed: Editor, g: Generator) {
   const input = g.inputs?.[0];
-  if (input?.kind === 'model3d') return void importModel(ed, g.id);
+  if (input?.kind === 'model3d' && !input.optional) return void importModel(ed, g.id);
   // A plugin turns the selection into parameters in its Worker: the dialog opens with its answer
   if (input?.kind === 'selection')
     return void Promise.resolve(ed.sel.length ? g.fromInputs?.({ selection: selectedForGen(ed) }) : undefined).then(
