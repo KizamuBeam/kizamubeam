@@ -242,6 +242,7 @@ export function pluginGenerator(m: PluginManifest, pack: { id: string; name: str
     if (r.state !== undefined) out.state = r.state;
     if (r.view !== undefined) out.view = r.view;
     if (r.select) out.select = r.select;
+    if (r.save) out.save = r.save;
     return out;
   };
   const item = (it: PluginItem): GenItem => (it.type === 'text' ? { ...it, text: render(it.text) } : it);

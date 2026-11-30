@@ -67,7 +67,7 @@ await test('schema v1: sections are translated, advanced wins, a newer dialog sc
   assert.equal(g.schema[4].advanced, true);
   assert.equal(g.schema[2].options[1][1], 'Sliding');
   g.dispose();
-  assert.throws(() => manifest(TRAY, { dialog: { version: 8 } }), /neuere Version|newer version/);
+  assert.throws(() => manifest(TRAY, { dialog: { version: 9 } }), /neuere Version|newer version/);
   assert.throws(() => manifest(TRAY, { dialog: 'big' }), /dialog/);
   assert.throws(() => manifest(TRAY, { params: [{ key: 'a', type: 'bool', def: true, section: '<b>' }] }), /Abschnitt|section/);
 });
@@ -669,6 +669,71 @@ await test('dialog v7: model3d action with store/storeName and optional top-leve
   assert.throws(() => manifest(code, { params: [{ key: 'model', type: 'data', def: '' }, { key: 'name', type: 'data', def: '' }], texts, dialog }), /store/);
   assert.throws(() => manifest(code, { params: [...params, { key: 'sz', type: 'length', min: 1, max: 10, def: 5 }], texts, dialog: { version: 7, actions: [{ id: 'pickModel', inputs: ['model3d'], store: 'model', storeName: 'sz' }] } }), /storeName/);
   assert.throws(() => manifest(code, { params, texts, dialog: { version: 7, actions: [{ id: 'other' }] }, inputs: [{ kind: 'model3d', param: 'model', action: 'other' }] }), /action/);
+});
+
+await test('dialog v8: file picker action with accept, save export, and persisted data params', async () => {
+  const code = `globalThis.plugin = {
+    validate: () => [],
+    generate: (p) => {
+      const lib = JSON.parse(p.lib || '[]');
+      const w = 10 + lib.length * 5;
+      return { parts: [{ key: 'a', subs: [{ closed: true, nodes: [{x:0,y:0},{x:w,y:0},{x:0,y:10}] }], at: { x: 0, y: 0 } }], info: [['count', String(lib.length)]] };
+    },
+    onEvent: ({ action, inputs, params }) => {
+      const lib = JSON.parse(params.lib || '[]');
+      if (action === 'imp') {
+        if (!inputs.file) return { message: 'none' };
+        const next = [...lib, { name: inputs.file.name, ext: inputs.file.ext, len: inputs.file.text.length }];
+        return { patch: { lib: JSON.stringify(next) }, message: ['ok:', inputs.file.name, '.', inputs.file.ext] };
+      }
+      if (action === 'exp') {
+        return { save: { name: 'my-lib', ext: 'json', text: params.lib }, message: 'exported' };
+      }
+      return null;
+    },
+  };`;
+  const params = [{ key: 'lib', type: 'data', def: '[]', persist: true }];
+  const texts = { en: { name: 'LibPlugin', desc: 'Library', imp: 'Import', exp: 'Export' } };
+  const dialog = {
+    version: 8,
+    actions: [
+      { id: 'imp', label: 'imp', inputs: ['file'], accept: ['json', 'svg', 'kicad_mod'] },
+      { id: 'exp', label: 'exp' },
+    ],
+  };
+  const m = manifest(code, { params, texts, dialog });
+  const g = pluginGenerator(m, { id: 'p', name: 'P' });
+  assert.deepEqual(g.actions![0].accept, ['json', 'svg', 'kicad_mod']);
+  assert.equal((g.schema[0] as { persist?: boolean }).persist, true);
+  g.dispose();
+
+  // Session 1: import a file into the persisted library and export it
+  const store: Record<string, string> = {};
+  const s1 = await runDialog(m, [
+    { $action: 'imp', $file: { name: 'sensor', ext: 'JSON', text: '{"w":20,"h":15}' } },
+    { $action: 'exp' },
+  ], { persist: store });
+  assert.equal(s1[0].parts[0].box.maxX, 10);
+  assert.equal(s1[1].message, 'ok:sensor.json');
+  assert.equal(s1[1].parts[0].box.maxX, 15);
+  assert.equal(s1[2].message, 'exported');
+  assert.deepEqual(s1[2].saved, { name: 'my-lib', ext: 'json', text: '[{"name":"sensor","ext":"json","len":15}]' });
+  assert.equal(store.lib, '[{"name":"sensor","ext":"json","len":15}]', 'persisted store updated');
+
+  // Session 2: opening a fresh dialog hydrates the persisted library automatically
+  const s2 = await runDialog(m, [], { persist: store });
+  assert.equal(s2[0].params.lib, store.lib);
+  assert.equal(s2[0].parts[0].box.maxX, 15);
+
+  // checkPlugin passes without errors
+  assert.deepEqual((await checkPlugin(m)).errors, []);
+
+  // Manifest checks: dialog version 8 required for file input, accept, and persist; invalid combos refused
+  assert.throws(() => manifest(code, { params: [{ key: 'lib', type: 'data', def: '[]' }], texts, dialog: { ...dialog, version: 7 } }), /Version 8|version 8/);
+  assert.throws(() => manifest(code, { params, texts, dialog: { version: 7 } }), /Version 8|version 8/);
+  assert.throws(() => manifest(code, { params: [{ key: 'lib', type: 'data', def: '', resource: 'model3d', persist: true }], texts, dialog }), /resource/);
+  assert.throws(() => manifest(code, { params: [{ key: 'lib', type: 'data', def: '[]' }], texts, dialog: { version: 8, actions: [{ id: 'imp', accept: ['json'] }] } }), /accept/);
+  assert.throws(() => manifest(code, { params: [{ key: 'lib', type: 'data', def: '[]' }], texts, dialog: { version: 8, actions: [{ id: 'imp', inputs: ['file'], accept: ['.json'] }] } }), /accept/);
 });
 
 if (failed) {
