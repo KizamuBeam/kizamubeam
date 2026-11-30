@@ -64,6 +64,18 @@ export function loadView3dThickness(): number {
   return loadSettings().th;
 }
 
+/** Ersatz-Materialdicke der 3D-Ansicht aktualisieren (z. B. nach STEP/STL-Flachteil-Import) */
+export function setView3dThickness(th: number) {
+  if (!Number.isFinite(th) || th < 0.3 || th > 50) return;
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    s.th = Math.round(th * 100) / 100;
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    /* Speicher nicht verfügbar */
+  }
+}
+
 interface Settings {
   th: number;
   overlaps: boolean;

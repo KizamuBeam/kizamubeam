@@ -6828,3 +6828,162 @@ dialog h3[tabindex]:focus-visible { outline: 2px solid var(--accent, #6bafff); o
   align-items: center;
   flex-wrap: wrap;
 }
+/* 3D flat-part import dialog (STEP / STL): 2D preview + part list + thickness controls */
+.import3d-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.import3d-dialog .i3d-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.15fr) minmax(260px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 700px) {
+  .import3d-dialog .i3d-body {
+    grid-template-columns: 1fr;
+  }
+}
+.import3d-dialog .i3d-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.import3d-dialog .i3d-preview {
+  border: 1px solid var(--line);
+  background: var(--canvas-bg, var(--bg));
+  border-radius: 4px;
+  min-height: 260px;
+  height: 360px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.import3d-dialog .i3d-preview svg {
+  width: 100%;
+  height: 100%;
+}
+.import3d-dialog .i3d-part {
+  fill: rgba(56, 132, 255, 0.14);
+  stroke: var(--accent, #2e7df6);
+}
+.import3d-dialog .i3d-part-adapted {
+  fill: rgba(46, 160, 67, 0.18);
+  stroke: #2ea043;
+}
+.import3d-dialog .i3d-part-warn {
+  fill: rgba(217, 130, 43, 0.18);
+  stroke: #d9822b;
+}
+.import3d-dialog .i3d-idx {
+  fill: var(--fg);
+  opacity: 0.72;
+  font-weight: 600;
+  pointer-events: none;
+}
+.import3d-dialog .i3d-preview-cap,
+.import3d-dialog .i3d-summary,
+.import3d-dialog .i3d-th-info {
+  font-size: var(--font-sm, 12px);
+  color: var(--muted);
+}
+.import3d-dialog .i3d-summary {
+  margin: 8px 0 4px;
+}
+.import3d-dialog .i3d-right {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.import3d-dialog .i3d-list {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.import3d-dialog .i3d-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--font-sm, 12px);
+  font-weight: 600;
+}
+.import3d-dialog .i3d-list-body {
+  max-height: 175px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.import3d-dialog .i3d-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.import3d-dialog .i3d-row:last-child {
+  border-bottom: none;
+}
+.import3d-dialog .i3d-num {
+  min-width: 18px;
+  text-align: right;
+  color: var(--muted);
+  font-size: var(--font-sm, 12px);
+}
+.import3d-dialog .i3d-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.import3d-dialog .i3d-name {
+  font-weight: 600;
+  word-break: break-word;
+}
+.import3d-dialog .i3d-dims {
+  font-size: var(--font-sm, 12px);
+  color: var(--muted);
+}
+.import3d-dialog .i3d-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.import3d-dialog .i3d-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.import3d-dialog .i3d-badge.warn {
+  background: rgba(217, 130, 43, 0.2);
+  color: #b86614;
+}
+.import3d-dialog .i3d-badge.ok {
+  background: rgba(46, 160, 67, 0.2);
+  color: #1f7a32;
+}
+.import3d-dialog .i3d-group {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--line);
+}
+.import3d-dialog .form {
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 175px);
+}
+.import3d-dialog .form select,
+.import3d-dialog .form input {
+  width: 100%;
+  min-width: 0;
+}
+.import3d-dialog .i3d-check {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+}
