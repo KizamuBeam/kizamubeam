@@ -4,7 +4,7 @@ import ClipperLib from 'clipper-lib';
 import type { Pt, SubPath } from '../model';
 import { IDENT } from '../model';
 import { execute, flattenSub, Paths, SCALE } from '../clip';
-import { buildGen, getGenerator, isPending, normalizeParams, Params } from '../generators';
+import { buildGen, buildGenAsync, getGenerator, isPending, normalizeParams, Params } from '../generators';
 import { assemblyPoses, cross, dot, genThickness, Pose, V3 } from './poses';
 
 export interface Solid {
@@ -13,6 +13,11 @@ export interface Solid {
   label: string;
   /** Geschlossene Konturen in lokalen Koordinaten (mm), Löcher nach Gerade-Ungerade-Regel */
   polys: Pt[][];
+  /**
+   * Originale exakte 2D-Unterpfade (inkl. Bögen/Béziers) in denselben lokalen Koordinaten wie `polys`,
+   * solange die Kontur nicht per Clipper zugeschnitten/gesplittet wurde (für präzisen STEP-Export).
+   */
+  exactSubs?: SubPath[];
   pose: Pose;
   th: number;
   /** Drehzahl relativ zum Antrieb (nur Zahnräder) */
@@ -101,7 +106,7 @@ export function bentSolids(s: Solid): Solid[] {
     const h = s.th / 2;
     const o2: V3 = [0, 1, 2].map((k) => o[k] + base[k] - xs[i] * u2[k] - h * n2[k]) as V3;
     const seams = [...(i > 0 ? [xa] : []), ...(i < m - 1 ? [xb] : [])];
-    out.push({ ...s, key: `${s.key}~${out.length}`, part: s.key, seams, polys, pose: { o: o2, u: u2, v, n: n2 } });
+    out.push({ ...s, key: `${s.key}~${out.length}`, part: s.key, seams, polys, exactSubs: undefined, pose: { o: o2, u: u2, v, n: n2 } });
   }
   return out;
 }
@@ -151,13 +156,44 @@ export function outlineSegments(polys: Pt[][], th: number, angleDeg = 25, seams:
   return out;
 }
 
+function buildAsmSolidsFromResult(
+  gen: string,
+  params: Params,
+  th: number,
+  parts: ReturnType<typeof buildGen>['parts'],
+  labelOf: (part?: string) => string,
+  keys?: Set<string>,
+  bend = true,
+): Solid[] | null {
+  const poses = assemblyPoses(gen, params, th);
+  if (!poses || !parts.length) return null;
+  const out: Solid[] = [];
+  for (const p of parts) {
+    const key = p.shape.part ?? 'main';
+    const pose = poses.poses[key];
+    if (!pose || (keys && !keys.has(key))) continue;
+    const exactSubs = p.shape.subs.filter((sp) => sp.closed && sp.nodes.length > 2);
+    const base: Solid = {
+      key,
+      label: labelOf(p.shape.part),
+      polys: subsPolys(p.shape.subs),
+      exactSubs: exactSubs.length ? exactSubs : undefined,
+      pose,
+      th,
+      spin: poses.spin?.[key],
+    };
+    out.push(...(bend ? bentSolids(base) : [base]));
+  }
+  return out;
+}
+
 /**
  * Alle Teile einer Baugruppe in Lage, ohne Schnittfuge (so, wie sie nach dem Lasern aussehen).
  * keys: nur diese Teile (vom Nutzer gelöschte fehlen); fallbackTh: Dicke, wenn der Generator keine kennt.
  * Liefert null, wenn der Generator unbekannt ist, keinen räumlichen Aufbau hat oder die Parameter fehlerhaft sind,
  * und 'pending', solange ein Plugin noch rechnet (danach meldet onPluginResult das Ergebnis).
  */
-export function asmSolids(gen: string, raw: Params, fallbackTh: number, keys?: Set<string>): Solid[] | null | 'pending' {
+export function asmSolids(gen: string, raw: Params, fallbackTh: number, keys?: Set<string>, bend = true): Solid[] | null | 'pending' {
   const g = getGenerator(gen);
   if (!g) return null;
   // Für die Körper zählt nur die Form der Teile, nicht ihre Lage: ohne das Zusammenschieben (nestParts)
@@ -166,17 +202,17 @@ export function asmSolids(gen: string, raw: Params, fallbackTh: number, keys?: S
   // Generate first: a plugin generator starts computing here and knows its poses only afterwards
   const r = buildGen(g, params);
   if (isPending(r)) return 'pending';
-  const poses = assemblyPoses(gen, params, th);
-  if (!poses) return null;
-  if (!r.parts.length) return null;
-  const out: Solid[] = [];
-  for (const p of r.parts) {
-    const key = p.shape.part ?? 'main';
-    const pose = poses.poses[key];
-    if (!pose || (keys && !keys.has(key))) continue;
-    out.push(...bentSolids({ key, label: g.label(params, p.shape.part), polys: subsPolys(p.shape.subs), pose, th, spin: poses.spin?.[key] }));
-  }
-  return out;
+  return buildAsmSolidsFromResult(gen, params, th, r.parts, (part) => g.label(params, part), keys, bend);
+}
+
+/** Asynchrone Variante von asmSolids: wartet auch auf Plugin-Generatoren (für 3D-Export & MCP). */
+export async function asmSolidsAsync(gen: string, raw: Params, fallbackTh: number, keys?: Set<string>, bend = true): Promise<Solid[] | null> {
+  const g = getGenerator(gen);
+  if (!g) return null;
+  const params = normalizeParams(g, { ...raw, kerf: 0, partLayout: 'rows' });
+  const th = genThickness(params, fallbackTh);
+  const r = await buildGenAsync(g, params);
+  return buildAsmSolidsFromResult(gen, params, th, r.parts, (part) => g.label(params, part), keys, bend);
 }
 
 // ---------- Überschneidungen ----------
