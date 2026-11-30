@@ -4742,6 +4742,31 @@ input.bound {
 .pack-category.active {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
+.pack-subcategories {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 10px;
+  margin-bottom: 4px;
+}
+.pack-category-sub {
+  padding: 5px 8px;
+  font-size: calc(12px * var(--ty-interface));
+  color: var(--muted);
+}
+.pack-category-sub:hover,
+.pack-category-sub.active {
+  color: var(--text);
+}
+.pack-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.pack-detail-badges .pack-badge {
+  margin-left: 0;
+}
 .pack-workspace > .pack-panel {
   min-width: 0;
   padding: 12px;
@@ -5319,11 +5344,16 @@ input.bound {
   --app-mech-bg: #e6edfb; --app-mech-fg: #2f5fc8;
   --app-box-bg: #fbf0dc; --app-box-fg: #a8661a;
   --app-model3d-bg: #f6f3d6; --app-model3d-fg: #85740f;
+  --app-cad-bg: #e6effa; --app-cad-fg: #2c5ea8;
   --app-join-bg: #e3f3e7; --app-join-fg: #2c7d47;
   --app-arrange-bg: #efe8fa; --app-arrange-fg: #6d43b8;
   --app-text-bg: #fbe7ec; --app-text-fg: #b23a5c;
   --app-image-bg: #e0f2f2; --app-image-fg: #1f7a7a;
   --app-laser-bg: #fcebe0; --app-laser-fg: #b4541e;
+  --app-decor-bg: #f9e7f3; --app-decor-fg: #a33b7c;
+  --app-games-bg: #e2f4ee; --app-games-fg: #1f7a5c;
+  --app-signs-bg: #e3f1fb; --app-signs-fg: #1f6ea3;
+  --app-measure-bg: #f3f1de; --app-measure-fg: #7b6e1d;
   --app-pack-bg: #e9ebee; --app-pack-fg: #4b5563;
 }
 @media (prefers-color-scheme: dark) {
@@ -5331,11 +5361,16 @@ input.bound {
     --app-mech-bg: #263552; --app-mech-fg: #8db2fa;
     --app-box-bg: #3e3322; --app-box-fg: #f0bd6e;
     --app-model3d-bg: #3a3720; --app-model3d-fg: #e3d36a;
+    --app-cad-bg: #25344f; --app-cad-fg: #8bb4f2;
     --app-join-bg: #233a2c; --app-join-fg: #7fd29a;
     --app-arrange-bg: #33294a; --app-arrange-fg: #bba0f0;
     --app-text-bg: #42262f; --app-text-fg: #f39ab3;
     --app-image-bg: #1f3a3b; --app-image-fg: #7fd3d3;
     --app-laser-bg: #42301f; --app-laser-fg: #f5a46f;
+    --app-decor-bg: #3f2637; --app-decor-fg: #ea96cb;
+    --app-games-bg: #1e3a32; --app-games-fg: #78d3b4;
+    --app-signs-bg: #213748; --app-signs-fg: #84c5f2;
+    --app-measure-bg: #383622; --app-measure-fg: #d9cd76;
     --app-pack-bg: #30353c; --app-pack-fg: #b6bcc6;
   }
 }
@@ -5343,21 +5378,31 @@ input.bound {
   --app-mech-bg: #263552; --app-mech-fg: #8db2fa;
   --app-box-bg: #3e3322; --app-box-fg: #f0bd6e;
   --app-model3d-bg: #3a3720; --app-model3d-fg: #e3d36a;
+  --app-cad-bg: #25344f; --app-cad-fg: #8bb4f2;
   --app-join-bg: #233a2c; --app-join-fg: #7fd29a;
   --app-arrange-bg: #33294a; --app-arrange-fg: #bba0f0;
   --app-text-bg: #42262f; --app-text-fg: #f39ab3;
   --app-image-bg: #1f3a3b; --app-image-fg: #7fd3d3;
   --app-laser-bg: #42301f; --app-laser-fg: #f5a46f;
+  --app-decor-bg: #3f2637; --app-decor-fg: #ea96cb;
+  --app-games-bg: #1e3a32; --app-games-fg: #78d3b4;
+  --app-signs-bg: #213748; --app-signs-fg: #84c5f2;
+  --app-measure-bg: #383622; --app-measure-fg: #d9cd76;
   --app-pack-bg: #30353c; --app-pack-fg: #b6bcc6;
 }
 [data-g='mech'] { --app-bg: var(--app-mech-bg); --app-fg: var(--app-mech-fg); }
 [data-g='box'] { --app-bg: var(--app-box-bg); --app-fg: var(--app-box-fg); }
 [data-g='model3d'] { --app-bg: var(--app-model3d-bg); --app-fg: var(--app-model3d-fg); }
+[data-g='cad'] { --app-bg: var(--app-cad-bg); --app-fg: var(--app-cad-fg); }
 [data-g='join'] { --app-bg: var(--app-join-bg); --app-fg: var(--app-join-fg); }
 [data-g='arrange'] { --app-bg: var(--app-arrange-bg); --app-fg: var(--app-arrange-fg); }
 [data-g='text'] { --app-bg: var(--app-text-bg); --app-fg: var(--app-text-fg); }
 [data-g='image'] { --app-bg: var(--app-image-bg); --app-fg: var(--app-image-fg); }
 [data-g='laser'] { --app-bg: var(--app-laser-bg); --app-fg: var(--app-laser-fg); }
+[data-g='decor'] { --app-bg: var(--app-decor-bg); --app-fg: var(--app-decor-fg); }
+[data-g='games'] { --app-bg: var(--app-games-bg); --app-fg: var(--app-games-fg); }
+[data-g='signs'] { --app-bg: var(--app-signs-bg); --app-fg: var(--app-signs-fg); }
+[data-g='measure'] { --app-bg: var(--app-measure-bg); --app-fg: var(--app-measure-fg); }
 [data-g='pack'] { --app-bg: var(--app-pack-bg); --app-fg: var(--app-pack-fg); }
 .win-apps {
   display: flex;
@@ -5585,6 +5630,24 @@ input.bound {
   height: 12px;
   fill: #e0a020;
 }
+.app-plugin {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--muted);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent);
+}
+.app-plugin svg {
+  width: 10px;
+  height: 10px;
+}
 .app-tile:hover .app-art,
 .app-tile:focus-visible .app-art {
   border-color: var(--accent);
@@ -5650,9 +5713,20 @@ input.bound {
   text-overflow: ellipsis;
 }
 .apps-list.rows .app-new,
-.apps-list.rows .app-fav {
+.apps-list.rows .app-fav,
+.apps-list.rows .app-plugin {
   position: static;
   flex: none;
+}
+.apps-list.rows .app-plugin {
+  background: transparent;
+  box-shadow: none;
+  width: 14px;
+  height: 14px;
+}
+.apps-list.rows .app-plugin svg {
+  width: 12px;
+  height: 12px;
 }
 .apps-list.rows .app-tile:hover,
 .apps-list.rows .app-tile:focus-visible {

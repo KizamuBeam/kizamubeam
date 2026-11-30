@@ -26,6 +26,8 @@ A plugin is an entry of `plugins` in an extension pack ([docs/packs.md](packs.md
   "code": "AGFzbQEAAAAB…",          // WebAssembly as Base64, JavaScript as text
   "sha256": "9f2c…",                // SHA-256 of the code bytes (hex), checked on every load
   "icon": "pattern",                // optional, a name from src/icons.ts
+  "category": "measure",            // optional, toolbox & catalog category (built-in id or custom id)
+  "categoryIcon": "measure",        // optional, app icon name for a custom category
   "iconImage": "@icon.png",         // optional, own toolbox icon: square PNG (see "Icon and preview picture")
   "previewImage": "@preview.png",   // optional, picture for the Extensions window: PNG or JPEG
   "preview": { "center": true },    // optional, centre the dialog preview on the parts
@@ -42,6 +44,11 @@ A plugin is an entry of `plugins` in an extension pack ([docs/packs.md](packs.md
   }
 }
 ```
+
+**Toolbox & catalog categories.** With `"category"`, a plugin (`generator`, `pathtool`, or `imagefilter`) places itself directly into the matching Toolbox group and becomes filterable by category in the Extensions window (older KizamuBeam versions ignore the field without failing). Built-in category ids get localized names, icons, and colors automatically:
+- Core groups: `mech`, `box`, `model3d`, `cad`, `join`, `arrange`, `text`, `image`, `laser`
+- Additional plugin standard groups (shown only when at least one installed plugin uses them): `decor` (Decor and art), `games` (Games and puzzles), `signs` (Signs and maps), `measure` (Measuring and tools)
+- Custom categories: any lowercase identifier matching `^[a-z][a-z0-9-]{1,31}$` (excluding reserved ids `all`, `fav`, `recent`, `pack`). Provide localized names via `"category.label"` (and optionally `"category.chip"`) inside `texts`, and an optional `"categoryIcon"` from `src/icons.ts`. Multiple plugins using the same custom category id share one group. Plugins without `"category"` stay under “From extensions”.
 
 Parameter types are the same as for built-in generators: `length` (mm), `angle` (degrees), `int`, `number`, `enum`, `bool`, `text` and `data` (hidden text). `showIf` uses the rule language of the app (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `in`, `and`, `or`, `not`); no plugin code runs for visibility. `advanced` puts a field under “Advanced”, `resetOnNew` starts new parts with `def`.
 

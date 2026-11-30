@@ -33,6 +33,10 @@ export interface PluginManifest {
   sha256: string;
   /** Icon of the app (icons.ts); unknown names fall back to the extension icon */
   icon?: string;
+  /** Toolbox & catalog category id (built-in id like "box"/"games" or custom id); missing falls back to "From extensions" */
+  category?: string;
+  /** Optional app icon name (icons.ts) for a custom category; unknown names fall back to the extension icon */
+  categoryIcon?: string;
   /** Own icon for the toolbox tile: a square PNG as data: URL (images.ts); wins over `icon` */
   iconImage?: string;
   /** Picture of what the plugin makes, shown in the Extensions window: PNG or JPEG as data: URL (images.ts) */
@@ -185,6 +189,12 @@ const LANG_RE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 /** Toolbox group, tile id or version of a tile */
 const TILE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,40}$/;
+/** Valid identifier for a plugin category (built-in id like "box"/"games" or custom id) */
+export const PLUGIN_CATEGORY_RE = /^[a-z][a-z0-9-]{1,31}$/;
+/** Reserved toolbox section/filter IDs that custom plugin categories must not use */
+export const RESERVED_PLUGIN_CATEGORIES = new Set<string>(['all', 'fav', 'recent', 'pack']);
+export const isValidPluginCategory = (id: unknown): id is string =>
+  typeof id === 'string' && PLUGIN_CATEGORY_RE.test(id) && !RESERVED_PLUGIN_CATEGORIES.has(id);
 const MAX_PARAMS = 100;
 const MAX_OPTIONS = 60;
 const MAX_TEXTS = 2000;
@@ -526,6 +536,14 @@ export function parsePlugin(raw: unknown, where: string): PluginManifest {
     const tx = texts(raw.texts);
     const m: PluginManifest = { id, version: version as number, api: api as number, type, kind: kind as 'part' | 'assembly', runtime: runtime as Runtime, code, sha256: sum, schema, texts: tx };
     if (typeof raw.icon === 'string' && /^[a-zA-Z][a-zA-Z0-9-]{0,40}$/.test(raw.icon)) m.icon = raw.icon;
+    if (raw.category !== undefined) {
+      if (isValidPluginCategory(raw.category)) m.category = raw.category;
+      else fail(t('ungültige Angabe „{key}“', { key: 'category' }));
+    }
+    if (raw.categoryIcon !== undefined) {
+      if (typeof raw.categoryIcon === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,40}$/.test(raw.categoryIcon)) m.categoryIcon = raw.categoryIcon;
+      else fail(t('ungültige Angabe „{key}“', { key: 'categoryIcon' }));
+    }
     if (isObj(raw.preview) && raw.preview.center === true) m.preview = { center: true };
     // Own pictures (optional); a broken one refuses the pack so the author sees it in plugin:check
     if (raw.iconImage !== undefined) m.iconImage = parsePluginImage(raw.iconImage, 'icon').url;

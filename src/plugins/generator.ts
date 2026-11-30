@@ -61,9 +61,14 @@ export interface PluginGenerator extends Generator {
   /** Pack that installed the plugin (its name for messages) */
   pack: { id: string; name: string };
   manifest: PluginManifest;
-  /** Tooltip and search words of its toolbox tile (group „From extensions“; no Generator.tile, the toolbox adds it) */
+  /** Tooltip and search words of its toolbox tile */
   desc: string;
   keys: string;
+  /** Resolved toolbox/catalog category metadata from manifest & localized texts */
+  category?: string;
+  categoryLabel?: string;
+  categoryChip?: string;
+  categoryIcon?: string;
   /** A generator that comes with the app (the core pack): own toolbox tile, no extension name on its parts */
   core?: boolean;
   /** Compute validate and, without errors, generate for these parameters (normalised) */
@@ -400,6 +405,10 @@ export function pluginGenerator(m: PluginManifest, pack: { id: string; name: str
     },
     desc,
     keys: text('keys') ?? '',
+    ...(m.category ? { category: m.category } : {}),
+    ...(text('category.label') ? { categoryLabel: text('category.label') } : {}),
+    ...(text('category.chip') ? { categoryChip: text('category.chip') } : {}),
+    ...(m.categoryIcon ? { categoryIcon: m.categoryIcon } : {}),
     prepare,
     cancel() {
       if (running.size) proc?.cancel();

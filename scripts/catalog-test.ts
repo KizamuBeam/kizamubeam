@@ -288,6 +288,61 @@ await test('fetchCatalogPack: meldet Lade- und Prüffortschritt über Chunks (in
   ]);
 });
 
+await test('buildCatalog & parseCatalog: Plugin-Kategorien und freie Kategorie-Labels bleiben erhalten', async () => {
+  const { createHash } = await import('node:crypto');
+  const code = `globalThis.plugin = { validate: () => [], generate: () => ({ parts: [], info: [] }) };`;
+  const sha = createHash('sha256').update(code, 'utf8').digest('hex');
+  const p = JSON.stringify({
+    format: 'kizamubeam-pack',
+    formatVersion: 2,
+    id: 'de.test.cats',
+    version: '1.0.0',
+    name: { en: 'Categorized plugin', de: 'Kategorisiertes Plugin' },
+    plugins: [
+      {
+        id: 'de.test.cats.a',
+        type: 'generator',
+        api: 1,
+        version: 1,
+        kind: 'part',
+        runtime: 'js',
+        code,
+        sha256: sha,
+        category: 'games',
+        params: [],
+        texts: { en: { name: 'A' }, de: { name: 'A' } },
+      },
+      {
+        id: 'de.test.cats.b',
+        type: 'generator',
+        api: 1,
+        version: 1,
+        kind: 'part',
+        runtime: 'js',
+        code,
+        sha256: sha,
+        category: 'audio-gear',
+        params: [],
+        texts: {
+          en: { name: 'B', 'category.label': 'Audio Gear' },
+          de: { name: 'B', 'category.label': 'Audiotechnik' },
+        },
+      },
+    ],
+  });
+  const catText = await C.buildCatalog([['de.test.cats.kzp', p]], '2026-03-01T00:00:00Z');
+  const parsed = C.parseCatalog(catText);
+  assert.equal(parsed.packs.length, 1);
+  assert.deepEqual(parsed.packs[0].categories, ['audio-gear', 'games']);
+  assert.deepEqual(parsed.packs[0].categoryLabels, { 'audio-gear': { en: 'Audio Gear', de: 'Audiotechnik' } });
+
+  // Malformed or reserved category ids in an untrusted catalog are stripped silently
+  const dirty = JSON.parse(catText);
+  dirty.packs[0].categories.push('pack', 'INVALID');
+  const cleaned = C.parseCatalog(JSON.stringify(dirty));
+  assert.deepEqual(cleaned.packs[0].categories, ['audio-gear', 'games']);
+});
+
 if (failed) {
   console.log(`\n${failed} Test(s) fehlgeschlagen`);
   process.exit(1);
