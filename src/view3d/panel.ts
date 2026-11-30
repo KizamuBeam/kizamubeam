@@ -26,7 +26,7 @@ import { cleanLook, DEFAULT_LOOK, layerLook, LookPreset, MaterialLook, resolveLo
 import { lookEditor } from './lookui';
 import { library } from '../materials';
 import { onImageReady } from '../images';
-import type { MockupBg, RenderMode, Scene3D, Viewer3D, ViewPreset, ViewSolid } from './viewer';
+import type { MockupBg, RenderMode, Scene3D, Viewer3D, ViewerArrangementSnapshot, ViewPreset, ViewSolid } from './viewer';
 import { saveDataUrl } from '../files';
 import { plateAnchor } from '../multilayer';
 import { ContextAction, showEditorMenu } from '../contextMenu';
@@ -51,6 +51,18 @@ const RENDER_MODE_NAMES: Record<RenderMode, string> = {
 
 const KEY = 'kizamubeam.view3d';
 const fmt = (v: number, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(locale, { maximumFractionDigits: d });
+
+const snapshotGetters = new WeakMap<Editor, () => ViewerArrangementSnapshot | null>();
+
+/** Aktuelle Anordnung/Explosion aus dem 3D-Fenster für diesen Editor (null, wenn nicht geöffnet) */
+export function getView3dSnapshot(ed: Editor): ViewerArrangementSnapshot | null {
+  return snapshotGetters.get(ed)?.() ?? null;
+}
+
+/** Zuletzt in der 3D-Ansicht eingestellte Ersatz-Materialdicke (mm) */
+export function loadView3dThickness(): number {
+  return loadSettings().th;
+}
 
 interface Settings {
   th: number;
@@ -491,6 +503,13 @@ export function buildView3dPanel(ed: Editor) {
       await saveDataUrl(t('mockup.png'), 'PNG', 'png', viewer.snapshot(2));
     },
   }, t('Bild speichern …'));
+  const export3dBtn = h('button', {
+    class: 'small',
+    title: t('Baugruppe oder Teile als 3D-Modell (STEP oder STL) exportieren'),
+    onclick: () => {
+      void import('../export3d/dialog').then((m) => m.export3d(ed));
+    },
+  }, t('3D exportieren …'));
   /** Shown once parts are hidden, transparent, moved or rotated */
   const resetBtn = h('button', {
     class: 'small',
@@ -525,11 +544,13 @@ export function buildView3dPanel(ed: Editor) {
     h('label', { class: 'v3d-check', title: t('Ohne Raster, mit weichen Schatten und eigenem Hintergrund, z. B. für Bilder für Kunden') }, mockBox, t('Mockup')),
     bgSel,
     shotBtn,
+    export3dBtn,
     resetBtn,
   );
   body.append(bar, h('div', { class: 'v3d-stage' }, host, hint), status);
 
   let viewer: Viewer3D | null = null;
+  snapshotGetters.set(ed, () => (viewer && isShown('view3d') ? viewer.arrangementSnapshot() : null));
   let loading: Promise<void> | null = null;
   let lastKey = '';
   let info = '';

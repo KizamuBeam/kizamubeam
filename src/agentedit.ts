@@ -2080,7 +2080,7 @@ export const EDIT_TOOLS: ToolDef[] = [
     name: 'save_document',
     title: 'Speichern',
     description:
-      'Speichert das Projekt (.kzb, samt Bildern) oder exportiert unter einem absoluten Pfad: .svg und .dxf (aktuelle Seite), .pdf und .ai (PDF-kompatibel, alle Seiten; .ai legt mehrere Seiten als Zeichenflächen nebeneinander). Texte werden zu Umrissen (bei PDF/AI mit pdf.realText als echter Text mit eingebetteter Schrift), DXF enthält keine Bilder. pdf nimmt dieselben Optionen wie der Export-Dialog. Eine vorhandene Datei wird nur mit overwrite überschrieben.',
+      'Speichert das Projekt (.kzb, samt Bildern) oder exportiert unter einem absoluten Pfad: .svg und .dxf (aktuelle Seite), .pdf und .ai (PDF-kompatibel, alle Seiten; .ai legt mehrere Seiten als Zeichenflächen nebeneinander), sowie .step/.stp (CAD-Volumenmodell mit benannten Bauteilen) und .stl (Dreiecksnetz). Texte werden zu Umrissen (bei PDF/AI mit pdf.realText als echter Text mit eingebetteter Schrift), DXF enthält keine Bilder, 3D-Exporte lassen Gravuren aus. pdf und model3d nehmen dieselben Optionen wie der jeweilige Export-Dialog. Eine vorhandene Datei wird nur mit overwrite überschrieben.',
     tier: Tier.Edit,
     ownUndo: true,
     inputSchema: obj(
@@ -2115,13 +2115,30 @@ export const EDIT_TOOLS: ToolDef[] = [
             keywords: { type: 'string' },
           },
         },
+        model3d: {
+          type: 'object',
+          description: 'Nur .step/.stp/.stl: 3D-Export-Optionen; fehlende wie im Dialog voreingestellt.',
+          properties: {
+            scope: { type: 'string', enum: ['assembly', 'selection', 'page'] },
+            assemblyId: { type: 'string', description: 'Optionale Baugruppen-ID bei scope assembly' },
+            layout: { type: 'string', enum: ['assembled', 'flat'], description: 'Zusammengebaut (3D-Lage) oder flach nebeneinander auf Z = 0' },
+            unit: { type: 'string', enum: ['mm', 'cm', 'inch'] },
+            stlFormat: { type: 'string', enum: ['binary', 'ascii'], description: 'Nur .stl: Binär (Standard) oder ASCII' },
+            stepSchema: { type: 'string', enum: ['AP214', 'AP242'], description: 'Nur .step/.stp: STEP-Protokoll' },
+            includeColors: { type: 'boolean', description: 'Nur .step/.stp: Material-/Layerfarben mitnehmen' },
+            includeStock: { type: 'boolean', description: 'Rohplatten (Layer ohne Ausgabe) mitnehmen' },
+            fallbackThickness: { type: 'number', description: 'Materialdicke in mm für Teile ohne Generator-Dicke' },
+            centerOrigin: { type: 'boolean', description: 'Auf Ursprung (0, 0, 0) mit Boden Z = 0 zentrieren' },
+          },
+        },
       },
       ['path'],
     ),
     run: async (ed, a) => {
       const path = String(a.path ?? '');
       const ext = (/\.([a-z]+)$/i.exec(path)?.[1] ?? '').toLowerCase();
-      if (!['kzb', 'svg', 'dxf', 'pdf', 'ai'].includes(ext)) throw new ToolError('Der Pfad muss auf .kzb, .svg, .dxf, .pdf oder .ai enden');
+      if (!['kzb', 'svg', 'dxf', 'pdf', 'ai', 'step', 'stp', 'stl'].includes(ext))
+        throw new ToolError('Der Pfad muss auf .kzb, .svg, .dxf, .pdf, .ai, .step, .stp oder .stl enden');
       if (!isTauri()) throw new ToolError('Nur in der Desktop-App');
       const { invoke } = await import('@tauri-apps/api/core');
       let contents: string,
@@ -2131,6 +2148,13 @@ export const EDIT_TOOLS: ToolDef[] = [
       else if (ext === 'dxf') ({ text: contents, notes } = await buildDxfText(ed));
       else if (ext === 'pdf' || ext === 'ai') {
         const r = await buildPdfBytes(ed, a.pdf && typeof a.pdf === 'object' ? (a.pdf as Record<string, unknown>) : {}, ext as 'pdf' | 'ai');
+        contents = bytesToBase64(r.bytes);
+        notes = r.notes;
+        base64 = true;
+      } else if (ext === 'step' || ext === 'stp' || ext === 'stl') {
+        const { buildExport3dSingleBytes } = await import('./export3d/dialog');
+        const fmt = ext === 'stl' ? 'stl' : 'step';
+        const r = await buildExport3dSingleBytes(ed, fmt, a.model3d && typeof a.model3d === 'object' ? (a.model3d as Record<string, unknown>) : {});
         contents = bytesToBase64(r.bytes);
         notes = r.notes;
         base64 = true;

@@ -38,6 +38,13 @@ export interface Scene3D {
   overlaps: Overlap[];
 }
 
+export interface ViewerArrangementSnapshot {
+  /** True when any part is hidden, moved/rotated, or explode > 0 */
+  active: boolean;
+  /** Effective holder matrix (column-major 16 elements) and visibility per partKey */
+  parts: Map<string, { hidden: boolean; elements: number[] }>;
+}
+
 interface Part {
   s: ViewSolid;
   holder: THREE.Group;
@@ -1090,6 +1097,17 @@ export class Viewer3D {
   isMoved = (key: string) => this.arrangement.isMoved(key);
   /** Something differs from the plain assembled view */
   arranged = () => this.arrangement.changed(this.partKeys());
+
+  /** Snapshot of the current 3D view arrangement (hidden parts, moves/rotations, explode slider) for 3D export */
+  arrangementSnapshot(): ViewerArrangementSnapshot {
+    const parts = new Map<string, { hidden: boolean; elements: number[] }>();
+    for (const p of this.parts) {
+      const k = partKey(p.s);
+      if (parts.has(k)) continue;
+      parts.set(k, { hidden: !p.holder.visible, elements: Array.from(p.holder.matrix.elements) });
+    }
+    return { active: this.explode > 0 || this.arranged(), parts };
+  }
 
   private arrangeChanged(materials = false) {
     if (materials && this.parts.length) this.applyRenderMode();
