@@ -719,13 +719,20 @@ function askTooLarge(): Promise<'create' | 'back' | 'cancel'> {
 /** Generators that take a 3D model (Generator.inputs), in registry order */
 export const modelGenerators = () => GENERATORS.filter((g) => g.inputs?.some((i) => i.kind === 'model3d'));
 
-/** On importing a 3D model: which generator should it go to? One button per model generator; null = cancelled */
-export function askModelKind(): Promise<string | null> {
+/** On importing a 3D model: which generator (or flat-part projection) should it go to? null = cancelled */
+export function askModelKind(includeFlat = false): Promise<string | null> {
   return new Promise((resolve) => {
     let answer: string | null = null;
     const done = (a: typeof answer) => ((answer = a), dlg.close());
     const gens = modelGenerators();
-    const texts = gens.map((g) => ({ g, ...(g.tile?.text(t) ?? { name: g.name, desc: '' }) }));
+    const texts: { id: string; name: string; desc: string }[] = gens.map((g) => ({ id: g.id, ...(g.tile?.text(t) ?? { name: g.name, desc: '' }) }));
+    if (includeFlat) {
+      texts.push({
+        id: 'flat-part',
+        name: t('Flachteil (Draufsicht)'),
+        desc: t('Projiziert ein flaches Einzelteil von oben als Außenkontur mit Löchern.'),
+      });
+    }
     const dlg = h(
       'dialog',
       { class: 'offset-dialog gen-guard' },
@@ -734,7 +741,7 @@ export function askModelKind(): Promise<string | null> {
       h('div', { class: 'dialog-buttons' },
         h('button', { class: 'btn', onclick: () => done(null) }, t('Abbrechen')),
         // The first registered generator is the default and sits last, as the primary button
-        ...texts.slice().reverse().map((x, i, all) => h('button', { class: i === all.length - 1 ? 'btn primary' : 'btn', onclick: () => done(x.g.id) }, x.name)),
+        ...texts.slice().reverse().map((x, i, all) => h('button', { class: i === all.length - 1 ? 'btn primary' : 'btn', onclick: () => done(x.id) }, x.name)),
       ),
     );
     dlg.addEventListener('keydown', (e) => e.stopPropagation());

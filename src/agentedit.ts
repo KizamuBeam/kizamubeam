@@ -1962,9 +1962,29 @@ export const EDIT_TOOLS: ToolDef[] = [
   {
     name: 'import_file',
     title: 'Datei importieren',
-    description: 'Importiert eine Datei vom Rechner (SVG, DXF, PDF, AI, PNG, JPG, BMP, GIF, WebP) über ihren absoluten Pfad. Mit x/y wird die linke untere Ecke danach dorthin gesetzt.',
+    description:
+      'Importiert eine Datei vom Rechner (SVG, DXF, PDF, AI, STEP/STP als Flachteile-Draufsicht, PNG, JPG, BMP, GIF, WebP) über ihren absoluten Pfad. Mit x/y wird die linke untere Ecke danach dorthin gesetzt.',
     tier: Tier.Edit,
-    inputSchema: obj({ path: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' } }, ['path']),
+    inputSchema: obj(
+      {
+        path: { type: 'string' },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        step: {
+          type: 'object',
+          description: 'Nur .step/.stp: Optionen für den Flachteile-Import (Layout und optionale Dickenanpassung).',
+          properties: {
+            layout: { type: 'string', enum: ['packed', 'nest'] },
+            gap: { type: 'number', description: 'Abstand zwischen Teilen in mm' },
+            autoRotate: { type: 'boolean', description: 'Teile auf kleinste Rechteckfläche drehen' },
+            targetThickness: { type: 'number', description: 'Neue Materialdicke in mm (passt rechtwinklige Verbindungen an)' },
+            clearance: { type: 'number', description: 'Spiel in mm für angepasste Schlitze/Kerben' },
+            referenceMode: { type: 'string', enum: ['outer', 'center'], description: 'Außenmaße oder Mittelebene erhalten' },
+          },
+        },
+      },
+      ['path'],
+    ),
     run: async (ed, a) => {
       const path = String(a.path ?? '');
       if (!isTauri()) throw new ToolError('Nur in der Desktop-App');
@@ -1975,8 +1995,19 @@ export const EDIT_TOOLS: ToolDef[] = [
       } catch (e) {
         throw new ToolError(`${path}: ${e}`);
       }
+      const fileName = path.split(/[\\/]/).pop() ?? path;
       const before = snapshotIds(ed);
-      await importBytesOrThrow(ed, path.split(/[\\/]/).pop() ?? path, new Uint8Array(buf));
+      if (/\.(step|stp)$/i.test(fileName)) {
+        const { importStepHeadless } = await import('./import3d/dialog');
+        const stepRes = await importStepHeadless(
+          ed,
+          fileName,
+          new Uint8Array(buf),
+          a.step && typeof a.step === 'object' ? (a.step as Record<string, unknown>) : {},
+        );
+        return { ...placeImported(ed, a, before), ...stepRes };
+      }
+      await importBytesOrThrow(ed, fileName, new Uint8Array(buf));
       return placeImported(ed, a, before);
     },
   },

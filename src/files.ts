@@ -674,7 +674,8 @@ export function bytesToBase64(b: Uint8Array): string {
 const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'tif', 'tiff'];
 /** Was Importieren annimmt; .kza = Eintrag der Bibliothek */
 export const MODEL_EXT = ['stl', 'obj'];
-export const IMPORT_EXT = ['svg', 'dxf', 'pdf', 'ai', 'lbrn2', 'lbrn', 'rd', ...IMAGE_EXT, ...MODEL_EXT, 'kza'];
+export const STEP_EXT = ['step', 'stp'];
+export const IMPORT_EXT = ['svg', 'dxf', 'pdf', 'ai', 'lbrn2', 'lbrn', 'rd', ...IMAGE_EXT, ...MODEL_EXT, ...STEP_EXT, 'kza'];
 const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', webp: 'image/webp',
 };
@@ -764,6 +765,11 @@ async function parseFile(name: string, bytes: Uint8Array, bedH: () => number, be
 
 /** Dateiinhalt anhand von Endung bzw. Dateikopf importieren; Fehler werden geworfen */
 export async function importBytesOrThrow(ed: Editor, name: string, bytes: Uint8Array) {
+  if (/\.(step|stp)$/i.test(name)) {
+    const { importStepDialog } = await import('./import3d/dialog');
+    await importStepDialog(ed, name, bytes);
+    return;
+  }
   if (/\.(stl|obj)$/i.test(name)) {
     await openModel(ed, name, bytes);
     return;
@@ -889,7 +895,7 @@ export async function importFile(ed: Editor) {
         [t('Vektoren (SVG, DXF, PDF, AI)'), ['svg', 'dxf', 'pdf', 'ai']],
         [t('LightBurn-Projekte'), ['lbrn2', 'lbrn']],
         [t('Ruida-Aufträge (.rd)'), ['rd']],
-        [t('3D-Modelle (STL, OBJ)'), MODEL_EXT],
+        [t('3D-Modelle (STEP, STL, OBJ)'), [...STEP_EXT, ...MODEL_EXT]],
         [t('Bibliotheks-Einträge'), ['kza']],
       ],
     });
@@ -909,13 +915,20 @@ export async function importFile(ed: Editor) {
 }
 
 /**
- * 3D-Modell einlesen und den Dialog des Schichtmodells bzw. Rippenmodells öffnen (ohne Vorgabe wird gefragt).
+ * 3D-Modell einlesen und den Dialog des Schichtmodells, Rippenmodells oder der Flachteil-Draufsicht öffnen (ohne Vorgabe wird gefragt).
  * Das Netz kommt in den Modell-Speicher; die Teile tragen nur seine Kennung. Fehler werden geworfen.
  */
 export async function openModel(ed: Editor, name: string, bytes: Uint8Array, gen?: string) {
   const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   const mesh = parseMeshFile(name, buf);
-  const g = getGenerator(gen ?? (await askModelKind()) ?? '');
+  const picked = gen ?? (await askModelKind(/\.stl$/i.test(name)));
+  if (!picked) return;
+  if (picked === 'flat-part') {
+    const { importStlFlatDialog } = await import('./import3d/dialog');
+    importStlFlatDialog(ed, name, mesh);
+    return;
+  }
+  const g = getGenerator(picked);
   if (!g) return;
   const id = addMesh(mesh);
   openGenDialog(ed, g.id, undefined, await g.fromInputs?.({ model: { id, name: name.replace(/\.[^.]*$/, '') } }));
