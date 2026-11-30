@@ -7,11 +7,16 @@
 import en from './locales/en.json';
 import { t } from './i18n';
 import { GENERATORS } from './generators/index';
+import { isValidPluginCategory, PLUGIN_CATEGORY_RE, RESERVED_PLUGIN_CATEGORIES } from './plugins/manifest';
+export { isValidPluginCategory, PLUGIN_CATEGORY_RE, RESERVED_PLUGIN_CATEGORIES };
 
 export type AppGroup = 'mech' | 'box' | 'model3d' | 'join' | 'arrange' | 'text' | 'image' | 'laser' | 'cad';
+/** Additional built-in toolbox categories primarily used by plugins (hidden when empty) */
+export type PluginCategory = 'decor' | 'games' | 'signs' | 'measure';
+export type BuiltinGroup = AppGroup | PluginCategory;
 
-export interface AppGroupInfo {
-  id: AppGroup;
+export interface AppGroupInfo<Id extends string = AppGroup> {
+  id: Id;
   /** Überschrift der Gruppe */
   label: string;
   /** Kurzname für den Filterknopf */
@@ -19,6 +24,8 @@ export interface AppGroupInfo {
   /** Symbol vor der Überschrift (icons.ts) */
   icon: string;
 }
+
+export type ToolboxGroupInfo = AppGroupInfo<string>;
 
 export interface AppInfo {
   /** Kennung der Aktion in den Funktionsleisten */
@@ -46,6 +53,93 @@ export const appGroups = (): AppGroupInfo[] => [
   { id: 'image', label: t('Bild|Werkzeugkasten'), chip: t('Bild|Werkzeugkasten'), icon: 'image' },
   { id: 'laser', label: t('Laser und Kalibrieren'), chip: t('Laser'), icon: 'mattest' },
 ];
+
+/** Zusätzliche feste Standard-Kategorien für Plugins (erscheinen nur, wenn belegt) */
+export const pluginCategoryGroups = (): AppGroupInfo<PluginCategory>[] => [
+  { id: 'decor', label: t('Deko und Kunst'), chip: t('Deko|Werkzeugkasten'), icon: 'decor' },
+  { id: 'games', label: t('Spiele und Puzzles'), chip: t('Spiele|Werkzeugkasten'), icon: 'games' },
+  { id: 'signs', label: t('Schilder und Karten'), chip: t('Schilder|Werkzeugkasten'), icon: 'signs' },
+  { id: 'measure', label: t('Messen und Werkzeuge'), chip: t('Messen|Werkzeugkasten'), icon: 'measure' },
+];
+
+/** Alle in KizamuBeam fest bekannten Kategorien (Kern + Plugin-Standardkategorien) */
+export const builtinToolboxGroups = (): AppGroupInfo<BuiltinGroup>[] => [...appGroups(), ...pluginCategoryGroups()];
+
+export function formatCustomCategoryId(id: string): string {
+  return id
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+export interface PluginCategoryMeta {
+  category?: string;
+  categoryLabel?: string;
+  categoryChip?: string;
+  categoryIcon?: string;
+}
+
+/** Resolve one plugin's category to its toolbox group info, or null when uncategorized (falls back to 'pack'). */
+export function resolvePluginCategory(
+  meta: PluginCategoryMeta,
+  knownIcons?: Record<string, string>,
+): ToolboxGroupInfo | null {
+  const id = meta.category;
+  if (!isValidPluginCategory(id)) return null;
+  const builtin = builtinToolboxGroups().find((g) => g.id === id);
+  if (builtin) return builtin;
+  const label = meta.categoryLabel?.trim() || formatCustomCategoryId(id);
+  const chip = meta.categoryChip?.trim() || label;
+  const icon = meta.categoryIcon && (!knownIcons || knownIcons[meta.categoryIcon]) ? meta.categoryIcon : 'packs';
+  return { id, label, chip, icon };
+}
+
+/**
+ * Build the complete ordered list of toolbox groups for the current set of installed plugins:
+ * 1. Core 9 groups (always present)
+ * 2. Built-in plugin standard categories (only those referenced by at least one plugin)
+ * 3. Custom plugin categories (deduplicated by ID, sorted alphabetically by label)
+ * 4. 'pack' („Aus Erweiterungen“) at the end
+ */
+export function buildToolboxGroups(
+  plugins: readonly PluginCategoryMeta[],
+  knownIcons?: Record<string, string>,
+): ToolboxGroupInfo[] {
+  const core = appGroups();
+  const coreIds = new Set<string>(core.map((g) => g.id));
+  const extraBuiltin = pluginCategoryGroups();
+  const extraIds = new Set<string>(extraBuiltin.map((g) => g.id));
+  const usedExtra = new Set<string>();
+  const custom = new Map<string, ToolboxGroupInfo>();
+
+  for (const p of plugins) {
+    const g = resolvePluginCategory(p, knownIcons);
+    if (!g || coreIds.has(g.id)) continue;
+    if (extraIds.has(g.id)) {
+      usedExtra.add(g.id);
+      continue;
+    }
+    const existing = custom.get(g.id);
+    if (!existing) {
+      custom.set(g.id, g);
+    } else {
+      // Upgrade fallback label/icon if a later plugin in the same custom category provides explicit metadata
+      const fallback = formatCustomCategoryId(g.id);
+      if (existing.label === fallback && g.label !== fallback) existing.label = g.label;
+      if (existing.chip === fallback && g.chip !== fallback) existing.chip = g.chip;
+      if (existing.icon === 'packs' && g.icon !== 'packs') existing.icon = g.icon;
+    }
+  }
+
+  const customSorted = [...custom.values()].sort((a, b) => a.label.localeCompare(b.label));
+  return [
+    ...core,
+    ...extraBuiltin.filter((g) => usedExtra.has(g.id)),
+    ...customSorted,
+    { id: 'pack', label: t('Aus Erweiterungen'), chip: t('Erweiterungen'), icon: 'packs' },
+  ];
+}
 
 /**
  * Alle Kacheln. Der Parameter heißt absichtlich t: mit der echten Übersetzung ergibt das die Kacheln in der

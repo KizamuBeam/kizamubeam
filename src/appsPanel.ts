@@ -10,7 +10,18 @@ import { h } from './dom';
 import { t, tn } from './i18n';
 import { dockWindow, isNewWindow, showWindow } from './dock';
 import { getAction, isButtonAction } from './toolbars';
-import { AppGroup, appGroups, appList, fold, isNewIn, pushRecent, searchApps } from './apps';
+import {
+  buildToolboxGroups,
+  fold,
+  isNewIn,
+  isValidPluginCategory,
+  pushRecent,
+  resolvePluginCategory,
+  searchApps,
+  appList,
+  type ToolboxGroupInfo,
+} from './apps';
+import { ICONS } from './icons';
 import { ensurePacks, onPacksChanged, packTemplates } from './packs';
 import { startFromTemplate } from './templateDialogs';
 import { pluginGenerators, pluginTools } from './plugins/registry';
@@ -21,8 +32,8 @@ import { version as APP_VERSION } from '../package.json';
 const KEY = 'kizamubeam.apps';
 const svgUrl = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 
-/** Gruppe „Aus Erweiterungen“ und die beiden Abschnitte oben */
-type Group = AppGroup | 'pack';
+/** Gruppe im Werkzeugkasten: feste Gruppen, Plugin-Standardkategorien, freie Plugin-Kategorien oder „pack“ */
+type Group = string;
 type Section = Group | 'fav' | 'recent';
 /** Tiles (default) or compact list */
 type View = 'tiles' | 'list';
@@ -39,14 +50,18 @@ interface Tile {
   /** Own icon of a plugin (iconImage, a checked PNG data: URL); shown instead of `icon` */
   png?: string;
   isNew: boolean;
-  /** Suchtext für Vorlagen (gefaltet); Werkzeuge sucht apps.ts */
+  /** Stammt aus einer Erweiterung (erscheint auch im Filter „Erweiterungen“) */
+  fromPack?: boolean;
+  /** Plugin-Generator oder Plugin-Werkzeug (bekommt dezentes Plugin-Abzeichen) */
+  isPlugin?: boolean;
+  /** Suchtext für Plugins und Vorlagen (gefaltet); Kern-Werkzeuge sucht apps.ts */
   text: string;
   /** false: ging gerade nicht (z. B. Auswahl fehlt), zählt nicht als benutzt */
   run: () => boolean | void;
 }
 
 interface State {
-  /** Gewählter Filter; leer = alle Gruppen */
+  /** Gewählter Filter; leer = alle Gruppen, 'pack' = alle Erweiterungs-Einträge */
   filter: Group | '';
   collapsed: Section[];
   favs: string[];
@@ -57,15 +72,15 @@ interface State {
 }
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const validGroupId = (id: unknown): id is Group => id === 'pack' || isValidPluginCategory(id);
 
 function load(): State {
   const st: State = { filter: '', collapsed: [], favs: [], recent: [], used: [], view: 'tiles' };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    const groups: string[] = [...appGroups().map((g) => g.id), 'pack'];
     if (raw && typeof raw === 'object') {
-      if (groups.includes(raw.filter)) st.filter = raw.filter;
-      st.collapsed = strings(raw.collapsed).filter((x) => [...groups, 'fav', 'recent'].includes(x)) as Section[];
+      if (validGroupId(raw.filter)) st.filter = raw.filter;
+      st.collapsed = strings(raw.collapsed).filter((x) => x === 'fav' || x === 'recent' || validGroupId(x));
       st.favs = strings(raw.favs);
       st.recent = strings(raw.recent).slice(0, 6);
       st.used = strings(raw.used);
@@ -105,10 +120,7 @@ export function openAppsPanel() {
 export function buildAppsPanel(ed: Editor) {
   const body = dockWindow('apps', t('Werkzeugkasten'), { left: true });
   const st = load();
-  const groups: { id: Group; label: string; chip: string; icon: string }[] = [
-    ...appGroups(),
-    { id: 'pack', label: t('Aus Erweiterungen'), chip: t('Erweiterungen'), icon: 'packs' },
-  ];
+  let groups: ToolboxGroupInfo[] = buildToolboxGroups([], ICONS);
 
   // Werkzeuge aus apps.ts; ihre Aktion entscheidet, ob sie gerade gehen
   const tools: Tile[] = appList()
@@ -127,40 +139,61 @@ export function buildAppsPanel(ed: Editor) {
       };
     });
   const manage = getAction('packs');
-  const packTiles = (): Tile[] => [
-    // Generators from extension plugins
-    ...pluginGenerators().map((g): Tile => ({
-      key: g.id, group: 'pack', name: g.name, desc: g.desc ? `${g.desc} (${g.pack.name})` : g.pack.name, icon: g.icon, png: g.manifest.iconImage, isNew: false,
-      text: fold(`${g.name} ${g.desc} ${g.keys} ${g.pack.name}`),
-      run: () => openGenerator(ed, g),
-    })),
-    // Path tools and image filters from extension plugins; they work on the selection
-    ...pluginTools().map((x): Tile => ({
-      key: x.id, group: 'pack', name: x.name, desc: x.desc ? `${x.desc} (${x.pack.name})` : x.pack.name, icon: x.icon, png: x.manifest.iconImage, isNew: false,
-      text: fold(`${x.name} ${x.desc} ${x.keys} ${x.pack.name}`),
-      run: () => {
-        const need = toolNeeds(ed, x);
-        if (need) {
-          hint(ed, need);
-          return false;
-        }
-        void openPluginTool(ed, x);
-      },
-    })),
-    ...packTemplates().map((p): Tile => ({
-      key: `pack:${p.key}`, group: 'pack', name: p.info.title, desc: p.info.description ? `${p.info.description} (${p.pack})` : p.pack,
-      img: p.info.preview, icon: 'template', isNew: false, text: fold(`${p.info.title} ${p.info.description ?? ''} ${p.pack}`),
-      run: () => startFromTemplate(ed, p.json),
-    })),
-    ...(manage
-      ? [{
-          key: 'packs', group: 'pack' as const, name: t('Erweiterungen verwalten'),
-          desc: t('Pakete mit Vorlagen, Materialien, Gerätevorlagen und Motiven installieren oder entfernen.'),
-          icon: 'packs', isNew: false, text: fold(`${t('Erweiterungen verwalten')} Erweiterungen Pakete extensions packs Katalog catalog`), run: () => manage.run(),
-        }]
-      : []),
-  ];
-  let all: Tile[] = [...tools, ...packTiles()];
+  const buildPackState = () => {
+    const gens = pluginGenerators();
+    const ptools = pluginTools();
+    groups = buildToolboxGroups([...gens, ...ptools], ICONS);
+    const groupById = new Map(groups.map((g) => [g.id, g]));
+    const packTiles: Tile[] = [
+      // Generators from extension plugins
+      ...gens.map((g): Tile => {
+        const cat = resolvePluginCategory(g, ICONS);
+        const group = cat?.id ?? 'pack';
+        const gInfo = groupById.get(group);
+        return {
+          key: g.id, group, name: g.name, desc: g.desc ? `${g.desc} (${g.pack.name})` : g.pack.name, icon: g.icon, png: g.manifest.iconImage,
+          isNew: false, fromPack: true, isPlugin: true,
+          text: fold(`${g.name} ${g.desc} ${g.keys} ${g.pack.name} ${gInfo?.label ?? ''} ${gInfo?.chip ?? ''}`),
+          run: () => openGenerator(ed, g),
+        };
+      }),
+      // Path tools and image filters from extension plugins; they work on the selection
+      ...ptools.map((x): Tile => {
+        const cat = resolvePluginCategory(x, ICONS);
+        const group = cat?.id ?? 'pack';
+        const gInfo = groupById.get(group);
+        return {
+          key: x.id, group, name: x.name, desc: x.desc ? `${x.desc} (${x.pack.name})` : x.pack.name, icon: x.icon, png: x.manifest.iconImage,
+          isNew: false, fromPack: true, isPlugin: true,
+          text: fold(`${x.name} ${x.desc} ${x.keys} ${x.pack.name} ${gInfo?.label ?? ''} ${gInfo?.chip ?? ''}`),
+          run: () => {
+            const need = toolNeeds(ed, x);
+            if (need) {
+              hint(ed, need);
+              return false;
+            }
+            void openPluginTool(ed, x);
+          },
+        };
+      }),
+      ...packTemplates().map((p): Tile => ({
+        key: `pack:${p.key}`, group: 'pack', name: p.info.title, desc: p.info.description ? `${p.info.description} (${p.pack})` : p.pack,
+        img: p.info.preview, icon: 'template', isNew: false, fromPack: true,
+        text: fold(`${p.info.title} ${p.info.description ?? ''} ${p.pack}`),
+        run: () => startFromTemplate(ed, p.json),
+      })),
+      ...(manage
+        ? [{
+            key: 'packs', group: 'pack', name: t('Erweiterungen verwalten'),
+            desc: t('Pakete mit Vorlagen, Materialien, Gerätevorlagen und Motiven installieren oder entfernen.'),
+            icon: 'packs', isNew: false, fromPack: true,
+            text: fold(`${t('Erweiterungen verwalten')} Erweiterungen Pakete extensions packs Katalog catalog`), run: () => manage.run(),
+          }]
+        : []),
+    ];
+    return [...tools, ...packTiles];
+  };
+  let all: Tile[] = buildPackState();
 
   const search = h('input', { type: 'search', class: 'apps-search', placeholder: t('Werkzeuge suchen …'), 'aria-label': t('Werkzeuge suchen') }) as HTMLInputElement;
   searchBox = search;
@@ -215,6 +248,7 @@ export function buildAppsPanel(ed: Editor) {
   const tileEl = (tile: Tile) => {
     const fav = st.favs.includes(tile.key);
     const isNew = tile.isNew && !st.used.includes(tile.key);
+    const pluginBadge = tile.isPlugin ? h('span', { class: 'app-plugin', icon: 'packs', 'aria-hidden': 'true' }) : null;
     const badges = [isNew ? h('span', { class: 'app-new' }, t('NEU')) : null, fav ? h('span', { class: 'app-fav', icon: 'star' }) : null];
     const rows = st.view === 'list';
     return h('button', {
@@ -232,18 +266,24 @@ export function buildAppsPanel(ed: Editor) {
           : tile.png
             ? h('img', { class: 'app-png', src: tile.png, alt: '', draggable: 'false' })
             : h('span', { class: 'app-icon', icon: tile.icon ?? '' }),
-        ...(rows ? [] : badges),
+        ...(rows ? [] : [...badges, pluginBadge]),
       ),
       h('span', { class: 'app-name' }, tile.name),
-      // In the list the star and NEU sit at the end of the row instead of on the icon
-      ...(rows ? badges : []),
+      // In the list the plugin icon, star and NEU sit at the end of the row instead of on the icon
+      ...(rows ? [pluginBadge, ...badges] : []),
     );
   };
 
+  const activeFilter = (): Group | '' => {
+    if (!st.filter || st.filter === 'pack') return st.filter;
+    return groups.some((g) => g.id === st.filter) ? st.filter : '';
+  };
+
   const renderChips = () => {
+    const cur = activeFilter();
     const chip = (id: Group | '', label: string) =>
       h('button', {
-        class: `apps-chip${st.filter === id ? ' on' : ''}`,
+        class: `apps-chip${cur === id ? ' on' : ''}`,
         onclick: () => {
           st.filter = id;
           save(st);
@@ -273,22 +313,29 @@ export function buildAppsPanel(ed: Editor) {
     return h('section', { class: 'apps-sec' }, head, closed ? null : h('div', { class: 'apps-grid' }, ...items.map(tileEl)));
   };
 
-  const filtered = () => all.filter((x) => !st.filter || x.group === st.filter);
+  const filtered = () => {
+    const f = activeFilter();
+    if (!f) return all;
+    if (f === 'pack') return all.filter((x) => x.fromPack);
+    return all.filter((x) => x.group === f);
+  };
   const byKey = (keys: string[]) => keys.map((k) => all.find((x) => x.key === k)).filter((x): x is Tile => !!x);
 
-  /** Suche: Werkzeuge über apps.ts (beide Sprachen, Schlagwörter), Vorlagen und „Verwalten“ über ihren Text */
+  /** Suche: Werkzeuge über apps.ts (beide Sprachen, Schlagwörter), Plugins, Vorlagen und „Verwalten“ über ihren Text */
   const hits = (q: string) => {
     const words = fold(q).split(/\s+/).filter(Boolean);
     const inFilter = filtered();
-    const toolHits = searchApps(appList().filter((a) => inFilter.some((x) => x.key === a.id)), q).map((a) => inFilter.find((x) => x.key === a.id)!);
-    const packHits = inFilter.filter((x) => x.group === 'pack' && words.every((w) => x.text.includes(w)));
+    const toolHits = searchApps(appList().filter((a) => inFilter.some((x) => !x.fromPack && x.key === a.id)), q).map(
+      (a) => inFilter.find((x) => !x.fromPack && x.key === a.id)!,
+    );
+    const packHits = inFilter.filter((x) => x.fromPack && words.every((w) => x.text.includes(w)));
     return [...toolHits, ...packHits];
   };
 
   /** Favoriten und zuletzt benutzt (nur ohne Filter), mit data-top markiert für refreshTop */
   const topSections = () => {
     const top: HTMLElement[] = [];
-    if (!st.filter) {
+    if (!activeFilter()) {
       const favs = byKey(st.favs);
       const recent = byKey(st.recent).filter((x) => !st.favs.includes(x.key)).slice(0, 3);
       if (favs.length) top.push(section('fav', t('Favoriten'), 'star', favs));
@@ -315,13 +362,16 @@ export function buildAppsPanel(ed: Editor) {
       );
       return;
     }
+    const f = activeFilter();
+    const visible = filtered();
+    const showGroups = !f || f === 'pack' ? groups : groups.filter((g) => g.id === f);
+    const collapsible = !f || f === 'pack';
     list.replaceChildren(
       ...topSections(),
-      ...groups
-        .filter((g) => !st.filter || g.id === st.filter)
-        .map((g) => ({ g, items: filtered().filter((x) => x.group === g.id) }))
+      ...showGroups
+        .map((g) => ({ g, items: visible.filter((x) => x.group === g.id) }))
         .filter(({ items }) => items.length)
-        .map(({ g, items }) => section(g.id, g.label, g.icon, items, !st.filter)),
+        .map(({ g, items }) => section(g.id, g.label, g.icon, items, collapsible)),
     );
   };
 
@@ -368,7 +418,7 @@ export function buildAppsPanel(ed: Editor) {
   render();
   // Vorlagen aus Erweiterungen kommen nach, sobald die Pakete gelesen sind
   const refreshPacks = () => {
-    all = [...tools, ...packTiles()];
+    all = buildPackState();
     render();
   };
   onPacksChanged(refreshPacks);

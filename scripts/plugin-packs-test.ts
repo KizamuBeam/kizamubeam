@@ -388,6 +388,39 @@ await test('saved part of a missing extension keeps its geometry and names the e
   assert.equal(s.subs.length, 1);
 });
 
+await test('plugin manifest: category & categoryIcon validated for generators and tools, custom labels resolved', () => {
+  const withCat = JSON.parse(jsPack(`globalThis.plugin = { validate: () => [], generate: () => ({ parts: [], info: [] }) };`));
+  withCat.plugins[0].category = 'electronics';
+  withCat.plugins[0].categoryIcon = 'gear';
+  withCat.plugins[0].texts.en['category.label'] = 'Electronics';
+  withCat.plugins[0].texts.de['category.label'] = 'Elektronik';
+  withCat.plugins[0].texts.de['category.chip'] = 'Elektro';
+  const parsed = P.parsePack(JSON.stringify(withCat));
+  assert.equal(parsed.plugins[0].category, 'electronics');
+  assert.equal(parsed.plugins[0].categoryIcon, 'gear');
+  const g = pluginGenerator(parsed.plugins[0], { id: 'com.example.js', name: 'JS example' });
+  assert.equal(g.category, 'electronics');
+  assert.equal(g.categoryLabel, 'Elektronik');
+  assert.equal(g.categoryChip, 'Elektro');
+  assert.equal(g.categoryIcon, 'gear');
+  g.dispose();
+
+  // Path tools may also declare a category
+  const toolPack = JSON.parse(jsPack(`globalThis.plugin = { apply: (x) => ({ objects: x.objects, issues: [], info: [] }) };`));
+  toolPack.plugins[0].type = 'pathtool';
+  toolPack.plugins[0].category = 'join';
+  delete toolPack.plugins[0].kind;
+  const parsedTool = P.parsePack(JSON.stringify(toolPack));
+  assert.equal(parsedTool.plugins[0].category, 'join');
+
+  // Reserved or malformed categories are rejected
+  for (const badCat of ['pack', 'all', 'fav', 'recent', 'Box', 'x', 'bad space']) {
+    const bad = JSON.parse(jsPack(`globalThis.plugin = { validate: () => [], generate: () => ({ parts: [], info: [] }) };`));
+    bad.plugins[0].category = badCat;
+    assert.throws(() => P.parsePack(JSON.stringify(bad)), /category/, `must reject ${badCat}`);
+  }
+});
+
 if (failed) {
   console.log(`${failed} Test(s) fehlgeschlagen`);
   process.exit(1);

@@ -30,6 +30,10 @@ export interface PluginTool {
   desc: string;
   keys: string;
   icon: string;
+  category?: string;
+  categoryLabel?: string;
+  categoryChip?: string;
+  categoryIcon?: string;
   /** Parameters with labels in the interface language */
   schema: ParamSpec[];
   pack: { id: string; name: string };
@@ -75,6 +79,10 @@ export function pluginTool(m: PluginManifest, pack: { id: string; name: string }
     desc: w.text('desc') ?? '',
     keys: w.text('keys') ?? '',
     icon: m.icon && ICONS[m.icon] ? m.icon : type === 'imagefilter' ? 'image' : 'packs',
+    ...(m.category ? { category: m.category } : {}),
+    ...(w.text('category.label') ? { categoryLabel: w.text('category.label') } : {}),
+    ...(w.text('category.chip') ? { categoryChip: w.text('category.chip') } : {}),
+    ...(m.categoryIcon ? { categoryIcon: m.categoryIcon } : {}),
     schema: w.schema,
     pack,
     manifest: m,

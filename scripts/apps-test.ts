@@ -3,7 +3,7 @@ import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 await import('./builtin-generators');
-const { appGroups, appList, fold, isNewIn, pushRecent, searchApps } = await import('../src/apps');
+const { appGroups, appList, buildToolboxGroups, fold, isNewIn, isValidPluginCategory, pluginCategoryGroups, pushRecent, resolvePluginCategory, searchApps } = await import('../src/apps');
 const { ICONS } = await import('../src/icons');
 const { GENERATORS } = await import('../src/generators/index');
 
@@ -180,6 +180,59 @@ test('Standardleisten ohne Generatoren-Gruppe und Verbindungswerkzeuge', () => {
   assert.ok(m[1].includes(`'apps'`));
   // Geräteeinstellungen haben seit #235 wieder einen eigenen Knopf in der Hauptleiste
   assert.ok(m[1].includes(`'devsettings'`));
+});
+
+test('Plugin-Kategorien: Standardkategorien, freie Kategorien und Gruppenzusammenführung', () => {
+  // Every built-in plugin category has a known icon and non-empty labels
+  for (const g of pluginCategoryGroups()) {
+    assert.ok(ICONS[g.icon], `unbekanntes Symbol für Plugin-Kategorie ${g.id}: ${g.icon}`);
+    assert.ok(g.label && g.chip, g.id);
+    assert.ok(!g.chip.includes('|'), `Kontext im angezeigten Chip: ${g.id}`);
+  }
+
+  // Validation rejects reserved and malformed ids
+  assert.equal(isValidPluginCategory('box'), true);
+  assert.equal(isValidPluginCategory('games'), true);
+  assert.equal(isValidPluginCategory('my-custom-2'), true);
+  assert.equal(isValidPluginCategory('pack'), false);
+  assert.equal(isValidPluginCategory('all'), false);
+  assert.equal(isValidPluginCategory('fav'), false);
+  assert.equal(isValidPluginCategory('recent'), false);
+  assert.equal(isValidPluginCategory('Box'), false);
+  assert.equal(isValidPluginCategory('a'), false);
+
+  // Without plugins: only core 9 groups + 'pack' (no empty plugin categories)
+  const emptyGroups = buildToolboxGroups([], ICONS);
+  assert.equal(emptyGroups.length, appGroups().length + 1);
+  assert.equal(emptyGroups.at(-1)!.id, 'pack');
+
+  // With built-in core, built-in plugin standard, and two plugins sharing one custom category
+  const built = buildToolboxGroups(
+    [
+      { category: 'box' },
+      { category: 'games' },
+      { category: 'electronics' },
+      { category: 'electronics', categoryLabel: 'Elektronik', categoryChip: 'Elektronik', categoryIcon: 'gear' },
+      { category: 'audio-parts', categoryLabel: 'Audio & Musik', categoryIcon: 'nonexistent-icon' },
+      { category: undefined },
+    ],
+    ICONS,
+  );
+  const ids = built.map((g) => g.id);
+  assert.ok(ids.includes('games'), 'belegte Standard-Plugin-Kategorie erscheint');
+  assert.ok(!ids.includes('decor'), 'unbelegte Standard-Plugin-Kategorie bleibt ausgeblendet');
+  assert.ok(ids.includes('electronics') && ids.includes('audio-parts'));
+  assert.equal(ids.filter((x) => x === 'electronics').length, 1, 'doppelte freie Kategorie wird zusammengeführt');
+  assert.ok(ids.indexOf('games') < ids.indexOf('audio-parts'), 'Standardkategorien vor freien Kategorien');
+  assert.ok(ids.indexOf('audio-parts') < ids.indexOf('electronics'), 'freie Kategorien alphabetisch nach Label');
+  assert.equal(ids.at(-1), 'pack');
+
+  const elec = built.find((g) => g.id === 'electronics')!;
+  assert.equal(elec.label, 'Elektronik');
+  assert.equal(elec.icon, 'gear');
+  const audio = built.find((g) => g.id === 'audio-parts')!;
+  assert.equal(audio.icon, 'packs', 'unbekanntes categoryIcon fällt auf packs zurück');
+  assert.equal(resolvePluginCategory({ category: 'pack' }, ICONS), null);
 });
 
 if (failed) {
