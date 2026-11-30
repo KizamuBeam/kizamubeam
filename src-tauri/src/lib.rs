@@ -558,6 +558,55 @@ async fn save_binary_file(
     Ok(Some(path.display().to_string()))
 }
 
+#[derive(serde::Deserialize)]
+struct ExportFileEntry {
+    name: String,
+    base64: String,
+}
+
+fn is_safe_file_name(name: &str) -> bool {
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains('\0') {
+        return false;
+    }
+    let mut comps = std::path::Path::new(name).components();
+    matches!(comps.next(), Some(std::path::Component::Normal(_))) && comps.next().is_none()
+}
+
+/// Mehrere Binärdateien in einen per Dialog gewählten Ordner schreiben (z. B. 3D-Export: eine Datei pro Teil).
+/// Gibt den gewählten Ordnerpfad zurück oder None bei Abbruch.
+#[tauri::command]
+async fn save_files_to_folder(
+    app: tauri::AppHandle,
+    files: Vec<ExportFileEntry>,
+    directory: Option<String>,
+) -> Result<Option<String>, String> {
+    if files.is_empty() {
+        return Err("Keine Dateien zum Speichern".into());
+    }
+    let mut decoded: Vec<(String, Vec<u8>)> = Vec::with_capacity(files.len());
+    for entry in files {
+        if !is_safe_file_name(&entry.name) {
+            return Err(format!("Ungültiger Dateiname: {}", entry.name));
+        }
+        let data = decode_base64(&entry.base64).ok_or("Ungültige Daten")?;
+        decoded.push((entry.name, data));
+    }
+    let mut dlg = app.dialog().file();
+    if let Some(d) = directory {
+        if std::path::Path::new(&d).is_dir() {
+            dlg = dlg.set_directory(d);
+        }
+    }
+    let Some(picked) = dlg.blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let dir = picked.into_path().map_err(|e| e.to_string())?;
+    for (name, data) in decoded {
+        std::fs::write(dir.join(&name), data).map_err(|e| e.to_string())?;
+    }
+    Ok(Some(dir.display().to_string()))
+}
+
 pub(crate) fn decode_base64(s: &str) -> Option<Vec<u8>> {
     let val = |c: u8| -> Option<u32> {
         Some(match c {
@@ -650,6 +699,7 @@ pub fn run() {
             pick_files,
             read_file,
             save_binary_file,
+            save_files_to_folder,
             plugin_net::plugin_fetch,
             fonts::list_fonts,
             fonts::font_data,

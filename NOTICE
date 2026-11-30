@@ -15,6 +15,12 @@ Third-party components bundled with the app include:
   Licensed under the GNU Lesser General Public License, version 2 or later.
   Source: https://github.com/Salusoft89/planegcs
 
+- OpenCASCADE Technology (via occt-wasm), the CAD kernel used for STEP 3D
+  solid export. Compiled WebAssembly module licensed under the GNU Lesser
+  General Public License, version 2.1 (LGPL-2.1-only); TypeScript bindings
+  and build tooling licensed under MIT or Apache-2.0.
+  Source: https://github.com/andymai/occt-wasm
+
 Protocol knowledge used for the Ruida emulation of the KizamuBeam Virtual
 Machine (vm/src-tauri/core/src/ruida.rs, an independent implementation) comes
 from the MeerK40t project (MIT, https://github.com/meerk40t/meerk40t) and the

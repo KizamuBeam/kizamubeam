@@ -1116,6 +1116,24 @@ export async function saveBinary(name: string, filterName: string, ext: string, 
   return saveDataUrl(name, filterName, ext, 'data:application/octet-stream;base64,' + bytesToBase64(bytes));
 }
 
+/** Mehrere Binärdateien in einen per Dialog gewählten Ordner speichern (nur Desktop-App); null bei Abbruch */
+export async function saveFilesToFolder(files: { name: string; bytes: Uint8Array }[]): Promise<string | null> {
+  if (!isTauri()) throw new Error(t('Ordner-Export ist nur in der Desktop-App verfügbar.'));
+  const { invoke } = await import('@tauri-apps/api/core');
+  const startDir = resolveStartDir(loadAlwaysDefaultDirs(), loadDefaultSaveDir(), sessionSaveDir);
+  const payload = files.map((f) => ({ name: f.name, base64: bytesToBase64(f.bytes) }));
+  return await invoke<string | null>('save_files_to_folder', { files: payload, directory: startDir ?? null });
+}
+
+/** Mehrere Dateien als ZIP-Archiv speichern (Desktop-App und Browser); false bei Abbruch */
+export async function saveZip(name: string, files: { name: string; bytes: Uint8Array }[]): Promise<boolean> {
+  const { zipSync } = await import('fflate');
+  const entries: Record<string, Uint8Array> = {};
+  for (const f of files) entries[f.name] = f.bytes;
+  const bytes = zipSync(entries, { level: 6 });
+  return saveBinary(name, 'ZIP', 'zip', bytes);
+}
+
 /** Das gerasterte/geditherte Bild so speichern, wie es gelasert würde */
 export async function saveProcessedBitmap(ed: Editor) {
   const o = ed.selImages()[0];

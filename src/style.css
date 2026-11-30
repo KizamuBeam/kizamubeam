@@ -6790,3 +6790,41 @@ dialog h3[tabindex]:focus-visible { outline: 2px solid var(--accent, #6bafff); o
   align-items: center;
   flex-wrap: wrap;
 }
+/* 3D export dialog (STEP / STL): same layout grammar as PDF export */
+.export3d-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.export3d-dialog .e3d-group {
+  min-width: 0;
+  margin: 6px 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--line);
+}
+.export3d-dialog .form {
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 260px);
+}
+.export3d-dialog .form select,
+.export3d-dialog .form input {
+  width: 100%;
+  min-width: 0;
+}
+.export3d-dialog .e3d-check {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+}
+.export3d-dialog .e3d-summary {
+  margin: 6px 0 4px;
+  font-size: var(--font-sm, 12px);
+  color: var(--muted);
+}
+.export3d-dialog .e3d-summary.e3d-empty {
+  color: var(--bad, #d9534f);
+}
+.export3d-dialog .dialog-buttons {
+  align-items: center;
+  flex-wrap: wrap;
+}
