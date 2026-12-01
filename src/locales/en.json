@@ -6183,5 +6183,14 @@
   "Schilder und Karten": "Signs and maps",
   "Schilder|Werkzeugkasten": "Signs",
   "Messen und Werkzeuge": "Measuring and tools",
-  "Messen|Werkzeugkasten": "Measuring"
+  "Messen|Werkzeugkasten": "Measuring",
+  "LightBurn-Gerätedateien": "LightBurn device files",
+  "„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.": "“{name}”: KizamuBeam does not know the controller “{driver}”, so the device was created as GRBL.",
+  "„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”: In LightBurn the origin is not at the front left. Please check the axis directions before the first job.",
+  "{n} Gerät aus LightBurn importiert.": "{n} device imported from LightBurn.",
+  "{n} Geräte aus LightBurn importiert.": "{n} devices imported from LightBurn.",
+  "Bitte die Einstellungen vor dem ersten Job prüfen.": "Please check the settings before the first job.",
+  "Aus LightBurn": "From LightBurn",
+  "Gerätedatei aus LightBurn (.lbdev oder .lbzip) importieren, wie sie Hersteller anbieten": "Import a LightBurn device file (.lbdev or .lbzip), as laser makers publish them",
+  "Gerätedatei importieren …": "Import device file …"
 }

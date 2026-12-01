@@ -13,6 +13,8 @@ use serde::Deserialize;
 use std::collections::HashMap;
 
 pub const ACK: u8 = 0xCC;
+/// Error reply on the UDP command port.
+pub const ERR: u8 = 0xCD;
 pub const NAK: u8 = 0xCF;
 pub const DEFAULT_MAGIC: u8 = 0x88;
 
@@ -467,11 +469,14 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
     let mut out = Vec::with_capacity(n * 8 + 128);
 
     // 0. Optional controller memory upload (`0xE8 0x02`) and/or document filename (`0xE7 0x01`)
+    // The upload command is not part of the file, so the file checksum starts after it.
+    let mut file_start = 0;
     if p.upload {
         let fname = sanitize_filename(p.filename.as_deref().unwrap_or("KIZAMU"));
         out.extend([0xE8, 0x02]);
         out.extend_from_slice(fname.as_bytes());
         out.push(0x00);
+        file_start = out.len();
         out.extend([0xE7, 0x01]);
         out.extend_from_slice(fname.as_bytes());
         out.push(0x00);
@@ -493,7 +498,19 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
     let start_um = map_point(p, p.x0, p.y0);
     let pts: Vec<[i64; 2]> = (0..n).map(|i| map_point(p, mv.x[i], mv.y[i])).collect();
 
-    // 2. Bounding box of feed/cut moves (excluding return-home rapid, fallback to all moves)
+    // Job header, as written by MeerK40t's `rdjob` and run on real controllers by BurnCraft:
+    // absolute coordinates, reference point set, block cutting off, start process, no feed
+    // repeat, no feed auto-pause.
+    out.extend([0xE6, 0x01, 0xF0, 0xF1, 0x02, 0x00, 0xD8, 0x00]);
+    out.extend([0xE7, 0x06]);
+    out.extend(encode_i35(0));
+    out.extend(encode_i35(0));
+    out.extend([0xE7, 0x38, 0x00]);
+
+    // 2. Bounding box of feed/cut moves (excluding return-home rapid, fallback to all moves),
+    // plus the bounds of each layer's cuts.
+    let mut bounds: Option<[i64; 4]> = None;
+    let mut layer_bounds: HashMap<i16, [i64; 4]> = HashMap::new();
     if !pts.is_empty() {
         let mut min_x = i64::MAX;
         let mut min_y = i64::MAX;
@@ -514,15 +531,32 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
                 max_x = max_x.max(rx);
                 max_y = max_y.max(ry);
             }
+            if mv.f[i] > 0.0 && mv.s[i] > 0.0 {
+                let b = layer_bounds
+                    .entry(mv.layer[i])
+                    .or_insert([i64::MAX, i64::MAX, i64::MIN, i64::MIN]);
+                for [x, y] in [prev, [rx, ry]] {
+                    b[0] = b[0].min(x);
+                    b[1] = b[1].min(y);
+                    b[2] = b[2].max(x);
+                    b[3] = b[3].max(y);
+                }
+            }
             prev = [rx, ry];
         }
-        out.extend([0xE7, 0x03]);
-        out.extend(encode_i35(min_x));
-        out.extend(encode_i35(min_y));
-        out.extend([0xE7, 0x07]);
-        out.extend(encode_i35(max_x));
-        out.extend(encode_i35(max_y));
+        bounds = Some([min_x, min_y, max_x, max_y]);
+        for (op, x, y) in [(0x03, min_x, min_y), (0x07, max_x, max_y), (0x50, min_x, min_y), (0x51, max_x, max_y)] {
+            out.extend([0xE7, op]);
+            out.extend(encode_i35(x));
+            out.extend(encode_i35(y));
+        }
     }
+    // Process repeat: once; array direction: none.
+    out.extend([0xE7, 0x04]);
+    for v in [1, 1, 0, 0, 0, 0, 0] {
+        out.extend(encode_i14(v));
+    }
+    out.extend([0xE7, 0x05, 0x00]);
 
     // 3. Layer table
     let mut layer_min: HashMap<i16, f64> = HashMap::new();
@@ -541,6 +575,47 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
         push_layer_power(&mut out, idx, min_p, max_p, &p.laser);
         out.extend([0xCA, 0x06, idx]);
         out.extend(encode_u35(l.color & 0x00FF_FFFF));
+        out.extend([0xCA, 0x41, idx, 0x00]); // work mode: vector
+        let [x0, y0, x1, y1] = layer_bounds
+            .get(&l.index)
+            .copied()
+            .or(bounds)
+            .unwrap_or([0, 0, 0, 0]);
+        for (op, x, y) in [(0x52, x0, y0), (0x53, x1, y1), (0x61, x0, y0), (0x62, x1, y1)] {
+            out.extend([0xE7, op, idx]);
+            out.extend(encode_i35(x));
+            out.extend(encode_i35(y));
+        }
+    }
+    if let Some(max_idx) = p.layers.iter().map(|l| (l.index.max(0) & 0x1F) as u8).max() {
+        out.extend([0xCA, 0x22, max_idx]); // highest layer index
+    }
+    // Pen and layer offsets, display offset and feed info: all zero.
+    for op in [0x54, 0x55] {
+        for axis in [0x00, 0x01] {
+            out.extend([0xE7, op, axis]);
+            out.extend(encode_i35(0));
+        }
+    }
+    out.extend([0xF1, 0x03]);
+    out.extend(encode_i35(0));
+    out.extend(encode_i35(0));
+    out.extend([0xE7, 0x0A]);
+    out.extend(encode_i35(0));
+
+    // Single-element array wrapper. The trailing values of `E7 08` are those of MeerK40t's
+    // known-working output.
+    if let Some([min_x, min_y, max_x, max_y]) = bounds {
+        out.extend([0xEA, 0x00, 0xE7, 0x60, 0x00, 0xE7, 0x0B, 0x00]);
+        for (op, x, y) in [(0x13, min_x, min_y), (0x17, max_x, max_y), (0x23, 0, 0)] {
+            out.extend([0xE7, op]);
+            out.extend(encode_i35(x));
+            out.extend(encode_i35(y));
+        }
+        out.extend([0xE7, 0x24, 0x00, 0xE7, 0x08]);
+        for v in [1, 1, 0, 1123, -3328, 4, 3480] {
+            out.extend(encode_i14(v));
+        }
     }
 
     // 4. Moves & cuts
@@ -548,7 +623,10 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
     let mut cur_layer: i16 = i16::MIN;
     let mut cur_speed: i64 = -1;
     let mut cur_power: i32 = -1;
+    // True until the first power command after a layer start, which takes the layer's min power.
+    let mut layer_fresh = true;
     let mut air_on = false;
+    let layer_param = |index: i16| p.layers.iter().find(|l| l.index == index);
 
     for i in 0..n {
         let [rx, ry] = pts[i];
@@ -564,16 +642,37 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
                 cur_pos = Some(start_um);
             }
             if mv.layer[i] != cur_layer {
+                if cur_layer != i16::MIN {
+                    push_layer_end(&mut out);
+                }
                 cur_layer = mv.layer[i];
                 let idx = (cur_layer.max(0) & 0x1F) as u8;
                 out.extend([0xCA, 0x02, idx]);
-                let want_air = p.air.contains(&cur_layer);
-                if want_air != air_on {
-                    air_on = want_air;
-                    out.extend([0xCA, 0x01, if air_on { 0x13 } else { 0x12 }]);
-                }
+                out.extend([0xCA, 0x01, 0x10]); // laser device 0
+                air_on = p.air.contains(&cur_layer);
+                out.extend([0xCA, 0x01, if air_on { 0x13 } else { 0x12 }]);
                 cur_speed = -1;
                 cur_power = -1;
+                layer_fresh = true;
+                if let Some(l) = layer_param(cur_layer) {
+                    // Layer start as in a hardware-tested job: speed, zero laser on/off delays,
+                    // the layer's powers, then enable the tube.
+                    let spd = (js_round(l.speed / 60.0 * 1000.0) as i64).max(1);
+                    out.extend([0xC9, 0x02]);
+                    out.extend(encode_i35(spd));
+                    out.extend([0xC6, 0x12]);
+                    out.extend(encode_i35(0));
+                    out.extend([0xC6, 0x13]);
+                    out.extend(encode_i35(0));
+                    let max_p = l.power.clamp(0.0, 100.0);
+                    let min_p = layer_min.get(&cur_layer).copied().unwrap_or(max_p);
+                    let max_14 = js_round(max_p * 16383.0 / 100.0) as i32;
+                    let min_14 = js_round(min_p * 16383.0 / 100.0) as i32;
+                    push_cut_power(&mut out, min_14, max_14, &p.laser);
+                    cur_speed = spd;
+                    cur_power = max_14;
+                }
+                out.extend([0xCA, 0x03, 0x01]); // enable laser tube
             }
             let spd = (js_round(mv.f[i] as f64 / 60.0 * 1000.0) as i64).max(1);
             if spd != cur_speed {
@@ -584,7 +683,7 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
             let pw_pct = (mv.s[i] as f64 * 100.0).clamp(0.0, 100.0);
             let pw_14 = js_round(pw_pct * 16383.0 / 100.0) as i32;
             if pw_14 != cur_power {
-                let min_pct = if cur_power == -1 {
+                let min_pct = if layer_fresh {
                     layer_min
                         .get(&cur_layer)
                         .copied()
@@ -598,6 +697,7 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
                 push_cut_power(&mut out, min_14, pw_14, &p.laser);
                 cur_power = pw_14;
             }
+            layer_fresh = false;
         }
 
         if let Some([px, py]) = cur_pos {
@@ -638,8 +738,17 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
         out.extend(encode_i35(start_um[0]));
         out.extend(encode_i35(start_um[1]));
     }
+    // Footer: layer end, file checksum (the sum of the file's bytes including the end byte), end.
+    push_layer_end(&mut out);
+    let sum: i64 = out[file_start..].iter().map(|&b| b as i64).sum::<i64>() + 0xD7;
+    out.extend([0xE5, 0x05]);
+    out.extend(encode_i35(sum));
     out.push(0xD7);
     out
+}
+
+fn push_layer_end(out: &mut Vec<u8>) {
+    out.extend([0xE7, 0x00, 0xCA, 0x01, 0x00, 0xCA, 0x01, 0x30]);
 }
 
 /// Generate scrambled `.rd` file bytes for a job.
@@ -1043,6 +1152,101 @@ pub fn parse_jog_or_move(line: &str) -> Option<(bool, Option<f64>, Option<f64>)>
     Some((rel, x, y))
 }
 
+/// Reads the feed (`F…`, mm/min) of a G-code line, if it has one.
+pub fn parse_feed(line: &str) -> Option<f64> {
+    line.split_whitespace()
+        .find_map(|tok| tok.strip_prefix('F').and_then(|s| s.parse::<f64>().ok()))
+        .filter(|f| f.is_finite() && *f > 0.0)
+}
+
+/// Head speed for moves without a feed of their own, in mm/s.
+pub const DEFAULT_MOVE_SPEED: f64 = 100.0;
+
+/// Laser-off move with its speed: `C9 02 <speed>` then `D9 10 <00 absolute | 02 relative> <x> <y>`
+/// (Ruida mm, speed in mm/s). Without the speed the controller moves at whatever speed it last
+/// had, which can be very slow (BurnCraft, on an RDC6445G).
+pub fn move_cmd(relative: bool, x_mm: f64, y_mm: f64, speed_mm_s: f64) -> Vec<u8> {
+    let speed = if speed_mm_s.is_finite() { speed_mm_s.clamp(1.0, 2000.0) } else { DEFAULT_MOVE_SPEED };
+    let mut cmd = vec![0xC9, 0x02];
+    cmd.extend(encode_i35(js_round(speed * 1000.0) as i64));
+    cmd.extend([0xD9, 0x10, if relative { 0x02 } else { 0x00 }]);
+    cmd.extend(encode_i35(js_round(x_mm * 1000.0) as i64));
+    cmd.extend(encode_i35(js_round(y_mm * 1000.0) as i64));
+    cmd
+}
+
+/// One corner of a frame: absolute Ruida position (mm) and speed (mm/s).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameTarget {
+    pub x: f64,
+    pub y: f64,
+    pub speed: f64,
+}
+
+/// Turns laser-off G0/G1 lines (such as `frameGCode`) into absolute Ruida targets, to be driven
+/// one at a time with [`move_cmd`]. Returns `None` if any line fires the laser (`G1 … S>0`),
+/// which needs a real job ([`lines_to_ruida`]).
+pub fn frame_targets(
+    lines: &[String],
+    origin: &str,
+    bed_w: f64,
+    bed_h: f64,
+    mpos: [f64; 3],
+    wco: [f64; 3],
+) -> Option<Vec<FrameTarget>> {
+    let mut out = Vec::new();
+    let mut cx = mpos[0] - wco[0];
+    let mut cy = mpos[1] - wco[1];
+    let mut feed: Option<f64> = None;
+    let mut cs = 0.0f64;
+    for raw in lines {
+        let l = raw.trim();
+        if l.is_empty() || l.starts_with(';') {
+            continue;
+        }
+        let mut is_move = false;
+        let mut cut = false;
+        for tok in l.split_whitespace() {
+            if tok == "G0" {
+                is_move = true;
+                cut = false;
+            } else if tok == "G1" {
+                is_move = true;
+                cut = true;
+            } else if let Some(v) = tok.strip_prefix('X').and_then(|s| s.parse::<f64>().ok()) {
+                cx = v;
+                is_move = true;
+            } else if let Some(v) = tok.strip_prefix('Y').and_then(|s| s.parse::<f64>().ok()) {
+                cy = v;
+                is_move = true;
+            } else if let Some(v) = tok.strip_prefix('F').and_then(|s| s.parse::<f64>().ok()) {
+                feed = Some(v);
+            } else if let Some(v) = tok.strip_prefix('S').and_then(|s| s.parse::<f64>().ok()) {
+                cs = v;
+            }
+        }
+        if !is_move {
+            continue;
+        }
+        if cut && cs > 0.0 {
+            return None;
+        }
+        let [x, y] = to_ruida_abs(origin, bed_w, bed_h, cx + wco[0], cy + wco[1]);
+        let speed = feed.filter(|f| *f > 0.0).map(|f| f / 60.0).unwrap_or(DEFAULT_MOVE_SPEED);
+        if out.last().is_some_and(|t: &FrameTarget| t.x == x && t.y == y) {
+            continue;
+        }
+        out.push(FrameTarget { x, y, speed });
+    }
+    Some(out)
+}
+
+/// Generous time for a move of `distance` mm at `speed` mm/s: three times the travel time, plus
+/// time to accelerate and for slow replies.
+pub fn move_time_limit(distance: f64, speed: f64) -> std::time::Duration {
+    std::time::Duration::from_secs_f64(3.0 * distance / speed.max(1.0) + 5.0)
+}
+
 /// Translates simple G0/G1 lines (such as `frameGCode`) into unscrambled Ruida commands.
 pub fn lines_to_ruida(
     lines: &[String],
@@ -1408,5 +1612,87 @@ mod tests {
         let got = handle.join().unwrap();
         assert_eq!(got, frame_plain);
     }
-}
 
+    #[test]
+    fn job_has_full_header_and_file_checksum() {
+        let x = [10.0, 20.0, 20.0];
+        let y = [10.0, 10.0, 20.0];
+        let f = [0.0f32, 600.0, 600.0];
+        let pw = [0.0f32, 0.5, 0.5];
+        let layer = [0i16, 0, 0];
+        let t = [0.0, 1.0, 2.0];
+        let mv = Moves { x0: 0.0, y0: 0.0, x: &x, y: &y, s: &pw, f: &f, layer: &layer, t: &t };
+        let p: RuidaParams = serde_json::from_value(serde_json::json!({
+            "x0": 0.0, "y0": 0.0, "bedW": 600.0, "bedH": 400.0, "origin": "bottom-left",
+            "layers": [{ "index": 0, "speed": 600.0, "power": 50.0, "minPower": 20.0, "color": 255 }],
+        }))
+        .unwrap();
+        let plain = write_plain(&mv, &p);
+        let has = |needle: &[u8]| plain.windows(needle.len()).any(|w| w == needle);
+        for cmd in [
+            &[0xE6, 0x01][..],
+            &[0xF0],
+            &[0xD8, 0x00],
+            &[0xE7, 0x50],
+            &[0xCA, 0x41, 0x00, 0x00],
+            &[0xE7, 0x52, 0x00],
+            &[0xCA, 0x22, 0x00],
+            &[0xEA, 0x00],
+            &[0xCA, 0x01, 0x10],
+            &[0xCA, 0x03, 0x01],
+            &[0xE7, 0x00, 0xCA, 0x01, 0x00, 0xCA, 0x01, 0x30],
+        ] {
+            assert!(has(cmd), "missing {cmd:02X?}");
+        }
+        // Footer: E5 05 <sum of all bytes before it plus the end byte> D7.
+        assert_eq!(plain[plain.len() - 1], 0xD7);
+        let foot = plain.len() - 8;
+        assert_eq!(&plain[foot..foot + 2], &[0xE5, 0x05]);
+        let sum: i64 = plain[..foot].iter().map(|&b| b as i64).sum::<i64>() + 0xD7;
+        assert_eq!(&plain[foot + 2..foot + 7], &encode_i35(sum));
+        // The layer start sets the layer's speed (10 mm/s) before the first cut.
+        let mut speed = vec![0xC9, 0x02];
+        speed.extend(encode_i35(10_000));
+        assert!(has(&speed));
+        // Upload: the checksum covers the file, not the `E8 02` upload command in front.
+        let up: RuidaParams = serde_json::from_value(serde_json::json!({
+            "x0": 0.0, "y0": 0.0, "bedW": 600.0, "bedH": 400.0, "upload": true, "filename": "TEST",
+            "layers": [{ "index": 0, "speed": 600.0, "power": 50.0 }],
+        }))
+        .unwrap();
+        let plain = write_plain(&mv, &up);
+        let start = 2 + 4 + 1;
+        assert_eq!(&plain[..start], b"\xE8\x02TEST\x00");
+        let foot = plain.len() - 8;
+        let sum: i64 = plain[start..foot].iter().map(|&b| b as i64).sum::<i64>() + 0xD7;
+        assert_eq!(&plain[foot + 2..foot + 7], &encode_i35(sum));
+    }
+
+    #[test]
+    fn moves_carry_their_speed() {
+        let cmd = move_cmd(false, 12.5, 3.0, 50.0);
+        let mut want = vec![0xC9, 0x02];
+        want.extend(encode_i35(50_000));
+        want.extend([0xD9, 0x10, 0x00]);
+        want.extend(encode_i35(12_500));
+        want.extend(encode_i35(3_000));
+        assert_eq!(cmd, want);
+        assert_eq!(move_cmd(true, -1.0, 0.0, 0.0)[7..10], [0xD9, 0x10, 0x02]);
+        assert_eq!(parse_feed("$J=G91 G21 X10 F3000"), Some(3000.0));
+        assert_eq!(parse_feed("G0 X1 Y2"), None);
+    }
+
+    #[test]
+    fn frame_targets_only_for_laser_off_frames() {
+        let lines: Vec<String> = ["G21", "G90", "G0 X10 Y20", "G1 X30 Y20 S0 F1200", "G1 X30 Y40", "G1 X10 Y20"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let t = frame_targets(&lines, "bottom-left", 600.0, 400.0, [0.0; 3], [0.0; 3]).unwrap();
+        assert_eq!(t.len(), 4);
+        assert_eq!(t[0], FrameTarget { x: 10.0, y: 20.0, speed: DEFAULT_MOVE_SPEED });
+        assert_eq!(t[1], FrameTarget { x: 30.0, y: 20.0, speed: 20.0 });
+        let lit: Vec<String> = ["G0 X10 Y20", "G1 X30 Y20 S10 F1200"].iter().map(|s| s.to_string()).collect();
+        assert!(frame_targets(&lit, "bottom-left", 600.0, 400.0, [0.0; 3], [0.0; 3]).is_none());
+    }
+}

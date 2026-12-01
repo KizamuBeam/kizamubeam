@@ -39,7 +39,7 @@ Controllers with Wi-Fi or Ethernet, such as FluidNC or Ruida DSP, are reached ov
 
 - **Telnet** on port 23,
 - **WebSocket** on port 81 (FluidNC; port 80 is tried if 81 does not answer), or
-- **UDP** on port 50200 (Ruida DSP; keypad port 50207).
+- **UDP** on port 50200 (Ruida DSP; keypad port 50207). The controller answers on port 40200 of your computer, so close other laser software such as LightBurn or RDWorks before connecting.
 
 Enter the address of the controller, for example `192.168.1.50` or `fluidnc.local`. **Search …** next to the address field finds FluidNC controllers on your local network.
 
@@ -50,6 +50,8 @@ With FluidNC, a job can be uploaded to the controller’s SD card or flash and r
 ## Several devices
 
 Each laser is stored as a device with its own work area, connection and settings. Switch between them at the top of the Laser window or under **Laser → Device → Devices …**. Device templates exist for many common lasers (for example Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech and Ruida); the workspace always shows the bed of the selected device.
+
+If your laser maker offers a LightBurn device file (`.lbdev`, or a `.lbzip` bundle), import it under **Laser → Device → Devices … → Import device file …**. KizamuBeam takes the name, work area, controller, connection, start and end G-code and macros from it; check the settings before the first job.
 
 ## Without a laser
 

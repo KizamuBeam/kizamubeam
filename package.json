@@ -98,6 +98,7 @@
     "test:textwrap": "node scripts/run-ts.mjs scripts/textwrap-test.ts",
     "test:apps": "node scripts/run-ts.mjs scripts/apps-test.ts",
     "test:lbrn": "node scripts/run-ts.mjs scripts/lbrn-test.ts",
+    "test:lbdev": "node scripts/run-ts.mjs scripts/lbdev-test.ts",
     "test:barcode": "node scripts/run-ts.mjs scripts/barcode-test.ts",
     "test:model3d": "node scripts/run-ts.mjs scripts/model3d-test.ts",
     "test:focus": "node scripts/run-ts.mjs scripts/focustest-test.ts",
