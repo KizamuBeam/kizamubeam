@@ -8,6 +8,9 @@ under the terms of the GNU General Public License as published by the Free
 Software Foundation, either version 3 of the License, or (at your option)
 any later version. See the LICENSE file for the full text.
 
+Reading RDWorks projects (src/rld.ts) is a port of BurnCraft's
+crates/bc-io/src/rld.rs (GPL-3.0-or-later, https://github.com/DnG-Crafts/BurnCraft).
+
 Third-party components bundled with the app include:
 
 - PlaneGCS (via @salusoft89/planegcs), the geometric constraint solver used
