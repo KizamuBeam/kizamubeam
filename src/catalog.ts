@@ -8,7 +8,7 @@ import { compareVersions } from './updates';
 import { localText, Pack, parsePack, PACK_EXT } from './packs';
 import { t } from './i18n';
 import { PLUGIN_API } from './plugins/contract';
-import { codeBytes } from './plugins/manifest';
+import { codeBytes, isValidPluginCategory } from './plugins/manifest';
 import { checkImageBytes, parsePluginImage, type PluginImageKind } from './plugins/images';
 
 /**
@@ -64,6 +64,10 @@ export interface CatalogEntry {
   source?: string;
   /** Servers the plugins may fetch data from (#280), host names */
   network?: string[];
+  /** Plugin categories declared by plugins in this pack (built-in or custom IDs) */
+  categories?: string[];
+  /** Localized labels for custom plugin categories: categoryId -> { lang: label } */
+  categoryLabels?: Record<string, Record<string, string>>;
   /** Icon and preview picture of the first plugin that has one, as files next to catalog.json */
   icon?: CatalogImage;
   preview?: CatalogImage;
@@ -122,6 +126,29 @@ export async function verifyCatalog(text: string, sigB64: string, pubHex: string
   }
 }
 
+function catalogCategories(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = [...new Set(v.filter((x): x is string => isValidPluginCategory(x)))].slice(0, 16);
+  return out.length ? out : undefined;
+}
+
+function catalogCategoryLabels(v: unknown, allowed?: string[]): Record<string, Record<string, string>> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Record<string, Record<string, string>> = {};
+  for (const [cat, langs] of Object.entries(v as Record<string, unknown>)) {
+    if (!isValidPluginCategory(cat) || (allowed && !allowed.includes(cat))) continue;
+    if (!langs || typeof langs !== 'object' || Array.isArray(langs)) continue;
+    const map: Record<string, string> = {};
+    for (const [l, text] of Object.entries(langs as Record<string, unknown>)) {
+      if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(l) || typeof text !== 'string') continue;
+      const clean = text.trim().slice(0, 60);
+      if (clean) map[l] = clean;
+    }
+    if (Object.keys(map).length) out[cat] = map;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** Liste lesen und prüfen; fehlerhafte Einträge fallen weg */
 export function parseCatalog(text: string): Catalog {
   let raw: Record<string, unknown>;
@@ -137,6 +164,8 @@ export function parseCatalog(text: string): Catalog {
     const n = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
     if (typeof p.id !== 'string' || typeof p.version !== 'string' || typeof p.file !== 'string' || !FILE_RE.test(p.file)) continue;
     if (typeof p.sha256 !== 'string' || !HEX64.test(p.sha256) || !localText(p.name)) continue;
+    const categories = catalogCategories(p.categories);
+    const categoryLabels = catalogCategoryLabels(p.categoryLabels, categories);
     packs.push({
       id: p.id, version: p.version, ...(typeof p.minApp === 'string' ? { minApp: p.minApp } : {}),
       name: p.name, ...(p.description ? { description: p.description } : {}),
@@ -148,6 +177,8 @@ export function parseCatalog(text: string): Catalog {
       ...(n(p.codeSize) ? { codeSize: n(p.codeSize) } : {}),
       ...(typeof p.source === 'string' && p.source.startsWith('https://') ? { source: p.source } : {}),
       ...(Array.isArray(p.network) && p.network.length ? { network: p.network.filter((x): x is string => typeof x === 'string' && /^[a-z0-9.-]{1,253}$/.test(x)).slice(0, 16) } : {}),
+      ...(categories ? { categories } : {}),
+      ...(categoryLabels ? { categoryLabels } : {}),
       ...(catalogImage(p.icon) ? { icon: catalogImage(p.icon) } : {}),
       ...(catalogImage(p.preview) ? { preview: catalogImage(p.preview) } : {}),
       file: p.file, sha256: p.sha256, size: n(p.size),
@@ -301,6 +332,16 @@ export async function buildCatalog(files: [name: string, text: string][], genera
     const p = parsePack(text, '9999.0.0');
     if (name !== `${p.id}.${PACK_EXT}`) throw new CatalogError(`${name}: Datei muss ${p.id}.${PACK_EXT} heißen`);
     const raw = JSON.parse(text) as Record<string, unknown>;
+    const categories = [...new Set(p.plugins.map((x) => x.category).filter((c): c is string => !!c))].sort();
+    const categoryLabels: Record<string, Record<string, string>> = {};
+    for (const pl of p.plugins) {
+      if (!pl.category) continue;
+      for (const [l, dict] of Object.entries(pl.texts)) {
+        const lbl = dict['category.label']?.trim();
+        if (!lbl) continue;
+        (categoryLabels[pl.category] ??= {})[l] ??= lbl.slice(0, 60);
+      }
+    }
     packs.push({
       id: p.id, version: p.version, ...(p.minApp ? { minApp: p.minApp } : {}),
       name: raw.name, ...(raw.description ? { description: raw.description } : {}),
@@ -314,6 +355,8 @@ export async function buildCatalog(files: [name: string, text: string][], genera
           }
         : {}),
       ...(p.plugins.some((x) => x.network?.length) ? { network: [...new Set(p.plugins.flatMap((x) => (x.network ?? []).map((h) => h.hostname)))].sort() } : {}),
+      ...(categories.length ? { categories } : {}),
+      ...(Object.keys(categoryLabels).length ? { categoryLabels } : {}),
       ...(sources[p.id] ? { source: sources[p.id] } : {}),
       ...(await catalogImageEntries(text)),
       file: name, sha256: await sha256Hex(text), size: new TextEncoder().encode(text).length,

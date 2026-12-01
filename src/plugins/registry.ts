@@ -46,7 +46,7 @@ export function syncPlugins() {
       else want.set(m.id, { pack, m });
     }
   const same = (w: { pack: Pack; m: Pack['plugins'][number] } | undefined, packId: string, m: Pack['plugins'][number]) =>
-    !!w && w.pack.id === packId && w.m.sha256 === m.sha256 && w.m.version === m.version && w.m.type === m.type && JSON.stringify(w.m.texts) === JSON.stringify(m.texts);
+    !!w && w.pack.id === packId && w.m.sha256 === m.sha256 && w.m.version === m.version && w.m.type === m.type && w.m.category === m.category && w.m.categoryIcon === m.categoryIcon && JSON.stringify(w.m.texts) === JSON.stringify(m.texts);
   let toolsChanged = false;
   for (const [id, x] of tools) {
     if (same(want.get(id), x.pack.id, x.manifest)) continue;

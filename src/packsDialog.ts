@@ -11,12 +11,20 @@ import {
   packVerified, parsePack, removePack, restorePrevious, setPackDisabled, groupPresets, PresetFeature, PresetListEntry,
 } from './packs';
 import { pluginConflict, pluginProblems, testLoadPlugins } from './plugins/registry';
+import { builtinToolboxGroups, formatCustomCategoryId } from './apps';
 import { leaves, type Doc } from './model';
 import { pluginText, type PluginManifest } from './plugins/manifest';
 import { clearNetCache, netAllowed, netLog, netOff, setNetAllowed, setNetOff } from './plugins/net';
 import { netHostList } from './plugins/netUi';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Resolve a plugin category ID to its localized display label */
+function categoryLabelOf(id: string, customLabels?: Map<string, string>): string {
+  const builtin = builtinToolboxGroups().find((g) => g.id === id);
+  if (builtin) return builtin.label;
+  return customLabels?.get(id) || formatCustomCategoryId(id);
+}
 
 /** Small picture in front of a pack: the own icon of its first plugin that has one (iconImage) */
 const packIcon = (url: string | undefined) => (url ? h('img', { class: 'pack-icon', src: url, alt: '', draggable: 'false' }) : null);
@@ -38,8 +46,14 @@ function catalogPicture(e: CatalogEntry, kind: 'icon' | 'preview'): HTMLImageEle
 function pluginCards(p: Pack): HTMLElement[] {
   return p.plugins.map((x) => {
     const desc = pluginText(x.texts, lang, 'desc');
+    const customLabel = pluginText(x.texts, lang, 'category.label');
+    const catLabel = x.category ? categoryLabelOf(x.category, customLabel ? new Map([[x.category, customLabel]]) : undefined) : null;
     return h('div', { class: 'pack-plugin' },
-      h('div', { class: 'pack-plugin-head' }, packIcon(x.iconImage), h('b', {}, pluginText(x.texts, lang, 'name') ?? x.id)),
+      h('div', { class: 'pack-plugin-head' },
+        packIcon(x.iconImage),
+        h('b', {}, pluginText(x.texts, lang, 'name') ?? x.id),
+        catLabel ? h('span', { class: 'pack-badge cat' }, catLabel) : null,
+      ),
       desc ? h('div', { class: 'muted' }, desc) : null,
       x.previewImage ? h('img', { class: 'pack-preview', src: x.previewImage, alt: t('Vorschau von „{name}“', { name: pluginText(x.texts, lang, 'name') ?? x.id }), draggable: 'false' }) : null,
     );
@@ -315,7 +329,7 @@ function netSwitch(): HTMLElement {
   return h('label', { class: 'check note' }, box, ' ', t('Erweiterungen dürfen keine Daten aus dem Internet laden (offline)'));
 }
 
-type Filter = 'all' | 'content' | 'plugins' | 'templates' | 'materials' | 'assets';
+type Filter = 'all' | 'content' | 'plugins' | 'templates' | 'materials' | 'assets' | `cat:${string}`;
 const hasContent = (devices: number, templates: number, materials: number, assets: number) => devices + templates + materials + assets > 0;
 
 /** Window „Extensions“: installed packs and the catalogue, with a search and a filter for content or plugins (#206) */
@@ -328,16 +342,21 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
   const err = h('p', { class: 'error' });
   const search = h('input', { type: 'search', placeholder: t('Suchen …'), class: 'pack-search' }) as HTMLInputElement;
   let filter: Filter = 'all';
+  const customCatLabels = new Map<string, string>();
+  const packCatsOf = (pack: Pack) => [...new Set(pack.plugins.map((x) => x.category).filter((c): c is string => !!c))];
+  const catNamesOf = (cats: readonly string[]) => cats.map((c) => categoryLabelOf(c, customCatLabels));
+
   /** Whether an entry passes the search and the filter */
-  const shown = (words: (string | undefined)[], plugins: number, devices: number, templates: number, materials: number, assets: number) => {
+  const shown = (words: (string | undefined)[], plugins: number, devices: number, templates: number, materials: number, assets: number, cats: readonly string[] = []) => {
     if (filter === 'plugins' && !plugins) return false;
+    if (filter.startsWith('cat:') && !cats.includes(filter.slice(4))) return false;
     if (filter === 'content' && !hasContent(devices, templates, materials, assets)) return false;
     if (filter === 'templates' && !templates) return false;
     if (filter === 'materials' && !materials) return false;
     if (filter === 'assets' && !assets) return false;
     const q = search.value.trim().toLowerCase();
     if (!q) return true;
-    const hay = words.filter(Boolean).join(' ').toLowerCase();
+    const hay = [...words, ...cats, ...catNamesOf(cats)].filter(Boolean).join(' ').toLowerCase();
     return q.split(/\s+/).every((w) => hay.includes(w));
   };
   const badge = (text: string, kind: string, title = '') => h('span', { class: `pack-badge ${kind}`, title }, text);
@@ -348,6 +367,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     } catch (e) {
       err.textContent = errText(e);
     }
+    refreshCategories();
     fill();
     fillCatalog();
   };
@@ -358,8 +378,10 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
   const card = (ip: InstalledPack) => {
     const { pack, file } = ip;
     const verified = packVerified(ip);
+    const cats = packCatsOf(pack);
     const badges = [
       pack.plugins.length ? badge(t('Plugins'), 'plugins') : null,
+      ...cats.map((c) => badge(categoryLabelOf(c, customCatLabels), 'cat')),
       verified
         ? badge(t('Geprüft (Katalog)'), 'verified', t('Diese Datei stammt aus dem signierten KizamuBeam-Katalog.'))
         : pack.plugins.length
@@ -451,7 +473,10 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     details.replaceChildren(
       h('h4', {}, name),
       h('div', { class: 'muted' }, `${e.version}${e.author ? ` · ${e.author}` : ''}`),
-      badge(t('Geprüft (Katalog)'), 'verified', t('Diese Datei stammt aus dem signierten KizamuBeam-Katalog.')),
+      h('div', { class: 'pack-detail-badges' },
+        badge(t('Geprüft (Katalog)'), 'verified', t('Diese Datei stammt aus dem signierten KizamuBeam-Katalog.')),
+        ...(e.categories ?? []).map((c) => badge(categoryLabelOf(c, customCatLabels), 'cat')),
+      ),
       h('p', { class: 'muted' }, countSummary(e.devices, e.templates, e.materials, e.assets, e.plugins)),
       ...(localText(e.description) ? [h('p', {}, localText(e.description))] : []),
       ...(e.source ? [h('p', { class: 'pack-url muted' }, t('Quellcode: {url}', { url: e.source }))] : []),
@@ -463,7 +488,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     list.replaceChildren();
     for (const ip of allPacks()) {
       const p = ip.pack;
-      if (shown([p.name, p.id, p.author, p.description], p.plugins.length, p.devices.length, p.templates.length, p.materials.length, p.assets.length)) list.append(card(ip));
+      if (shown([p.name, p.id, p.author, p.description], p.plugins.length, p.devices.length, p.templates.length, p.materials.length, p.assets.length, packCatsOf(p))) list.append(card(ip));
     }
     for (const msg of pluginProblems()) list.append(h('p', { class: 'error' }, msg));
     for (const b of brokenPacks())
@@ -480,7 +505,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     if (isBusy()) return;
     const r = await openText(t('KizamuBeam-Erweiterung'), [PACK_EXT]);
     if (!r) return;
-    if (await installPackFile(r[0], r[1])) (fill(), fillCatalog());
+    if (await installPackFile(r[0], r[1])) (refreshCategories(), fill(), fillCatalog());
   };
 
   // ---------- Katalog ----------
@@ -522,22 +547,65 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
   const updatesTab = h('button', { class: 'tab', type: 'button' }, t('Updates')) as HTMLButtonElement;
   const catalogHeading = h('h4', {}, t('Katalog'));
   const tabs = h('div', { class: 'tab-bar pack-tabs', role: 'tablist' }, catalogTab, installedTab, updatesTab);
-  const categoryButtons: { filter: Filter; button: HTMLButtonElement }[] = [];
+  const staticCategoryButtons: { filter: Filter; button: HTMLButtonElement }[] = [];
+  let pluginCategoryButtons: { filter: Filter; button: HTMLButtonElement }[] = [];
+  const pluginCategoryWrap = h('div', { class: 'pack-subcategories' });
   const sidebar = h('nav', { class: 'pack-categories' }, h('h4', {}, t('Inhalte|Erweiterungen')));
-  const addCategory = (value: Filter, label: string) => {
-    const button = h('button', { class: 'pack-category', type: 'button', onclick: () => {
+  const makeCategoryBtn = (value: Filter, label: string, sub = false) =>
+    h('button', { class: sub ? 'pack-category pack-category-sub' : 'pack-category', type: 'button', onclick: () => {
       filter = value;
       refilter();
     } }, label) as HTMLButtonElement;
-    categoryButtons.push({ filter: value, button });
+  const addCategory = (value: Filter, label: string) => {
+    const button = makeCategoryBtn(value, label, false);
+    staticCategoryButtons.push({ filter: value, button });
     sidebar.append(button);
   };
   addCategory('all', t('Alle'));
   addCategory('plugins', t('Plugins'));
+  sidebar.append(pluginCategoryWrap);
   addCategory('content', t('Inhalte|Erweiterungen'));
   addCategory('templates', t('Vorlagen'));
   addCategory('materials', t('Material'));
   addCategory('assets', t('Bibliotheks-Einträge'));
+
+  /** Populate indented plugin category filters under „Plugins“ for all categories present in installed packs or catalog */
+  const refreshCategories = () => {
+    customCatLabels.clear();
+    const present = new Set<string>();
+    for (const ip of allPacks()) {
+      for (const pl of ip.pack.plugins) {
+        if (!pl.category) continue;
+        present.add(pl.category);
+        const lbl = pluginText(pl.texts, lang, 'category.label');
+        if (lbl && !customCatLabels.has(pl.category)) customCatLabels.set(pl.category, lbl);
+      }
+    }
+    for (const e of catalog?.packs ?? []) {
+      for (const c of e.categories ?? []) {
+        present.add(c);
+        const lbl = e.categoryLabels?.[c] ? localText(e.categoryLabels[c]) : '';
+        if (lbl && !customCatLabels.has(c)) customCatLabels.set(c, lbl);
+      }
+    }
+    const builtinOrder = builtinToolboxGroups().map((g) => g.id as string);
+    const ordered = [...present].sort((a, b) => {
+      const ia = builtinOrder.indexOf(a);
+      const ib = builtinOrder.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return categoryLabelOf(a, customCatLabels).localeCompare(categoryLabelOf(b, customCatLabels));
+    });
+    if (filter.startsWith('cat:') && !present.has(filter.slice(4))) filter = 'plugins';
+    pluginCategoryButtons = ordered.map((c) => {
+      const f: Filter = `cat:${c}`;
+      return { filter: f, button: makeCategoryBtn(f, categoryLabelOf(c, customCatLabels), true) };
+    });
+    pluginCategoryWrap.hidden = !pluginCategoryButtons.length;
+    pluginCategoryWrap.replaceChildren(...pluginCategoryButtons.map((x) => x.button));
+  };
+
   const workspace = h('div', { class: 'pack-workspace' }, sidebar, installedPanel, catalogPanel, details);
   const syncView = () => {
     const installed = allPacks().length;
@@ -550,7 +618,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     catalogTab.classList.toggle('on', view === 'catalog');
     installedTab.classList.toggle('on', view === 'installed');
     updatesTab.classList.toggle('on', view === 'updates');
-    for (const item of categoryButtons) item.button.classList.toggle('active', item.filter === filter);
+    for (const item of [...staticCategoryButtons, ...pluginCategoryButtons]) item.button.classList.toggle('active', item.filter === filter);
     catalogTab.setAttribute('aria-selected', String(view === 'catalog'));
     installedTab.setAttribute('aria-selected', String(view === 'installed'));
     updatesTab.setAttribute('aria-selected', String(view === 'updates'));
@@ -579,7 +647,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
         catalogProgress.show(s.text, s.ratio);
       });
       catalogProgress.hide();
-      if (await installPackFile(e.file, text, true)) fill();
+      if (await installPackFile(e.file, text, true)) (refreshCategories(), fill());
     } catch (x) {
       err.textContent = errText(x);
     } finally {
@@ -635,6 +703,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
       catStatus.textContent = tn('{n} Erweiterung aktualisiert.', '{n} Erweiterungen aktualisiert.', done);
       err.textContent = failed.join('\n');
       syncBusy();
+      refreshCategories();
       fill();
       fillCatalog();
     }
@@ -656,7 +725,8 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
       if (view === 'updates' && stateOf(e) !== 'update') continue;
       const name = localText(e.name);
       const desc = localText(e.description);
-      if (!shown([name, e.id, e.author, desc], e.plugins, e.devices, e.templates, e.materials, e.assets)) continue;
+      const cats = e.categories ?? [];
+      if (!shown([name, e.id, e.author, desc], e.plugins, e.devices, e.templates, e.materials, e.assets, cats)) continue;
       const st = stateOf(e);
       const label = {
         install: t('Installieren'),
@@ -669,6 +739,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
       const btn = h('button', { class: 'btn small' + (canAct ? ' primary' : ''), disabled: !canAct || isBusy() }, busyId === e.id ? t('Wird geladen …') : label) as HTMLButtonElement;
       catalogActions.set(e.id, { id: e.id, button: btn, label, canAct });
       const kinds = e.plugins ? [badge(t('Plugins'), 'plugins', (e.runtimes ?? []).map((r) => (r === 'js' ? 'JavaScript' : 'WebAssembly')).join(', '))] : [];
+      for (const c of cats) kinds.push(badge(categoryLabelOf(c, customCatLabels), 'cat'));
       if (e.network?.length) kinds.push(badge(t('Netzwerk'), 'network', e.network.join(', ')));
       const card = h('div', { class: 'pack-card', tabIndex: 0 },
         catalogPicture(e, 'icon'),
@@ -732,6 +803,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     } finally {
       loadingCatalog = false;
     }
+    refreshCategories();
     fill();
     fillCatalog();
   };
@@ -762,6 +834,7 @@ export async function openPacksDialog(doc?: Doc, opts?: { loadCatalog?: () => Pr
     catStatus,
     catList,
   );
+  refreshCategories();
   fill();
   syncView();
   syncBusy();

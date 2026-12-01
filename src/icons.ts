@@ -221,4 +221,7 @@ export const ICONS: Record<string, string> = {
   boolIntersect: svg('<rect x="3.5" y="7" width="9" height="9" stroke-dasharray="2 1.6"/><rect x="11.5" y="9" width="9" height="9" stroke-dasharray="2 1.6"/><rect x="11.5" y="9" width="1" height="7" fill="currentColor" fill-opacity=".5" stroke="none"/>'),
   boolSubAB: svg('<path d="M3.5 7H12.5V9H11.5V16H3.5Z" fill="currentColor" fill-opacity=".3"/><rect x="11.5" y="9" width="9" height="9" stroke-dasharray="2 1.6"/>'),
   boolSubBA: svg('<rect x="3.5" y="7" width="9" height="9" stroke-dasharray="2 1.6"/><path d="M12.5 9H20.5V18H11.5V16H12.5Z" fill="currentColor" fill-opacity=".3"/>'),
+  decor: svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/><path d="M18.5 3.5v3M17 5h3" stroke-width="1.4"/>'),
+  games: svg('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/>'),
+  signs: svg('<path d="M12 3v18M5 6h12l2.5 2.5L17 11H5zM19 13H7l-2.5 2.5L7 18h12z"/>'),
 };

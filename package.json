@@ -1,6 +1,6 @@
 {
   "name": "kizamubeam",
-  "version": "2.9.14",
+  "version": "2.9.15",
   "author": "Hanjo Winter (https://github.com/negurvulkan)",
   "description": "Freie Laser-Software, angelehnt an die Bedienung von LightBurn (Prototyp)",
   "scripts": {
@@ -73,6 +73,7 @@
     "test:templates": "node scripts/run-ts.mjs scripts/templates-test.ts",
     "test:3d": "node scripts/run-ts.mjs scripts/view3d-test.ts",
     "test:export3d": "node scripts/run-ts.mjs scripts/export3d-test.ts",
+    "test:import3d": "node scripts/run-ts.mjs scripts/import3d-test.ts",
     "test:layer-type": "node scripts/run-ts.mjs scripts/layer-type-test.ts",
     "test:layer-categories": "node scripts/run-ts.mjs scripts/layer-categories-test.ts",
     "test:nest": "node scripts/run-ts.mjs scripts/nest-test.ts",
