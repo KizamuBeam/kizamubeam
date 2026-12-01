@@ -26,3 +26,9 @@ Machine (vm/src-tauri/core/src/ruida.rs, an independent implementation) comes
 from the MeerK40t project (MIT, https://github.com/meerk40t/meerk40t) and the
 Ruida Protocol Analyzer by Steve Isaacs (MIT,
 https://github.com/StevenIsaacs/ruida-protocol-analyzer).
+
+The Ruida job header, the file checksum, the reply port and the framing and
+move handling of KizamuBeam's Ruida driver (src-tauri/core/src/ruida.rs,
+src/ruida.ts, src-tauri/src/ruida_link.rs) were adapted from BurnCraft
+(GPL-3.0-or-later, https://github.com/DnG-Crafts/BurnCraft), whose Ruida driver
+runs on an RDC6445G controller.
