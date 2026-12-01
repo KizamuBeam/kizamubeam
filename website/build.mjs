@@ -11,6 +11,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 const SITE = 'https://kizamubeam.github.io/kizamubeam/';
 const REPO = 'https://github.com/KizamuBeam/kizamubeam';
 const RELEASES = `${REPO}/releases`;
+// GitHub's "latest" page always shows the newest stable release (no nightly, no RC).
+const RELEASES_LATEST = `${RELEASES}/latest`;
 // The Virtual Machine has its own repository and releases.
 const VM_RELEASES = 'https://github.com/KizamuBeam/kizamubeam-vm/releases';
 const DISCORD = 'https://discord.gg/SSr8VHh7EJ';
@@ -127,7 +129,7 @@ for (const p of pages) {
     softwareVersion: raw.version,
     license: LICENSE,
     url: p.url,
-    downloadUrl: RELEASES,
+    downloadUrl: RELEASES_LATEST,
     image: `${SITE}assets/og-image.png`,
     inLanguage: p.lang,
     sameAs: [REPO, YOUTUBE, REDDIT],
@@ -149,6 +151,7 @@ for (const p of pages) {
     })),
     repo: REPO,
     releases: RELEASES,
+    releases_latest: RELEASES_LATEST,
     vm_releases: VM_RELEASES,
     license_url: LICENSE,
     discord: DISCORD,
