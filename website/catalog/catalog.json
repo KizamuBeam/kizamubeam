@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-01T18:27:30.905Z",
+ "generated": "2026-12-01T22:09:54.151Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -252,16 +252,22 @@
   },
   {
    "id": "org.kizamubeam.street-map",
-   "version": "1.0.1",
+   "version": "1.0.3",
    "name": {
     "en": "Street map",
     "de": "Stadtplan",
-    "it": "Mappa stradale"
+    "it": "Mappa stradale",
+    "es": "Mapa de calles",
+    "fr": "Plan de ville",
+    "pt-BR": "Mapa de ruas"
    },
    "description": {
     "en": "Engravable map of a place from OpenStreetMap: roads, water, railways, parks and buildings on a cut plate.",
     "de": "Gravierbarer Plan eines Ortes aus OpenStreetMap: Straßen, Wasser, Bahnen, Parks und Gebäude auf einer geschnittenen Platte.",
-    "it": "Mappa incidibile di un luogo da OpenStreetMap: strade, acqua, ferrovie, parchi ed edifici su una lastra tagliata."
+    "it": "Mappa incidibile di un luogo da OpenStreetMap: strade, acqua, ferrovie, parchi ed edifici su una lastra tagliata.",
+    "es": "Mapa grabable de un lugar a partir de OpenStreetMap: calles, agua, vías férreas, parques y edificios en una placa cortada.",
+    "fr": "Plan gravable d'un lieu à partir d'OpenStreetMap : rues, eau, voies ferrées, parcs et bâtiments sur une plaque découpée.",
+    "pt-BR": "Mapa gravável de um lugar a partir do OpenStreetMap: ruas, água, ferrovias, parques e prédios em uma placa cortada."
    },
    "author": "KizamuBeam",
    "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/street-map",
@@ -274,17 +280,17 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 8079,
+   "codeSize": 8169,
    "network": [
     "nominatim.openstreetmap.org",
     "overpass-api.de",
-    "overpass.private.coffee",
-    "ovp.dresel.systems"
+    "overpass.openstreetmap.fr",
+    "overpass.private.coffee"
    ],
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/street-map",
    "file": "org.kizamubeam.street-map.kzp",
-   "sha256": "0fe7e184f777a76350f4bb6150492197d3ec69f5afff691414621ca760dadb72",
-   "size": 20593
+   "sha256": "77919c9391355738bbeaf7d333cf12a0e75b72d056675a8b54bd0e17560da21b",
+   "size": 28569
   }
  ]
 }
