@@ -36,6 +36,9 @@ const LBDEV = JSON.stringify({
         Macro1_Content: 'M5\nG0 X0 Y0',
         Macro2_Label: 'Empty',
         Macro2_Content: '',
+        Sim_RapidSpeed: 400,
+        Sim_MaxAccelX: 3000,
+        Sim_MaxAccelY: 2500,
       },
     },
     {
@@ -49,6 +52,8 @@ const LBDEV = JSON.stringify({
       MirrorY: true,
     },
     { Name: 'Trocen', DisplayName: 'Odd one', Type: 'USB', Width: 300, Height: 200, MirrorY: true },
+    // LightBurn 2.x: macros as a list on the device (as in Creality's Falcon A1 Pro bundle)
+    { Name: 'GRBL-LPC', DisplayName: 'LB2', Type: 'Serial', Width: 358, Height: 268, Macros: [{ Content: '$HZ1\n', Label: 'Auto Focus' }, { Content: '$HX\n$HY\n', Label: 'Home' }] },
   ],
 });
 
@@ -70,6 +75,14 @@ test('reads every profile with its settings and macros', () => {
   assert.equal(co2.address, '192.168.1.100');
   assert.equal(co2.port, undefined);
   assert.equal(odd.mirrorY, true);
+  assert.equal(diode.rapid, 24000, '400 mm/s');
+  assert.equal(diode.accel, 2500);
+  const lb2 = parseLbdev(LBDEV)[3];
+  assert.deepEqual(lb2.macros, [
+    { label: 'Auto Focus', gcode: '$HZ1' },
+    { label: 'Home', gcode: '$HX\n$HY' },
+  ]);
+  assert.equal(lbDeviceToPreset(lb2).preset.macros?.length, 2);
 });
 
 test('rejects files that are not device files', () => {
@@ -91,6 +104,7 @@ test('maps LightBurn drivers to firmwares', () => {
 
 test('turns profiles into devices', () => {
   const [diode, co2, odd] = parseLbdev(LBDEV).map(lbDeviceToPreset);
+  assert.equal(newDevice(diode.preset).rapid, 24000);
   const d = newDevice(diode.preset);
   assert.deepEqual(diode.notes, []);
   assert.equal(d.fw, 'grbl');
@@ -122,8 +136,8 @@ test('reads device files from an .lbzip bundle', () => {
     'Devices/Maker.lbdev': strToU8(LBDEV),
   });
   assert.deepEqual(lbzipDeviceFiles(zip).map(([n]) => n), ['Devices/Maker.lbdev']);
-  assert.equal(readLightBurnDevices('maker.LBZIP', zip).length, 3);
-  assert.equal(readLightBurnDevices('maker.lbdev', strToU8(LBDEV)).length, 3);
+  assert.equal(readLightBurnDevices('maker.LBZIP', zip).length, 4);
+  assert.equal(readLightBurnDevices('maker.lbdev', strToU8(LBDEV)).length, 4);
   assert.throws(() => lbzipDeviceFiles(zipSync({ 'a.txt': strToU8('x') })), /no device files/);
   assert.throws(() => lbzipDeviceFiles(strToU8('nope')), /not a LightBurn bundle/);
 });
