@@ -312,6 +312,23 @@ await test('street map: an unreachable or busy Overpass server falls back to the
   assert.match((await runDialog(m))[0].issues[0].msg, /No map server could be reached/);
   useNetAnswers(m, [busy('overpass'), busy('overpassCoffee'), busy('overpassDresel'), ...answers]);
   assert.deepEqual((await runDialog(m))[0].issues.map((i) => i.code), ['serverBusy']);
+  // A query that ran out of time or memory answers 200 with a remark and no elements: the next server is asked
+  const failed = (id: string) => ({ host: id, path: '/interpreter', text: JSON.stringify({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 26 seconds.' }) });
+  useNetAnswers(m, [failed('overpass'), ...on('overpassCoffee'), ...answers]);
+  assert.equal(roads((await runDialog(m))[0]), '19');
+  useNetAnswers(m, [failed('overpass'), failed('overpassCoffee'), failed('overpassDresel'), ...answers]);
+  assert.deepEqual((await runDialog(m))[0].issues.map((i) => i.code), ['serverBusy']);
+  // The Europe-only server is not asked outside Europe (it would answer with an empty map, as for Brasília)
+  useNetAnswers(m, [busy('overpass'), busy('overpassCoffee'), ...on('overpassDresel'), ...answers]);
+  const brasilia = await runDialog(m, [{ center: '-15.81,-48.11', placeName: 'Ceilândia Norte' }]);
+  assert.deepEqual(brasilia[1].issues.map((i) => i.code), ['serverBusy']);
+  assert.equal(roads(brasilia[0]), '19', 'Berlin still uses it');
+});
+
+await test('street map: texts in every app language', () => {
+  const m = parsePack(buildPluginPack('plugins/street-map')).plugins[0];
+  const en = Object.keys(m.texts!.en).sort();
+  for (const l of ['de', 'es', 'fr', 'it', 'pt-BR']) assert.deepEqual(Object.keys(m.texts![l] ?? {}).sort(), en, l);
 });
 
 if (failed) {
