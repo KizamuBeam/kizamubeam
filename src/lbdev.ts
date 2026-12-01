@@ -30,6 +30,9 @@ export interface LbDevice {
   airM7: boolean;
   dtr?: boolean;
   macros: { label: string; gcode: string }[];
+  /** From LightBurn's simulation settings: rapid speed (mm/min) and acceleration (mm/s²) */
+  rapid?: number;
+  accel?: number;
 }
 
 type Json = Record<string, unknown>;
@@ -67,17 +70,22 @@ export function parseLbdev(json: string): LbDevice[] {
 function lbDevice(d: Json): LbDevice {
   const s: Json = isObj(d.Settings) ? d.Settings : {};
   const macros: { label: string; gcode: string }[] = [];
-  for (let i = 0; `Macro${i}_Label` in s; i++) {
-    const label = String(s[`Macro${i}_Label`] ?? '').trim();
-    const gcode = String(s[`Macro${i}_Content`] ?? '').trim();
+  const addMacro = (rawLabel: unknown, rawGcode: unknown) => {
+    const label = String(rawLabel ?? '').trim();
+    const gcode = String(rawGcode ?? '').trim();
     if (gcode) macros.push({ label: label && label !== 'none' ? label : gcode.split(/\r?\n/)[0], gcode });
-  }
+  };
+  // LightBurn 1.x keeps macros as numbered settings, LightBurn 2.x as a `Macros` list on the device.
+  for (let i = 0; `Macro${i}_Label` in s; i++) addMacro(s[`Macro${i}_Label`], s[`Macro${i}_Content`]);
+  if (Array.isArray(d.Macros)) for (const m of d.Macros.filter(isObj)) addMacro(m.Label, m.Content);
   // "Info" holds the connection target: the IP address of a network device, sometimes the port of a serial one.
   const info = text(d, 'Info')?.trim();
   const infoIp = info && /^\d{1,3}(\.\d{1,3}){3}$/.test(info) ? info : undefined;
   const infoPort = info && (/^COM\d+$/i.test(info) || info.startsWith('/dev/')) ? info : undefined;
   const baud = num(s, 'BaudRate');
   const sMax = num(s, 'S_Scale');
+  const rapid = num(s, 'Sim_RapidSpeed');
+  const accels = [num(s, 'Sim_MaxAccelX'), num(s, 'Sim_MaxAccelY')].filter((a): a is number => a !== undefined && a > 0);
   return {
     name: text(d, 'DisplayName') ?? text(d, 'Name') ?? 'LightBurn',
     driver: text(d, 'Name') ?? text(d, 'ProfilePath') ?? '',
@@ -96,6 +104,8 @@ function lbDevice(d: Json): LbDevice {
     airM7: flag(s, 'AirAssistM7') ?? false,
     dtr: flag(s, 'EnableDTR'),
     macros,
+    rapid: rapid && rapid > 0 ? Math.round(rapid * 60) : undefined,
+    accel: accels.length ? Math.min(...accels) : undefined,
   };
 }
 
@@ -148,6 +158,8 @@ export function lbDeviceToPreset(lb: LbDevice): { preset: Partial<Device> & { fw
   if (lb.width > 0) preset.bedW = lb.width;
   if (lb.height > 0) preset.bedH = lb.height;
   preset.homeOnConnect = lb.homeOnStartup;
+  if (lb.rapid) preset.rapid = lb.rapid;
+  if (lb.accel) preset.accel = lb.accel;
   const network = /ethernet|tcp|network|udp/i.test(lb.connection) || (!!lb.address && !lb.port);
   if (fw === 'ruida') {
     const origin: RuidaOrigin = lb.mirrorX ? (lb.mirrorY ? 'top-right' : 'bottom-right') : lb.mirrorY ? 'top-left' : 'bottom-left';
