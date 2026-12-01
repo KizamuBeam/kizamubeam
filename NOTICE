@@ -21,6 +21,10 @@ Third-party components bundled with the app include:
   and build tooling licensed under MIT or Apache-2.0.
   Source: https://github.com/andymai/occt-wasm
 
+Reading LightBurn device files (src/lbdev.ts) follows BurnCraft's
+crates/bc-io/src/lbdev.rs and lbzip.rs (GPL-3.0-or-later,
+https://github.com/DnG-Crafts/BurnCraft).
+
 Protocol knowledge used for the Ruida emulation of the KizamuBeam Virtual
 Machine (vm/src-tauri/core/src/ruida.rs, an independent implementation) comes
 from the MeerK40t project (MIT, https://github.com/meerk40t/meerk40t) and the

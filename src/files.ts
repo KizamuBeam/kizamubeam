@@ -972,6 +972,34 @@ export async function pickModelFile(): Promise<{ id: string; name: string } | nu
   });
 }
 
+/** Pick a file and read it as bytes; null on cancel */
+export async function pickBinaryFile(filterName: string, extensions: string[]): Promise<{ name: string; bytes: Uint8Array } | null> {
+  if (isTauri()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const path = await invoke<string | null>('pick_file', { filters: [[filterName, extensions]] });
+    if (!path) return null;
+    const buf = await invoke<ArrayBuffer>('read_file', { path });
+    return { name: path.split(/[\\/]/).pop() ?? path, bytes: new Uint8Array(buf) };
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = extensions.map((e) => '.' + e).join(',');
+    let done = false;
+    const finish = (v: { name: string; bytes: Uint8Array } | null) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    input.addEventListener('cancel', () => finish(null));
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      finish(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null);
+    };
+    input.click();
+  });
+}
+
 const MAX_PLUGIN_TEXT_BYTES = 2 * 1024 * 1024;
 
 /** Ask the user for a UTF-8 text file for a plugin action (Dialog v8); null on cancel or error */
