@@ -6,13 +6,14 @@
 
 use crate::stream::{Cmd, Events};
 use kizamubeam_core::ruida::{
-    self, card_name, checked_payload, encode_i35, from_ruida_abs, lines_to_ruida, mem,
-    mem_read_cmd, packet, parse_jog_or_move, parse_mem_reply, split_plain_chunks, swizzle,
-    swizzle_byte, to_ruida_abs, to_ruida_rel, u35, unswizzle, unswizzle_byte, validate_target_ip,
-    ACK, NAK, STATUS_JOB_RUNNING, STATUS_MOVING, STATUS_PAUSED,
+    self, card_name, checked_payload, frame_targets, from_ruida_abs, lines_to_ruida, mem,
+    mem_read_cmd, move_cmd, move_time_limit, packet, parse_feed, parse_jog_or_move,
+    parse_mem_reply, split_plain_chunks, swizzle, swizzle_byte, to_ruida_abs, to_ruida_rel, u35,
+    unswizzle, unswizzle_byte, validate_target_ip, FrameTarget, ACK, DEFAULT_MOVE_SPEED, ERR, NAK,
+    STATUS_JOB_RUNNING, STATUS_MOVING, STATUS_PAUSED,
 };
 use std::io::{ErrorKind, Read, Write};
-use std::net::{IpAddr, SocketAddr, ToSocketAddrs, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
@@ -23,6 +24,15 @@ const MAX_RETRIES: usize = 3;
 const PACKET_TIMEOUT: Duration = Duration::from_millis(1200);
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
+/// Local ports the controller answers to. Real controllers reply to these fixed ports, not to the
+/// sender's port (as MeerK40t, LightBurn, RDWorks and BurnCraft expect), so only one program on
+/// the computer can talk to a Ruida controller at a time.
+pub const REPLY_PORT: u16 = 40200;
+pub const KEY_REPLY_PORT: u16 = 40207;
+/// Distance (mm) within which a frame corner counts as reached.
+const REACHED_MM: f64 = 0.1;
+/// How long the head may stand still short of its target before it's treated as stuck.
+const STALL: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Debug)]
 pub struct RuidaConfig {
@@ -52,11 +62,18 @@ pub trait RuidaTransport: Send {
 
     /// Sendet einen unverwürfelten Tastenbefehl (`A5 50/51 ...`) über den Tastenport (oder als `A7` über den Datenport).
     fn send_key(&mut self, key_cmd: &[u8], magic: u8) -> Result<(), String>;
+
+    /// Hinweis für die Fehlermeldung, wenn die Steuerung nicht antwortet.
+    fn no_reply_hint(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 pub struct UdpTransport {
     data: UdpSocket,
     keys: Option<UdpSocket>,
+    /// False if another program holds UDP port 40200 and a random port was used instead.
+    reply_port_bound: bool,
 }
 
 impl UdpTransport {
@@ -72,19 +89,30 @@ impl UdpTransport {
             .ok_or_else(|| format!("{host}:{data_port}: Adresse nicht gefunden"))?;
         validate_target_ip(target.ip())?;
 
-        let bind_addr = match target.ip() {
-            IpAddr::V4(v4) if v4.is_loopback() => "127.0.0.1:0",
-            IpAddr::V4(_) => "0.0.0.0:0",
-            IpAddr::V6(v6) if v6.is_loopback() => "[::1]:0",
-            IpAddr::V6(_) => "[::]:0",
+        let local_ip: IpAddr = match target.ip() {
+            IpAddr::V4(v4) if v4.is_loopback() => Ipv4Addr::LOCALHOST.into(),
+            IpAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
+            IpAddr::V6(v6) if v6.is_loopback() => Ipv6Addr::LOCALHOST.into(),
+            IpAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
         };
-        let data = UdpSocket::bind(bind_addr).map_err(|e| format!("UDP-Socket: {e}"))?;
+        // Bind the fixed reply port; if another program holds it, fall back to any port so that
+        // controllers (and the Virtual Machine) that answer the sender still work.
+        let bind = |port: u16| -> Result<(UdpSocket, bool), String> {
+            match UdpSocket::bind(SocketAddr::new(local_ip, port)) {
+                Ok(s) => Ok((s, true)),
+                Err(e) if e.kind() == ErrorKind::AddrInUse => UdpSocket::bind(SocketAddr::new(local_ip, 0))
+                    .map(|s| (s, false))
+                    .map_err(|e| format!("UDP-Socket: {e}")),
+                Err(e) => Err(format!("UDP-Socket: {e}")),
+            }
+        };
+        let (data, reply_port_bound) = bind(REPLY_PORT)?;
         data.connect(target).map_err(|e| format!("{target}: {e}"))?;
 
         let keys = if jog_port > 0 {
             let mut key_target = target;
             key_target.set_port(jog_port);
-            UdpSocket::bind(bind_addr).ok().and_then(|s| {
+            bind(KEY_REPLY_PORT).ok().and_then(|(s, _)| {
                 s.connect(key_target).ok()?;
                 s.set_read_timeout(Some(Duration::from_millis(250))).ok();
                 Some(s)
@@ -93,7 +121,7 @@ impl UdpTransport {
             None
         };
 
-        Ok(Self { data, keys })
+        Ok(Self { data, keys, reply_port_bound })
     }
 
     fn drain_stale(&self) {
@@ -105,11 +133,18 @@ impl UdpTransport {
 }
 
 impl RuidaTransport for UdpTransport {
+    fn no_reply_hint(&self) -> Option<&'static str> {
+        (!self.reply_port_bound).then_some(
+            "UDP-Port 40200 ist belegt. Bitte andere Lasersoftware (z. B. LightBurn, RDWorks) schließen und erneut verbinden.",
+        )
+    }
+
     fn send_cmd(&mut self, plain: &[u8], magic: u8, timeout: Duration) -> Result<(), String> {
         self.drain_stale();
         let pkt = packet(plain, magic);
         let want_ack = swizzle_byte(ACK, magic);
         let want_nak = swizzle_byte(NAK, magic);
+        let want_err = swizzle_byte(ERR, magic);
         let _ = self.data.set_read_timeout(Some(timeout));
         let mut buf = [0u8; 512];
 
@@ -122,6 +157,9 @@ impl RuidaTransport for UdpTransport {
                 match self.data.recv(&mut buf) {
                     Ok(1) if buf[0] == want_ack => return Ok(()),
                     Ok(1) if buf[0] == want_nak => break, // Sofort wiederholen
+                    Ok(1) if buf[0] == want_err => {
+                        return Err("Die Ruida-Steuerung hat die Daten abgelehnt (Fehlerantwort 0xCD).".into())
+                    }
                     Ok(_) => continue,
                     Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
                         break;
@@ -274,6 +312,14 @@ impl<P: Read + Write + Send> RuidaTransport for SerialRuidaTransport<P> {
     }
 }
 
+/// Why a driven move ended without reaching its target.
+enum MoveEnd {
+    /// Stopped, timed out or stalled; the message is for the user.
+    Failed(String),
+    /// The connection was closed.
+    Closed,
+}
+
 pub struct RuidaStreamer<T: RuidaTransport, E: Events> {
     transport: T,
     events: E,
@@ -285,6 +331,8 @@ pub struct RuidaStreamer<T: RuidaTransport, E: Events> {
     mpos: [f64; 3],
     /// Benutzer-Ursprung (Work Coordinate Offset) in Bettkoordinaten
     wco: [f64; 3],
+    /// Last head position read from the controller, in Ruida coordinates (mm).
+    rpos: Option<[f64; 2]>,
     state_name: &'static str,
 }
 
@@ -313,10 +361,10 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             }
         }
         if detected_card.is_none() {
-            return Err(
+            return Err(transport.no_reply_hint().map(String::from).unwrap_or_else(|| {
                 "Keine Antwort von der Ruida-Steuerung (Port 50200). Bitte IP-Adresse und Verbindung prüfen."
-                    .into(),
-            );
+                    .into()
+            }));
         }
         Ok(Self {
             transport,
@@ -327,6 +375,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             card_id: detected_card,
             mpos: [0.0, 0.0, 0.0],
             wco: [0.0, 0.0, 0.0],
+            rpos: None,
             state_name: "Idle",
         })
     }
@@ -390,6 +439,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             .ok()
             .and_then(|b| ruida::mm(&b));
         if let (Some(rx), Some(ry)) = (rx_mm, ry_mm) {
+            self.rpos = Some([rx, ry]);
             let [bx, by] = from_ruida_abs(&self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, rx, ry);
             self.mpos[0] = bx;
             self.mpos[1] = by;
@@ -447,8 +497,27 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             Cmd::FireStop { reply, .. } => { let _ = reply.send(Err("Testfeuer nicht unterstützt".into())); }
             Cmd::FireClose { reply, .. } => { let _ = reply.send(Err("Testfeuer nicht unterstützt".into())); return false; }
             Cmd::Job(lines) => {
-                let plain = self.lines_to_ruida(&lines);
-                self.execute_ruida_plain(&plain, rx);
+                let targets = frame_targets(
+                    &lines,
+                    &self.cfg.origin,
+                    self.cfg.bed_w,
+                    self.cfg.bed_h,
+                    self.mpos,
+                    self.wco,
+                );
+                match targets {
+                    // Laser-off frames: one move at a time, each waited for (as BurnCraft does on
+                    // real controllers) instead of a job without a header.
+                    Some(t) if !t.is_empty() => {
+                        if !self.run_moves(&t, rx) {
+                            return false;
+                        }
+                    }
+                    _ => {
+                        let plain = self.lines_to_ruida(&lines);
+                        self.execute_ruida_plain(&plain, rx);
+                    }
+                }
             }
             Cmd::RuidaJob(raw) => {
                 let file_magic = ruida::magic_for_file(&raw);
@@ -526,21 +595,17 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             return;
         }
         if let Some((rel, x, y)) = parse_jog_or_move(line) {
-            if rel {
+            let speed = parse_feed(line).map(|f| f / 60.0).unwrap_or(DEFAULT_MOVE_SPEED);
+            let cmd = if rel {
                 let [rdx, rdy] = to_ruida_rel(&self.cfg.origin, x.unwrap_or(0.0), y.unwrap_or(0.0));
-                let mut cmd = vec![0xD9, 0x10, 0x02];
-                cmd.extend(encode_i35((rdx * 1000.0).round() as i64));
-                cmd.extend(encode_i35((rdy * 1000.0).round() as i64));
-                let _ = self.transport.send_cmd(&cmd, self.magic, PACKET_TIMEOUT);
+                move_cmd(true, rdx, rdy, speed)
             } else {
                 let tx = x.map(|v| v + self.wco[0]).unwrap_or(self.mpos[0]);
                 let ty = y.map(|v| v + self.wco[1]).unwrap_or(self.mpos[1]);
                 let [rx, ry] = to_ruida_abs(&self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, tx, ty);
-                let mut cmd = vec![0xD9, 0x10, 0x00];
-                cmd.extend(encode_i35((rx * 1000.0).round() as i64));
-                cmd.extend(encode_i35((ry * 1000.0).round() as i64));
-                let _ = self.transport.send_cmd(&cmd, self.magic, PACKET_TIMEOUT);
-            }
+                move_cmd(false, rx, ry, speed)
+            };
+            let _ = self.transport.send_cmd(&cmd, self.magic, PACKET_TIMEOUT);
             self.poll_status();
             self.events.line("ok");
             return;
@@ -558,6 +623,86 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             self.mpos,
             self.wco,
         )
+    }
+
+    /// Drives laser-off moves one at a time, waiting for each target before sending the next.
+    /// Stops the machine if the user stops, if a move takes too long or if the head stalls short
+    /// of its target. Returns false if the connection was closed meanwhile.
+    fn run_moves(&mut self, targets: &[FrameTarget], rx: &Receiver<Cmd>) -> bool {
+        let total = targets.len();
+        self.busy.store(true, Ordering::SeqCst);
+        self.state_name = "Run";
+        self.emit_status();
+        self.events.progress(0, 0, total, 0);
+        for (i, t) in targets.iter().enumerate() {
+            let from = self.rpos;
+            let result = self
+                .transport
+                .send_cmd(&move_cmd(false, t.x, t.y, t.speed), self.magic, PACKET_TIMEOUT)
+                .map_err(MoveEnd::Failed)
+                .and_then(|_| {
+                    // Unknown start: assume the longest move on the bed.
+                    let distance = from.map_or(self.cfg.bed_w.hypot(self.cfg.bed_h), |[x, y]| {
+                        (t.x - x).hypot(t.y - y)
+                    });
+                    self.wait_until_at(t, move_time_limit(distance, t.speed), rx)
+                });
+            match result {
+                Ok(()) => self.events.progress(i + 1, i + 1, total, 0),
+                Err(MoveEnd::Closed) => {
+                    let _ = self.transport.send_cmd(&[0xD8, 0x01], self.magic, QUERY_TIMEOUT);
+                    self.busy.store(false, Ordering::SeqCst);
+                    return false;
+                }
+                Err(MoveEnd::Failed(msg)) => {
+                    let _ = self.transport.send_cmd(&[0xD8, 0x01], self.magic, QUERY_TIMEOUT);
+                    self.busy.store(false, Ordering::SeqCst);
+                    self.state_name = "Idle";
+                    self.emit_status();
+                    self.events.done(false, &msg);
+                    return true;
+                }
+            }
+        }
+        self.busy.store(false, Ordering::SeqCst);
+        self.state_name = "Idle";
+        self.emit_status();
+        self.events.done(true, "");
+        true
+    }
+
+    /// Polls the head position until it is within [`REACHED_MM`] of `t`.
+    fn wait_until_at(&mut self, t: &FrameTarget, limit: Duration, rx: &Receiver<Cmd>) -> Result<(), MoveEnd> {
+        let started = Instant::now();
+        let mut still: Option<([f64; 2], Instant)> = None;
+        loop {
+            match rx.recv_timeout(Duration::from_millis(100)) {
+                Ok(Cmd::Stop) | Ok(Cmd::Realtime(0x18)) => return Err(MoveEnd::Failed("Abgebrochen".into())),
+                Ok(Cmd::Close) | Err(RecvTimeoutError::Disconnected) => return Err(MoveEnd::Closed),
+                _ => {}
+            }
+            self.rpos = None;
+            self.poll_status();
+            // A slow reply while the head moves is normal; only the overall limit counts then.
+            if let Some(pos) = self.rpos {
+                if (pos[0] - t.x).abs() < REACHED_MM && (pos[1] - t.y).abs() < REACHED_MM {
+                    return Ok(());
+                }
+                match still {
+                    Some((p, since)) if (p[0] - pos[0]).abs() < 0.01 && (p[1] - pos[1]).abs() < 0.01 => {
+                        if since.elapsed() > STALL {
+                            return Err(MoveEnd::Failed(
+                                "Der Kopf ist vor dem Ziel stehen geblieben (außerhalb der Maschinengrenzen?).".into(),
+                            ));
+                        }
+                    }
+                    _ => still = Some((pos, Instant::now())),
+                }
+            }
+            if started.elapsed() > limit {
+                return Err(MoveEnd::Failed("Die Fahrt hat zu lange gedauert und wurde gestoppt.".into()));
+            }
+        }
     }
 
     fn execute_ruida_plain(&mut self, plain: &[u8], rx: &Receiver<Cmd>) {
@@ -683,5 +828,95 @@ mod tests {
             parse_jog_or_move("G0 X0 Y0"),
             Some((false, Some(0.0), Some(0.0)))
         );
+    }
+
+    use std::sync::mpsc::channel;
+    use std::sync::Mutex;
+
+    /// Simulated controller: the head jumps to each absolute move target unless `stuck`.
+    struct FakeTransport {
+        sent: Arc<Mutex<Vec<Vec<u8>>>>,
+        pos: [f64; 2],
+        stuck: bool,
+    }
+
+    impl RuidaTransport for FakeTransport {
+        fn send_cmd(&mut self, plain: &[u8], _magic: u8, _timeout: Duration) -> Result<(), String> {
+            self.sent.lock().unwrap().push(plain.to_vec());
+            if let Some(i) = plain.windows(3).position(|w| w == [0xD9, 0x10, 0x00]) {
+                if !self.stuck {
+                    let x = ruida::mm(&plain[i + 3..i + 8]).unwrap();
+                    let y = ruida::mm(&plain[i + 8..i + 13]).unwrap();
+                    self.pos = [x, y];
+                }
+            }
+            Ok(())
+        }
+
+        fn read_mem(&mut self, addr: u32, _magic: u8, _timeout: Duration) -> Result<Vec<u8>, String> {
+            let um = |mm: f64| ruida::encode_i35((mm * 1000.0).round() as i64).to_vec();
+            Ok(match addr {
+                mem::CARD_ID => ruida::encode_u35(0x6445_0000 & 0x7FFF_FFFF).to_vec(),
+                mem::POS_X => um(self.pos[0]),
+                mem::POS_Y => um(self.pos[1]),
+                _ => ruida::encode_u35(0).to_vec(),
+            })
+        }
+
+        fn send_key(&mut self, _key_cmd: &[u8], _magic: u8) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<Vec<String>>>);
+
+    impl Events for Log {
+        fn line(&self, _line: &str) {}
+        fn progress(&self, _sent: usize, _acked: usize, _total: usize, _errors: usize) {}
+        fn done(&self, ok: bool, message: &str) {
+            self.0.lock().unwrap().push(format!("done {ok} {message}"));
+        }
+        fn closed(&self, _reason: Option<String>) {}
+    }
+
+    fn frame(stuck: bool) -> (Vec<Vec<u8>>, Vec<String>) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = Log::default();
+        let transport = FakeTransport { sent: sent.clone(), pos: [0.0, 0.0], stuck };
+        let cfg = RuidaConfig { origin: "bottom-left".into(), magic: Some(0x88), ..Default::default() };
+        let streamer =
+            RuidaStreamer::connect(transport, log.clone(), Arc::new(AtomicBool::new(false)), cfg).unwrap();
+        let (tx, rx) = channel();
+        let lines = ["G21", "G90", "G0 X10 Y20", "G1 X30 Y20 S0 F1200", "G1 X30 Y40", "G1 X10 Y20"];
+        tx.send(Cmd::Job(lines.iter().map(|s| s.to_string()).collect())).unwrap();
+        let worker = std::thread::spawn(move || streamer.run(rx));
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while log.0.lock().unwrap().is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        tx.send(Cmd::Close).unwrap();
+        worker.join().unwrap();
+        let sent = sent.lock().unwrap().clone();
+        let log = log.0.lock().unwrap().clone();
+        (sent, log)
+    }
+
+    #[test]
+    fn frame_moves_corner_by_corner_with_speed() {
+        let (sent, log) = frame(false);
+        assert_eq!(log, vec!["done true ".to_string()]);
+        let moves: Vec<&Vec<u8>> = sent.iter().filter(|c| c.starts_with(&[0xC9, 0x02])).collect();
+        assert_eq!(moves.len(), 4, "start corner and three frame corners");
+        assert!(moves.iter().all(|c| c[7..10] == [0xD9, 0x10, 0x00]));
+        assert!(!sent.iter().any(|c| c.last() == Some(&0xD7)), "no header-less mini job");
+    }
+
+    #[test]
+    fn frame_stops_when_the_head_stalls() {
+        let (sent, log) = frame(true);
+        assert_eq!(log.len(), 1);
+        assert!(log[0].starts_with("done false"), "{log:?}");
+        assert_eq!(sent.last().unwrap(), &vec![0xD8, 0x01]);
     }
 }
