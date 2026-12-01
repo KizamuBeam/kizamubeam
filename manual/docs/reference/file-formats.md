@@ -19,6 +19,7 @@ description: Which files KizamuBeam opens, imports and exports.
 | Adobe Illustrator (`.ai`) | Files from Illustrator 9 onwards (they contain a PDF version); imported like PDF. |
 | LightBurn projects (`.lbrn2`) | Shapes, images, groups and layer settings. **File → Open** makes a new project, **Import** inserts into the current one. |
 | Ruida jobs (`.rd`) | Binary Ruida files (`0x88`, `0x11`, `0x38`): vector paths, layer speed, min/max power and air assist. |
+| RDWorks projects (`.rld`) | RDWorks V8 projects: layers with colour, output, speed, power and scan interval; paths, pictures, text outlines and groups. New, not yet checked with many real files. |
 | 3D models: STL, OBJ | Turned into a layered or rib model of flat parts. |
 
 ## Export

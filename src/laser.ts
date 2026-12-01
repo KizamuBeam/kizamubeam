@@ -2,7 +2,8 @@
 import type { Editor } from './editor';
 import { onShortcutsChanged, withShortcut } from './commandKeys';
 import { escapeXml, h, numInput, setIcon, setTrustedSvg } from './dom';
-import { saveBinary, saveText } from './files';
+import { pickBinaryFile, saveBinary, saveText } from './files';
+import { lbDeviceToPreset, readLightBurnDevices } from './lbdev';
 import { native } from './native';
 import {
   anchorOf, BedCheck, Box, buildJob, burns, checkBed, DEFAULT_DEVICE, DEFAULT_ROTARY, Device, DirOrder, effOrderOf, estimate, Firmware, FinishMode, FIRMWARES, liveStatus, formatDuration, frameGCode, isManualOrder, Job, jogHoldLines, jogHoldSupported, jogLines, jogToLines, LASER_TYPES, moveLines, LaserModule, LaserType, loadDevices, Moves, newDevice, OrderOpts, OrderOverride,
@@ -2023,10 +2024,40 @@ export function openDevicesDialog(ed: Editor) {
     fill();
     openDeviceDialog(ed, d, fill);
   };
+  const importLightBurn = async () => {
+    if (deviceEditBlocked()) return;
+    const file = await pickBinaryFile(t('LightBurn-Gerätedateien'), ['lbdev', 'lbzip']);
+    if (!file) return;
+    let lbs;
+    try {
+      lbs = readLightBurnDevices(file.name, file.bytes);
+    } catch (e) {
+      alert(t('{name} konnte nicht importiert werden: {message}', { name: file.name, message: (e as Error).message }));
+      return;
+    }
+    const notes: string[] = [];
+    let last: Device | null = null;
+    for (const lb of lbs) {
+      const { preset, notes: n } = lbDeviceToPreset(lb);
+      last = newDevice(preset);
+      store.devices.push(last);
+      if (n.includes('driver')) notes.push(t('„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.', { name: lb.name, driver: lb.driver }));
+      if (n.includes('origin')) notes.push(t('„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.', { name: lb.name }));
+    }
+    deviceChanged();
+    fill();
+    const msg = tn('{n} Gerät aus LightBurn importiert.', '{n} Geräte aus LightBurn importiert.', lbs.length, { n: lbs.length });
+    alert([msg, ...notes, t('Bitte die Einstellungen vor dem ersten Job prüfen.')].join('\n\n'));
+    if (lbs.length === 1 && last) openDeviceDialog(ed, last, fill);
+  };
   const dlg = h('dialog', { class: 'devices-dialog' },
     h('h3', {}, t('Geräte')),
     list,
     h('div', { class: 'conn-row' }, h('label', {}, t('Neues Gerät aus Vorlage')), presetSel, h('button', { class: 'btn primary', onclick: add }, t('Hinzufügen'))),
+    h('div', { class: 'conn-row' },
+      h('label', {}, t('Aus LightBurn')),
+      h('button', { class: 'btn', title: t('Gerätedatei aus LightBurn (.lbdev oder .lbzip) importieren, wie sie Hersteller anbieten'), onclick: importLightBurn }, t('Gerätedatei importieren …')),
+    ),
     presetInfo,
     h('div', { class: 'note' }, t('Die Maße der Vorlagen stammen aus den Herstellerangaben. Bitte vor dem ersten Job prüfen, am einfachsten mit „Von der Maschine lesen“ in den Geräteeinstellungen (FluidNC, GRBL, grblHAL).')),
     h('div', { class: 'dialog-buttons' }, h('button', { class: 'btn', onclick: () => dlg.close() }, t('Schließen'))),

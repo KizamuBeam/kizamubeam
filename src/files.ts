@@ -14,6 +14,7 @@ import { importDxf, importSvg, ImportResult, ImportParseOptions, PathBuilder, tr
 import { buildDxf, dpiScale, ExportItem, ExportOp, LayerInfo, limitImageDpi } from './vecexport';
 import { FallbackResolver, importPdfPages, isPdf } from './pdfimport';
 import { importRuida, isRuidaFile } from './ruida';
+import { importRld, isRld } from './rld';
 import { applyDocJobSettings, device } from './laser';
 import { dirOf, resolveStartDir } from './fileDirs';
 import { t, tn } from './i18n';
@@ -675,7 +676,7 @@ const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'tif', 'tiff'];
 /** Was Importieren annimmt; .kza = Eintrag der Bibliothek */
 export const MODEL_EXT = ['stl', 'obj'];
 export const STEP_EXT = ['step', 'stp'];
-export const IMPORT_EXT = ['svg', 'dxf', 'pdf', 'ai', 'lbrn2', 'lbrn', 'rd', ...IMAGE_EXT, ...MODEL_EXT, ...STEP_EXT, 'kza'];
+export const IMPORT_EXT = ['svg', 'dxf', 'pdf', 'ai', 'lbrn2', 'lbrn', 'rd', 'rld', ...IMAGE_EXT, ...MODEL_EXT, ...STEP_EXT, 'kza'];
 const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', webp: 'image/webp',
 };
@@ -736,6 +737,7 @@ const pdfFontFallback: FallbackResolver = async (families, bold, italic) => {
 /** Dateiinhalt anhand von Endung bzw. Dateikopf lesen; Fehler werden geworfen */
 async function parseFile(name: string, bytes: Uint8Array, bedH: () => number, bedW: () => number = () => device.bedW, reportSkipped = true, opts: ImportParseOptions = {}): Promise<ParsedFile> {
   const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase();
+  if (ext === 'rld' || isRld(bytes)) return { kind: 'lbrn', res: await importRld(bytes, { assetId: hashId }) };
   if (ext === 'rd' || (!ext && isRuidaFile(bytes))) {
     return { kind: 'lbrn', res: importRuida(bytes, bedW(), bedH(), device.ruidaOrigin ?? 'top-right') };
   }
@@ -895,6 +897,7 @@ export async function importFile(ed: Editor) {
         [t('Vektoren (SVG, DXF, PDF, AI)'), ['svg', 'dxf', 'pdf', 'ai']],
         [t('LightBurn-Projekte'), ['lbrn2', 'lbrn']],
         [t('Ruida-Aufträge (.rd)'), ['rd']],
+        [t('RDWorks-Projekte (.rld)'), ['rld']],
         [t('3D-Modelle (STEP, STL, OBJ)'), [...STEP_EXT, ...MODEL_EXT]],
         [t('Bibliotheks-Einträge'), ['kza']],
       ],
@@ -967,6 +970,34 @@ export async function pickModelFile(): Promise<{ id: string; name: string } | nu
     input.onchange = async () => {
       const f = input.files?.[0];
       finish(f ? load(f.name, new Uint8Array(await f.arrayBuffer())) : null);
+    };
+    input.click();
+  });
+}
+
+/** Pick a file and read it as bytes; null on cancel */
+export async function pickBinaryFile(filterName: string, extensions: string[]): Promise<{ name: string; bytes: Uint8Array } | null> {
+  if (isTauri()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const path = await invoke<string | null>('pick_file', { filters: [[filterName, extensions]] });
+    if (!path) return null;
+    const buf = await invoke<ArrayBuffer>('read_file', { path });
+    return { name: path.split(/[\\/]/).pop() ?? path, bytes: new Uint8Array(buf) };
+  }
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = extensions.map((e) => '.' + e).join(',');
+    let done = false;
+    const finish = (v: { name: string; bytes: Uint8Array } | null) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    input.addEventListener('cancel', () => finish(null));
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      finish(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null);
     };
     input.click();
   });
