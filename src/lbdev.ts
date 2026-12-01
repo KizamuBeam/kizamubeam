@@ -1,0 +1,173 @@
+// LightBurn device files (.lbdev) and bundles (.lbzip): read the machine profiles that laser makers
+// publish for LightBurn and turn them into KizamuBeam devices.
+// Format knowledge adapted from BurnCraft (GPL-3.0-or-later, https://github.com/DnG-Crafts/BurnCraft),
+// crates/bc-io/src/lbdev.rs and lbzip.rs.
+import { unzipSync } from 'fflate';
+import type { Device, Firmware, RuidaOrigin } from './gcode';
+import { newMacroId, type Macro } from './macros';
+
+/** One machine profile of a device file, as LightBurn stores it */
+export interface LbDevice {
+  name: string;
+  /** LightBurn's driver name, e.g. "GRBL", "GRBL-M3", "Ruida", "Smoothieware", "Marlin" */
+  driver: string;
+  /** "Serial", "Ethernet", "USB", … */
+  connection: string;
+  /** Work area in mm */
+  width: number;
+  height: number;
+  /** LightBurn's origin flags: neither = front left, Y = rear left, X = front right, both = rear right */
+  mirrorX: boolean;
+  mirrorY: boolean;
+  homeOnStartup: boolean;
+  port?: string;
+  baud?: number;
+  address?: string;
+  /** S value for full power */
+  sMax?: number;
+  startGcode: string;
+  endGcode: string;
+  airM7: boolean;
+  dtr?: boolean;
+  macros: { label: string; gcode: string }[];
+}
+
+type Json = Record<string, unknown>;
+
+const text = (o: Json, k: string): string | undefined => {
+  const v = o[k];
+  return typeof v === 'string' && v.trim() ? v : undefined;
+};
+const num = (o: Json, k: string): number | undefined => {
+  const v = o[k];
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+const flag = (o: Json, k: string): boolean | undefined => {
+  const v = o[k];
+  return typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : undefined;
+};
+const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Reads a `.lbdev` file (JSON with a `DeviceList`). Throws if it isn't one or holds no devices. */
+export function parseLbdev(json: string): LbDevice[] {
+  let root: unknown;
+  try {
+    root = JSON.parse(json);
+  } catch (e) {
+    throw new Error(`not a LightBurn device file: ${(e as Error).message}`);
+  }
+  const list = isObj(root) ? root.DeviceList : undefined;
+  if (!Array.isArray(list)) throw new Error('not a LightBurn device file (no DeviceList)');
+  const devices = list.filter(isObj).map(lbDevice);
+  if (!devices.length) throw new Error('the file contains no devices');
+  return devices;
+}
+
+function lbDevice(d: Json): LbDevice {
+  const s: Json = isObj(d.Settings) ? d.Settings : {};
+  const macros: { label: string; gcode: string }[] = [];
+  for (let i = 0; `Macro${i}_Label` in s; i++) {
+    const label = String(s[`Macro${i}_Label`] ?? '').trim();
+    const gcode = String(s[`Macro${i}_Content`] ?? '').trim();
+    if (gcode) macros.push({ label: label && label !== 'none' ? label : gcode.split(/\r?\n/)[0], gcode });
+  }
+  // "Info" holds the connection target: the IP address of a network device, sometimes the port of a serial one.
+  const info = text(d, 'Info')?.trim();
+  const infoIp = info && /^\d{1,3}(\.\d{1,3}){3}$/.test(info) ? info : undefined;
+  const infoPort = info && (/^COM\d+$/i.test(info) || info.startsWith('/dev/')) ? info : undefined;
+  const baud = num(s, 'BaudRate');
+  const sMax = num(s, 'S_Scale');
+  return {
+    name: text(d, 'DisplayName') ?? text(d, 'Name') ?? 'LightBurn',
+    driver: text(d, 'Name') ?? text(d, 'ProfilePath') ?? '',
+    connection: text(d, 'Type') ?? '',
+    width: num(d, 'Width') ?? 0,
+    height: num(d, 'Height') ?? 0,
+    mirrorX: flag(d, 'MirrorX') ?? false,
+    mirrorY: flag(d, 'MirrorY') ?? false,
+    homeOnStartup: flag(d, 'HomeOnStartup') ?? false,
+    port: text(s, 'CommPort') ?? infoPort,
+    baud: baud && baud > 0 ? Math.round(baud) : undefined,
+    address: text(d, 'Address') ?? text(s, 'Address') ?? text(s, 'IPAddress') ?? infoIp,
+    sMax: sMax && sMax > 0 ? sMax : undefined,
+    startGcode: text(s, 'StartGCode') ?? '',
+    endGcode: text(s, 'EndGCode') ?? '',
+    airM7: flag(s, 'AirAssistM7') ?? false,
+    dtr: flag(s, 'EnableDTR'),
+    macros,
+  };
+}
+
+/** Largest bundled device file read (bytes); device files are a few kB */
+const MAX_ENTRY = 16 * 1024 * 1024;
+
+/** The device files in a `.lbzip` bundle (a zip with a manifest and the exported files), as [name, JSON text] */
+export function lbzipDeviceFiles(bytes: Uint8Array): [string, string][] {
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(bytes, { filter: (f) => /\.lbdev$/i.test(f.name) && f.originalSize <= MAX_ENTRY });
+  } catch (e) {
+    throw new Error(`not a LightBurn bundle: ${(e as Error).message}`);
+  }
+  const out = Object.entries(files).map(([name, data]): [string, string] => [name, new TextDecoder().decode(data)]);
+  if (!out.length) throw new Error('the bundle contains no device files (.lbdev)');
+  return out;
+}
+
+/** Reads a `.lbdev` or `.lbzip` file by its name */
+export function readLightBurnDevices(name: string, bytes: Uint8Array): LbDevice[] {
+  if (/\.lbzip$/i.test(name)) return lbzipDeviceFiles(bytes).flatMap(([, json]) => parseLbdev(json));
+  return parseLbdev(new TextDecoder().decode(bytes));
+}
+
+/** What the user should check after an import */
+export type LbImportNote = 'driver' | 'origin';
+
+/** KizamuBeam firmware for a LightBurn driver name; null for controllers KizamuBeam can't drive */
+export function firmwareFor(driver: string): Firmware | null {
+  const d = driver.toLowerCase().replace(/[\s_]/g, '');
+  if (d.includes('ruida')) return 'ruida';
+  if (d.includes('smoothie')) return 'smoothie';
+  if (d.includes('marlin')) return 'marlin';
+  if (d.includes('fluidnc')) return 'fluidnc';
+  if (d.includes('grblhal') || d.includes('grbl-hal')) return 'grblhal';
+  if (d.includes('grbl') || d.includes('gcode') || d.includes('g-code')) return 'grbl';
+  return null;
+}
+
+/** Turns a LightBurn profile into the settings of a new KizamuBeam device (for `newDevice`) */
+export function lbDeviceToPreset(lb: LbDevice): { preset: Partial<Device> & { fw: Firmware }; notes: LbImportNote[] } {
+  const notes: LbImportNote[] = [];
+  let fw = firmwareFor(lb.driver);
+  if (!fw) {
+    fw = 'grbl';
+    notes.push('driver');
+  }
+  const preset: Partial<Device> & { fw: Firmware } = { fw, name: lb.name };
+  if (lb.width > 0) preset.bedW = lb.width;
+  if (lb.height > 0) preset.bedH = lb.height;
+  preset.homeOnConnect = lb.homeOnStartup;
+  const network = /ethernet|tcp|network|udp/i.test(lb.connection) || (!!lb.address && !lb.port);
+  if (fw === 'ruida') {
+    const origin: RuidaOrigin = lb.mirrorX ? (lb.mirrorY ? 'top-right' : 'bottom-right') : lb.mirrorY ? 'top-left' : 'bottom-left';
+    preset.ruidaOrigin = origin;
+    preset.ruidaMagic = 'auto';
+    preset.ruidaPort = 50200;
+    preset.ruidaJogPort = 50207;
+    preset.conn = network ? 'tcp' : 'serial';
+  } else {
+    if (lb.mirrorX || lb.mirrorY) notes.push('origin');
+    preset.conn = network ? 'tcp' : 'serial';
+    if (lb.sMax) preset.sMax = lb.sMax;
+    if (lb.startGcode) preset.startScript = lb.startGcode;
+    if (lb.endGcode) preset.endScript = lb.endGcode;
+    if (lb.airM7) preset.airCmd = 'M7';
+    if (lb.macros.length) preset.macros = lb.macros.map((m): Macro => ({ id: newMacroId(), name: m.label, gcode: m.gcode }));
+  }
+  if (lb.address) preset.host = lb.address;
+  if (lb.port) preset.port = lb.port;
+  if (lb.baud) preset.baud = lb.baud;
+  if (lb.dtr !== undefined) preset.dtr = lb.dtr;
+  return { preset, notes };
+}

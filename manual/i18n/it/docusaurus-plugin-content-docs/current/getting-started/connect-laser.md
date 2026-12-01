@@ -51,6 +51,8 @@ Con FluidNC un lavoro può essere caricato sulla scheda SD o sulla memoria flash
 
 Ogni laser viene salvato come dispositivo con area di lavoro, connessione e impostazioni proprie. Puoi passare dall’uno all’altro in cima alla finestra Laser o in **Laser → Dispositivo → Dispositivi …**. Esistono modelli di dispositivo per molti laser diffusi (per esempio Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech e Ruida); l’area di lavoro mostra sempre il piano del dispositivo selezionato.
 
+Se il produttore del tuo laser offre un file dispositivo LightBurn (`.lbdev` o un pacchetto `.lbzip`), importalo da **Laser → Dispositivo → Dispositivi … → Importa file dispositivo …**. KizamuBeam ne riprende nome, area di lavoro, controller, connessione, G-code iniziale e finale e macro; controlla le impostazioni prima del primo lavoro.
+
 ## Senza laser
 
 La **KizamuBeam Virtual Machine** è un programma separato che si comporta come un controller FluidNC, GRBL o Ruida e mostra il lavoro in 3D, inciso su materiale virtuale. Scaricala dalla [pagina delle release](https://github.com/KizamuBeam/kizamubeam-vm/releases) e connettiti con il modello di dispositivo “KizamuBeam Virtual Machine”.
