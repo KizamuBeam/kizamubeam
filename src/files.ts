@@ -14,6 +14,7 @@ import { importDxf, importSvg, ImportResult, ImportParseOptions, PathBuilder, tr
 import { buildDxf, dpiScale, ExportItem, ExportOp, LayerInfo, limitImageDpi } from './vecexport';
 import { FallbackResolver, importPdfPages, isPdf } from './pdfimport';
 import { importRuida, isRuidaFile } from './ruida';
+import { importRld, isRld } from './rld';
 import { applyDocJobSettings, device } from './laser';
 import { dirOf, resolveStartDir } from './fileDirs';
 import { t, tn } from './i18n';
@@ -675,7 +676,7 @@ const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'tif', 'tiff'];
 /** Was Importieren annimmt; .kza = Eintrag der Bibliothek */
 export const MODEL_EXT = ['stl', 'obj'];
 export const STEP_EXT = ['step', 'stp'];
-export const IMPORT_EXT = ['svg', 'dxf', 'pdf', 'ai', 'lbrn2', 'lbrn', 'rd', ...IMAGE_EXT, ...MODEL_EXT, ...STEP_EXT, 'kza'];
+export const IMPORT_EXT = ['svg', 'dxf', 'pdf', 'ai', 'lbrn2', 'lbrn', 'rd', 'rld', ...IMAGE_EXT, ...MODEL_EXT, ...STEP_EXT, 'kza'];
 const MIME: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', bmp: 'image/bmp', gif: 'image/gif', webp: 'image/webp',
 };
@@ -736,6 +737,7 @@ const pdfFontFallback: FallbackResolver = async (families, bold, italic) => {
 /** Dateiinhalt anhand von Endung bzw. Dateikopf lesen; Fehler werden geworfen */
 async function parseFile(name: string, bytes: Uint8Array, bedH: () => number, bedW: () => number = () => device.bedW, reportSkipped = true, opts: ImportParseOptions = {}): Promise<ParsedFile> {
   const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] ?? '').toLowerCase();
+  if (ext === 'rld' || isRld(bytes)) return { kind: 'lbrn', res: await importRld(bytes, { assetId: hashId }) };
   if (ext === 'rd' || (!ext && isRuidaFile(bytes))) {
     return { kind: 'lbrn', res: importRuida(bytes, bedW(), bedH(), device.ruidaOrigin ?? 'top-right') };
   }
@@ -895,6 +897,7 @@ export async function importFile(ed: Editor) {
         [t('Vektoren (SVG, DXF, PDF, AI)'), ['svg', 'dxf', 'pdf', 'ai']],
         [t('LightBurn-Projekte'), ['lbrn2', 'lbrn']],
         [t('Ruida-Aufträge (.rd)'), ['rd']],
+        [t('RDWorks-Projekte (.rld)'), ['rld']],
         [t('3D-Modelle (STEP, STL, OBJ)'), [...STEP_EXT, ...MODEL_EXT]],
         [t('Bibliotheks-Einträge'), ['kza']],
       ],
