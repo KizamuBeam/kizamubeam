@@ -1,0 +1,18 @@
+{
+  "id": "creality.falcon-a1-pro",
+  "vendor": "Creality",
+  "name": "Creality Falcon A1 Pro",
+  "fw": "grbl",
+  "bedW": 358,
+  "bedH": 268,
+  "baud": 115200,
+  "sMax": 1000,
+  "rapid": 24000,
+  "accel": 3000,
+  "laser": {
+    "type": "diode"
+  },
+  "source": "Creality's LightBurn device file for the Falcon A1 Pro (LightBurn 2.0.00+): GRBL, 358 × 268 mm, 115200 baud, S max 1000, rapid 400 mm/s, acceleration 3000 mm/s²",
+  "sourceUrl": "https://wiki.creality.com/falcon_a1_pro_(lightburn_2.0.00+).lbzip",
+  "checked": "2026-12-01"
+}
