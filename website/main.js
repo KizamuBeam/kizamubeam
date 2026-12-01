@@ -28,19 +28,22 @@
   }
 
   // 3. Point the buttons straight at the installer files of the newest
-  //    published releases (prereleases included; /releases/latest would skip
-  //    them). App releases come from KizamuBeam/kizamubeam, Virtual Machine
+  //    stable release. Nightly builds and release candidates are published as
+  //    prereleases and skipped, so visitors always get the current stable
+  //    version. The Virtual Machine buttons take its newest release. App releases come from KizamuBeam/kizamubeam, Virtual Machine
   //    releases from KizamuBeam/kizamubeam-vm (with a fallback to legacy vm-v*
   //    tags in KizamuBeam/kizamubeam while a first release is still building).
   //    On any failure the generic Releases links stay in place.
   if (!window.fetch || !document.querySelector('[data-dl], [data-vm-dl]')) return;
-  var API = 'https://api.github.com/repos/KizamuBeam/kizamubeam/releases?per_page=30';
+  var API = 'https://api.github.com/repos/KizamuBeam/kizamubeam/releases?per_page=100';
   var VM_API = 'https://api.github.com/repos/KizamuBeam/kizamubeam-vm/releases?per_page=10';
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
   var isVm = function (x) { return /^vm-/i.test(String(x.tag_name || '')); };
   var safe = function (a) { return a && /^https:\/\/github\.com\//.test(a.browser_download_url); };
   var usable = function (x) { return x && !x.draft && Array.isArray(x.assets) && x.assets.length; };
+  // Stable = not marked as prerelease and no suffix such as -nightly.N or -rc.N.
+  var stable = function (x) { return !x.prerelease && /^v?\d+\.\d+\.\d+$/.test(String(x.tag_name || '')); };
 
   // Installer files of one release: mac / win / linux plus extra Linux packages.
   var installers = function (assets) {
@@ -94,7 +97,7 @@
       var vmList = res[1];
 
       // KizamuBeam itself
-      var rel = list.find(function (x) { return usable(x) && !isVm(x); });
+      var rel = list.find(function (x) { return usable(x) && !isVm(x) && stable(x); });
       if (rel) {
         var found = installers(rel.assets);
         setLinks('data-dl', found);
