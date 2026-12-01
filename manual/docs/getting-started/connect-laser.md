@@ -39,7 +39,7 @@ Controllers with Wi-Fi or Ethernet, such as FluidNC or Ruida DSP, are reached ov
 
 - **Telnet** on port 23,
 - **WebSocket** on port 81 (FluidNC; port 80 is tried if 81 does not answer), or
-- **UDP** on port 50200 (Ruida DSP; keypad port 50207).
+- **UDP** on port 50200 (Ruida DSP; keypad port 50207). The controller answers on port 40200 of your computer, so close other laser software such as LightBurn or RDWorks before connecting.
 
 Enter the address of the controller, for example `192.168.1.50` or `fluidnc.local`. **Search …** next to the address field finds FluidNC controllers on your local network.
 

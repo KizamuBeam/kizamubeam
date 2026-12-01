@@ -39,7 +39,7 @@ Controller mit WLAN oder Ethernet, etwa FluidNC oder Ruida DSP, erreichst du üb
 
 - **Telnet** auf Port 23,
 - **WebSocket** auf Port 81 (FluidNC; antwortet 81 nicht, wird Port 80 versucht) oder
-- **UDP** auf Port 50200 (Ruida DSP; Tastenport 50207).
+- **UDP** auf Port 50200 (Ruida DSP; Tastenport 50207). Die Steuerung antwortet an Port 40200 deines Computers; schließe daher andere Lasersoftware wie LightBurn oder RDWorks, bevor du verbindest.
 
 Gib die Adresse des Controllers ein, zum Beispiel `192.168.1.50` oder `fluidnc.local`. **Suchen …** neben dem Adressfeld findet FluidNC-Controller in deinem Netzwerk.
 

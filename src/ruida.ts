@@ -334,10 +334,13 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
   const out: number[] = [];
 
   // 0. Optionaler Upload in den Controller-Speicher (`0xE8 0x02`) bzw. Dateiname (`0xE7 0x01`)
+  // The upload command is not part of the file, so the file checksum starts after it.
+  let fileStart = 0;
   if (p.upload) {
     const fname = sanitizeRuidaFilename(p.filename || 'KIZAMU');
     const bytes = Array.from(fname, (c) => c.charCodeAt(0) & 0x7f);
     out.push(0xe8, 0x02, ...bytes, 0x00);
+    fileStart = out.length;
     out.push(0xe7, 0x01, ...bytes, 0x00);
   } else if (p.filename && p.filename.trim().length > 0) {
     const fname = sanitizeRuidaFilename(p.filename);
@@ -353,7 +356,16 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
   const pts: [number, number][] = new Array(n);
   for (let i = 0; i < n; i++) pts[i] = mapPoint(p, mv.x[i], mv.y[i]);
 
+  // Job header, as written by MeerK40t's `rdjob` and run on real controllers by BurnCraft:
+  // absolute coordinates, reference point set, block cutting off, start process, no feed
+  // repeat, no feed auto-pause.
+  out.push(0xe6, 0x01, 0xf0, 0xf1, 0x02, 0x00, 0xd8, 0x00);
+  out.push(0xe7, 0x06, ...encodeI35(0), ...encodeI35(0), 0xe7, 0x38, 0x00);
+
   // 2. Bounding-Box (über Vorschub-/Schnittbewegungen ohne Rückfahrt-Eilgang, sonst alle Punkte)
+  //    plus die Grenzen der Schnitte jedes Layers
+  let bounds: [number, number, number, number] | null = null;
+  const layerBounds = new Map<number, [number, number, number, number]>();
   if (n > 0) {
     let minX = Infinity,
       minY = Infinity,
@@ -376,11 +388,28 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
         if (rx > maxX) maxX = rx;
         if (ry > maxY) maxY = ry;
       }
+      if (mv.f[i] > 0 && mv.s[i] > 0) {
+        let b = layerBounds.get(mv.layer[i]);
+        if (!b) layerBounds.set(mv.layer[i], (b = [Infinity, Infinity, -Infinity, -Infinity]));
+        for (const [x, y] of [prev, [rx, ry]]) {
+          if (x < b[0]) b[0] = x;
+          if (y < b[1]) b[1] = y;
+          if (x > b[2]) b[2] = x;
+          if (y > b[3]) b[3] = y;
+        }
+      }
       prev = [rx, ry];
     }
+    bounds = [minX, minY, maxX, maxY];
     out.push(0xe7, 0x03, ...encodeI35(minX), ...encodeI35(minY));
     out.push(0xe7, 0x07, ...encodeI35(maxX), ...encodeI35(maxY));
+    out.push(0xe7, 0x50, ...encodeI35(minX), ...encodeI35(minY));
+    out.push(0xe7, 0x51, ...encodeI35(maxX), ...encodeI35(maxY));
   }
+  // Process repeat: once; array direction: none.
+  out.push(0xe7, 0x04);
+  for (const v of [1, 1, 0, 0, 0, 0, 0]) out.push(...encodeI14(v));
+  out.push(0xe7, 0x05, 0x00);
 
   // 3. Layer-Tabelle
   const layerMin = new Map<number, number>();
@@ -393,6 +422,29 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
     out.push(0xc9, 0x04, idx, ...encodeI35(spd));
     pushLayerPower(out, idx, minP, maxP, p.laser);
     out.push(0xca, 0x06, idx, ...encodeU35(l.color & 0x00ff_ffff));
+    out.push(0xca, 0x41, idx, 0x00); // work mode: vector
+    const [x0, y0, x1, y1] = layerBounds.get(l.index) ?? bounds ?? [0, 0, 0, 0];
+    out.push(0xe7, 0x52, idx, ...encodeI35(x0), ...encodeI35(y0));
+    out.push(0xe7, 0x53, idx, ...encodeI35(x1), ...encodeI35(y1));
+    out.push(0xe7, 0x61, idx, ...encodeI35(x0), ...encodeI35(y0));
+    out.push(0xe7, 0x62, idx, ...encodeI35(x1), ...encodeI35(y1));
+  }
+  if (p.layers.length > 0) out.push(0xca, 0x22, Math.max(...p.layers.map((l) => Math.max(0, l.index) & 0x1f))); // highest layer index
+  // Pen and layer offsets, display offset and feed info: all zero.
+  for (const op of [0x54, 0x55]) for (const axis of [0x00, 0x01]) out.push(0xe7, op, axis, ...encodeI35(0));
+  out.push(0xf1, 0x03, ...encodeI35(0), ...encodeI35(0));
+  out.push(0xe7, 0x0a, ...encodeI35(0));
+
+  // Single-element array wrapper. The trailing values of `E7 08` are those of MeerK40t's
+  // known-working output.
+  if (bounds) {
+    const [minX, minY, maxX, maxY] = bounds;
+    out.push(0xea, 0x00, 0xe7, 0x60, 0x00, 0xe7, 0x0b, 0x00);
+    out.push(0xe7, 0x13, ...encodeI35(minX), ...encodeI35(minY));
+    out.push(0xe7, 0x17, ...encodeI35(maxX), ...encodeI35(maxY));
+    out.push(0xe7, 0x23, ...encodeI35(0), ...encodeI35(0));
+    out.push(0xe7, 0x24, 0x00, 0xe7, 0x08);
+    for (const v of [1, 1, 0, 1123, -3328, 4, 3480]) out.push(...encodeI14(v));
   }
 
   // 4. Bewegungen & Schnitte
@@ -400,6 +452,8 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
   let curLayer = -32768;
   let curSpeed = -1;
   let curPower = -1;
+  // True until the first power command after a layer start, which takes the layer's min power.
+  let layerFresh = true;
   let airOn = false;
 
   for (let i = 0; i < n; i++) {
@@ -412,16 +466,32 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
         curPos = [startUm[0], startUm[1]];
       }
       if (mv.layer[i] !== curLayer) {
+        if (curLayer !== -32768) pushLayerEnd(out);
         curLayer = mv.layer[i];
         const idx = Math.max(0, curLayer) & 0x1f;
         out.push(0xca, 0x02, idx);
-        const wantAir = p.air?.includes(curLayer) ?? false;
-        if (wantAir !== airOn) {
-          airOn = wantAir;
-          out.push(0xca, 0x01, airOn ? 0x13 : 0x12);
-        }
+        out.push(0xca, 0x01, 0x10); // laser device 0
+        airOn = p.air?.includes(curLayer) ?? false;
+        out.push(0xca, 0x01, airOn ? 0x13 : 0x12);
         curSpeed = -1;
         curPower = -1;
+        layerFresh = true;
+        const l = p.layers.find((x) => x.index === curLayer);
+        if (l) {
+          // Layer start as in a hardware-tested job: speed, zero laser on/off delays,
+          // the layer's powers, then enable the tube.
+          const spd = Math.max(1, Math.round((l.speed / 60) * 1000));
+          out.push(0xc9, 0x02, ...encodeI35(spd));
+          out.push(0xc6, 0x12, ...encodeI35(0), 0xc6, 0x13, ...encodeI35(0));
+          const maxP = Math.max(0, Math.min(100, l.power));
+          const minP = layerMin.get(curLayer) ?? maxP;
+          const max14 = Math.round((maxP * 16383) / 100);
+          const min14 = Math.round((minP * 16383) / 100);
+          pushCutPower(out, min14, max14, p.laser);
+          curSpeed = spd;
+          curPower = max14;
+        }
+        out.push(0xca, 0x03, 0x01); // enable laser tube
       }
       const spd = Math.max(1, Math.round((mv.f[i] / 60) * 1000));
       if (spd !== curSpeed) {
@@ -432,11 +502,12 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
       const pw14 = Math.round((pwPct * 16383) / 100);
       if (pw14 !== curPower) {
         const lm = layerMin.get(curLayer);
-        const minPct = curPower === -1 && lm !== undefined && lm > 0 ? Math.min(lm, pwPct) : pwPct;
+        const minPct = layerFresh && lm !== undefined && lm > 0 ? Math.min(lm, pwPct) : pwPct;
         const min14 = Math.round((Math.max(0, Math.min(100, minPct)) * 16383) / 100);
         pushCutPower(out, min14, pw14, p.laser);
         curPower = pw14;
       }
+      layerFresh = false;
     }
 
     if (curPos !== null) {
@@ -464,8 +535,16 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
   if (p.returnHome && curPos !== null && (curPos[0] !== startUm[0] || curPos[1] !== startUm[1])) {
     out.push(0x88, ...encodeI35(startUm[0]), ...encodeI35(startUm[1]));
   }
-  out.push(0xd7);
+  // Footer: layer end, file checksum (the sum of the file's bytes including the end byte), end.
+  pushLayerEnd(out);
+  let sum = 0xd7;
+  for (let i = fileStart; i < out.length; i++) sum += out[i];
+  out.push(0xe5, 0x05, ...encodeI35(sum), 0xd7);
   return new Uint8Array(out);
+}
+
+function pushLayerEnd(out: number[]) {
+  out.push(0xe7, 0x00, 0xca, 0x01, 0x00, 0xca, 0x01, 0x30);
 }
 
 /** Erzeugt die verwürfelten `.rd`-Bytes eines Auftrags */
