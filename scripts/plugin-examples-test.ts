@@ -251,7 +251,7 @@ await test('street map (#280): map from recorded OSM answers, find a place, inve
   const { loadNetFixtures } = await import('./net-fixtures.mjs');
   execFileSync('node', ['scripts/plugin-pack.mjs', '--build', 'plugins/street-map'], { stdio: 'ignore' });
   const m = parsePack(buildPluginPack('plugins/street-map')).plugins[0];
-  assert.deepEqual(m.network!.map((h) => h.hostname), ['nominatim.openstreetmap.org', 'overpass-api.de', 'overpass.private.coffee', 'ovp.dresel.systems']);
+  assert.deepEqual(m.network!.map((h) => h.hostname), ['nominatim.openstreetmap.org', 'overpass-api.de', 'overpass.openstreetmap.fr', 'overpass.private.coffee']);
   const answers = loadNetFixtures('plugins/street-map');
   const check = await checkPlugin(m, { net: answers });
   assert.deepEqual(check.errors, [], 'catalogue check');
@@ -299,19 +299,31 @@ await test('street map: an unreachable or busy Overpass server falls back to the
   const busy = (id: string) => ({ host: id, path: '/interpreter', text: '', status: 429 });
   const roads = (st: { info: [string, string][] }) => st.info.find((r) => r[0] === 'Roads')?.[1];
   // First server unreachable: the second one answers with the same data
-  useNetAnswers(m, [down('overpass'), ...on('overpassCoffee'), ...answers]);
+  useNetAnswers(m, [down('overpass'), ...on('overpassFr'), ...answers]);
   const second = (await runDialog(m))[0];
   assert.deepEqual(second.issues, []);
   assert.equal(roads(second), '19');
-  // First unreachable, second busy: the third (Europe) answers
-  useNetAnswers(m, [down('overpass'), busy('overpassCoffee'), ...on('overpassDresel'), ...answers]);
+  // First unreachable, second busy: the third answers
+  useNetAnswers(m, [down('overpass'), busy('overpassFr'), ...on('overpassCoffee'), ...answers]);
   assert.equal(roads((await runDialog(m))[0]), '19');
   // None reachable: a message that says the servers could not be reached; all busy: try again later
-  useNetAnswers(m, [down('overpass'), down('overpassCoffee'), down('overpassDresel'), ...answers]);
+  useNetAnswers(m, [down('overpass'), down('overpassFr'), down('overpassCoffee'), ...answers]);
   assert.deepEqual((await runDialog(m))[0].issues.map((i) => i.code), ['serverDown']);
   assert.match((await runDialog(m))[0].issues[0].msg, /No map server could be reached/);
-  useNetAnswers(m, [busy('overpass'), busy('overpassCoffee'), busy('overpassDresel'), ...answers]);
+  useNetAnswers(m, [busy('overpass'), busy('overpassFr'), busy('overpassCoffee'), ...answers]);
   assert.deepEqual((await runDialog(m))[0].issues.map((i) => i.code), ['serverBusy']);
+  // A query that ran out of time or memory answers 200 with a remark and no elements: the next server is asked
+  const failed = (id: string) => ({ host: id, path: '/interpreter', text: JSON.stringify({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 26 seconds.' }) });
+  useNetAnswers(m, [failed('overpass'), ...on('overpassFr'), ...answers]);
+  assert.equal(roads((await runDialog(m))[0]), '19');
+  useNetAnswers(m, [failed('overpass'), failed('overpassFr'), failed('overpassCoffee'), ...answers]);
+  assert.deepEqual((await runDialog(m))[0].issues.map((i) => i.code), ['serverBusy']);
+});
+
+await test('street map: texts in every app language', () => {
+  const m = parsePack(buildPluginPack('plugins/street-map')).plugins[0];
+  const en = Object.keys(m.texts!.en).sort();
+  for (const l of ['de', 'es', 'fr', 'it', 'pt-BR']) assert.deepEqual(Object.keys(m.texts![l] ?? {}).sort(), en, l);
 });
 
 if (failed) {
