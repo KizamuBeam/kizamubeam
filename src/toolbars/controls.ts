@@ -3,7 +3,7 @@ import { ICONS } from '../icons';
 import type { BarcodeShape, GenShape, ImageShape, Obj, ObjBindKey, RectCorners, TextShape } from '../model';
 import { rectCorners } from '../model';
 import { evaluate, formatNumber, namesIn } from '../params';
-import { emboldenOffset, hasFontManager, isFallbackFont, localFontStatus, onFontListChanged, refreshFonts, requestLocalFonts, systemFonts } from '../fonts';
+import { hasFontManager, isFallbackFont, localFontStatus, onFontListChanged, refreshFonts, requestLocalFonts, systemFonts } from '../fonts';
 import { openFontManager } from '../fontManager';
 import { createFontPicker } from '../fontPicker';
 import { f2, h, iconBtn, numInput, sep, setIcon, setVal } from '../dom';
@@ -92,8 +92,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     say(issues.length ? issues.map((i) => i.msg).join('; ') : t('Formel gesetzt: ändert sich ein Parameter, wird der Wert neu berechnet. Eine Zahl eintragen löst die Formel.'));
     return true;
   };
-  const plain = (keys: ObjBindKey[], f: (v: number) => void) => (v: number) => {
-    f(v);
+  const plain = (keys: ObjBindKey[], f: (v: number) => void | false) => (v: number) => {
+    if (f(v) === false) return false;
     ed.dropObjBind(ed.sel, keys);
     refresh();
   };
@@ -617,24 +617,13 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     const fMaxH = numInput('small', plain(['maxH'], (v) => ed.updateTexts({ maxH: Math.max(0, v) })), t('Höchsthöhe (mm): ein höherer Textblock wird gleichmäßig verkleinert, 0 = aus'), formula('maxH'), LEN);
     let emboldenUnit: NonNullable<TextShape['embolden']>['unit'] = 'percent';
     const bEmboldenUnit = h('button', { class: 'toggle', title: t('Einheit wechseln: % der Schriftgröße oder mm') }, '%');
-    const updateEmbolden = (embolden: NonNullable<TextShape['embolden']>) => {
-      const selected = ed.selTexts();
-      try {
-        for (const o of selected) emboldenOffset(embolden, (o.shape as TextShape).size);
-      } catch (error) {
-        setVal(fEmbolden, String((selected[0]?.shape as TextShape | undefined)?.embolden?.value ?? 0));
-        say((error as Error).message);
-        return;
-      }
-      ed.updateTexts({ embolden });
-    };
-    const fEmbolden = numInput('small', (value) => {
-      updateEmbolden({ value: Math.max(0, value), unit: emboldenUnit });
-    }, t('Konturverstärkung pro Kante, 0 = aus'));
+    const fEmbolden = numInput('small', (value) => ed.updateTexts({
+      embolden: { value: Math.max(0, value), unit: emboldenUnit },
+    }), t('Konturverstärkung pro Kante, 0 = aus'));
     bEmboldenUnit.onclick = () => {
       const selected = ed.selTexts()[0]?.shape as TextShape | undefined;
       const unit = emboldenUnit === 'percent' ? 'mm' : 'percent';
-      updateEmbolden({ value: selected?.embolden?.value ?? 0, unit });
+      ed.updateTexts({ embolden: { value: selected?.embolden?.value ?? 0, unit } });
     };
     const bShrink = h('button', { class: 'toggle', title: t('Text in Rahmen einpassen: zu breiten Text gleichmäßig verkleinern statt stauchen') }, t('Verkleinern|Text einpassen'));
     bShrink.addEventListener('click', () => ed.updateTexts({ fit: bShrink.classList.contains('on') ? undefined : 'shrink' }));

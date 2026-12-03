@@ -137,7 +137,7 @@ export const f2 = (v: number) => (Math.round(v * 1000) / 1000).toFixed(Math.abs(
  * opts.length: the field holds a length. Numbers without unit count in the display unit (mm or inch),
  * onCommit always gets mm, "mm" in the title follows the display unit; fill it with fmtLen().
  */
-export function numInput(cls: string, onCommit: (v: number) => void, title?: string, onFormula?: (src: string) => boolean, opts: { length?: boolean; speed?: boolean } = {}) {
+export function numInput<T>(cls: string, onCommit: (v: number) => T, title?: string, onFormula?: (src: string) => boolean, opts: { length?: boolean; speed?: boolean } = {}) {
   const el = h('input', { type: 'text', class: cls, title: opts.length && title ? withUnit(title) : title }) as HTMLInputElement;
   if (opts.length) {
     el.dataset.len = '1';
@@ -159,8 +159,9 @@ export function numInput(cls: string, onCommit: (v: number) => void, title?: str
     if (v === null && onFormula?.(el.value.trim())) before = el.value;
     else if (v === null) el.value = before;
     else {
+      const previous = before;
       before = el.value;
-      onCommit(v);
+      if (onCommit(v) === false) el.value = before = previous;
     }
   };
   el.addEventListener('keydown', (e) => {

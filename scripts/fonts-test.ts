@@ -340,6 +340,47 @@ await test('embolden: pro Objekt, nicht in den Text-Standardwerten', () => {
   assert.equal((ed.textDefaults as any).embolden, undefined);
 });
 
+await test('embolden: zu große Schriftgröße lässt Auswahl, Standards und Undo unverändert', () => {
+  const ed = Object.create(Editor.prototype) as Editor;
+  const text = { kind: 'text' as const, text: 'O', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0 };
+  const plain = { id: 1, shape: { ...text } };
+  const bold = { id: 2, shape: { ...text, embolden: { value: 1.5e13, unit: 'percent' as const } } };
+  let snapshots = 0;
+  Object.assign(ed, {
+    textDefaults: { size: 10 }, selTexts: () => [plain, bold],
+    snapshot: () => { snapshots++; }, emit: () => {}, touch: () => {}, saveTextDefaults: () => {},
+  });
+  assert.equal(ed.updateTexts({ size: 20 }), false);
+  assert.match(ed.hint, /zu groß/);
+  assert.equal(plain.shape.size, 10);
+  assert.equal(bold.shape.size, 10);
+  assert.equal(ed.textDefaults.size, 10);
+  assert.equal(snapshots, 0);
+  ed.updateTexts({ size: 12 });
+  assert.equal(plain.shape.size, 12);
+  assert.equal(bold.shape.size, 12);
+  assert.equal(bold.shape.embolden.value, 1.5e13);
+  assert.equal(snapshots, 1);
+});
+
+await test('embolden: Größenformel behält bei einem zu großen Ergebnis die letzte gültige Größe', () => {
+  const ed = Object.create(Editor.prototype) as Editor;
+  ed.touch = () => {};
+  const obj = {
+    id: 1, layer: 0, m: [1, 0, 0, 1, 0, 0], bind: { size: 'Height' },
+    shape: {
+      kind: 'text', text: 'O', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0,
+      embolden: { value: 1.5e13, unit: 'percent' },
+    },
+  } satisfies import('../src/model').Obj;
+  const issues = ed.applyObjBinds(obj, new Map([['height', 20]]));
+  assert.equal(issues[0]?.key, 'size');
+  assert.match(issues[0].msg, /zu groß/);
+  assert.equal(obj.shape.size, 10);
+  assert.deepEqual(ed.applyObjBinds(obj, new Map([['height', 12]])), []);
+  assert.equal(obj.shape.size, 12);
+});
+
 if (failed) {
   console.log(`\n${failed} Test(s) fehlgeschlagen`);
   process.exit(1);

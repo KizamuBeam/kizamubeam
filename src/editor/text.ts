@@ -5,6 +5,7 @@ import { barcodeData, barcodeExtent, isLinear } from '../barcode';
 import { ArcLength } from '../textpath';
 import { transformSubs } from '../importers';
 import { shapeSubs, textLayout } from '../geom';
+import { emboldenOffset } from '../fonts';
 import { t } from '../i18n';
 import type { Editor } from '../editor';
 import { RULER } from './shared';
@@ -177,10 +178,21 @@ export class EditorText {
     this.emit('sel');
   }
   updateTexts(this: Editor, patch: Partial<TextShape>) {
+    const ts = this.selTexts();
+    try {
+      for (const o of ts) {
+        const s = o.shape as TextShape;
+        if ('embolden' in patch || patch.size !== undefined)
+          emboldenOffset('embolden' in patch ? patch.embolden : s.embolden, patch.size ?? s.size);
+      }
+    } catch (error) {
+      this.hint = error instanceof Error ? error.message : String(error);
+      this.emit('tool');
+      return false;
+    }
     this.textDefaults ??= { ...DEFAULT_TEXT_DEFAULTS };
     Object.assign(this.textDefaults, Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'text' && k !== 'path' && k !== 'vt' && k !== 'maxW' && k !== 'maxH' && k !== 'fit' && k !== 'embolden')));
     this.saveTextDefaults();
-    const ts = this.selTexts();
     if (!ts.length) return;
     this.snapshot(t('Text-Eigenschaften'));
     ts.forEach((o) => {

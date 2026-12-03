@@ -19,6 +19,7 @@ import type { PatternPick } from './editor/pattern';
 import { DEFAULT_JOINT, EdgePick, isStraight, JointKind, JointOptions } from './joints';
 import { importSvg, parsePathData, transformSubs } from './importers';
 import { buildDxfText, buildSvg, buildSvgForExport, bytesToBase64, importBytesOrThrow } from './files';
+import { emboldenOffset } from './fonts';
 import { buildPdfBytes } from './pdfExport';
 import { t } from './i18n';
 import { library, layerPatch } from './materials';
@@ -941,6 +942,9 @@ export const EDIT_TOOLS: ToolDef[] = [
         'barcodeType', 'barcodeWidth', 'barcodeHeight', 'showText', 'checkDigit', 'barWidthReduction',
       ];
       const shapeChange = SHAPE_KEYS.some((k) => a[k] !== undefined);
+      const textSize = s.kind === 'text' ? optNum(a, 'size', { min: 0.1 }) : undefined;
+      const localTextSize = textSize === undefined ? undefined : textSize / (Math.hypot(m[2], m[3]) || 1);
+      if (s.kind === 'text' && localTextSize !== undefined) emboldenOffset(s.embolden, localTextSize);
       if (Object.keys(props).length) ed.setObjProps([o], props);
       if (!shapeChange) {
         if (!Object.keys(props).length) throw new ToolError('Keine Eigenschaft angegeben');
@@ -952,8 +956,7 @@ export const EDIT_TOOLS: ToolDef[] = [
           s.text = a.text;
         }
         if (typeof a.font === 'string' && a.font.trim()) s.font = a.font.trim();
-        const size = optNum(a, 'size', { min: 0.1 });
-        if (size !== undefined) s.size = size / (Math.hypot(m[2], m[3]) || 1);
+        if (localTextSize !== undefined) s.size = localTextSize;
         if (a.bold !== undefined) s.bold = a.bold === true;
         if (a.italic !== undefined) s.italic = a.italic === true;
         if (a.upper !== undefined) s.upper = a.upper === true;
