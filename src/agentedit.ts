@@ -18,7 +18,7 @@ import { builtinPatterns } from './patternLibrary';
 import type { PatternPick } from './editor/pattern';
 import { DEFAULT_JOINT, EdgePick, isStraight, JointKind, JointOptions } from './joints';
 import { importSvg, parsePathData, transformSubs } from './importers';
-import { buildDxfText, buildSvg, bytesToBase64, importBytesOrThrow } from './files';
+import { buildDxfText, buildSvg, buildSvgForExport, bytesToBase64, importBytesOrThrow } from './files';
 import { buildPdfBytes } from './pdfExport';
 import { t } from './i18n';
 import { library, layerPatch } from './materials';
@@ -2192,7 +2192,7 @@ export const EDIT_TOOLS: ToolDef[] = [
       let contents: string,
         base64 = false,
         notes: string[] = [];
-      if (ext === 'svg') contents = buildSvg(ed);
+      if (ext === 'svg') contents = await buildSvgForExport(ed);
       else if (ext === 'dxf') ({ text: contents, notes } = await buildDxfText(ed));
       else if (ext === 'pdf' || ext === 'ai') {
         const r = await buildPdfBytes(ed, a.pdf && typeof a.pdf === 'object' ? (a.pdf as Record<string, unknown>) : {}, ext as 'pdf' | 'ai');

@@ -178,7 +178,7 @@ export class EditorText {
   }
   updateTexts(this: Editor, patch: Partial<TextShape>) {
     this.textDefaults ??= { ...DEFAULT_TEXT_DEFAULTS };
-    Object.assign(this.textDefaults, Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'text' && k !== 'path' && k !== 'vt' && k !== 'maxW' && k !== 'maxH' && k !== 'fit')));
+    Object.assign(this.textDefaults, Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'text' && k !== 'path' && k !== 'vt' && k !== 'maxW' && k !== 'maxH' && k !== 'fit' && k !== 'embolden')));
     this.saveTextDefaults();
     const ts = this.selTexts();
     if (!ts.length) return;

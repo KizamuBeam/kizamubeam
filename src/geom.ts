@@ -477,12 +477,17 @@ function addPts(b: { x0: number; y0: number; x1: number; y1: number }, m: Mat, p
   }
 }
 
+function textBox(s: TextShape): Box {
+  const outline = s.embolden?.value ? textOutline(s) : null;
+  return (outline && subsBox(outline.subs)) || textLayout(s).box;
+}
+
 function objExtents(o: Obj, parent: Mat, b: { x0: number; y0: number; x1: number; y1: number }) {
   const m = mul(parent, o.m);
   const s = o.shape;
   if (s.kind === 'group') s.children.forEach((c) => objExtents(c, m, b));
   else if (s.kind === 'text') {
-    const bx = textLayout(s).box;
+    const bx = textBox(s);
     addPts(b, m, [
       { x: bx.x, y: bx.y },
       { x: bx.x + bx.w, y: bx.y },
@@ -576,7 +581,7 @@ export function hitLeaf(o: Obj, m: Mat, p: Pt, tol: number, inside: boolean): bo
       return ctx.isPointInPath(wp, p.x, p.y, 'nonzero') || ctx.isPointInStroke(wp, p.x, p.y);
     }
     const q = apply(inv(m), p.x, p.y);
-    const b = textLayout(s).box;
+    const b = textBox(s);
     const t = tol / Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]) || 1);
     return q.x >= b.x - t && q.x <= b.x + b.w + t && q.y >= b.y - t && q.y <= b.y + b.h + t;
   }

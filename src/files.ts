@@ -9,7 +9,7 @@ import { boundsOf, subsToD, shapeSubs, textLayout, textOutline } from './geom';
 import { assetImage, assetRgba, assetUrl, flipImageV, hashId, maskImageData, imageRasterGeometry, outputGrid, processedPng, processImage, processImageAsync, readDpi, registerAsset } from './images';
 import { DEFAULT_IMAGE_MAX_PIXELS, rasterizeImage, resolveImageRasterGeometry } from './imageRaster';
 import { convertLbrn, cutOrderGroupOverride, finishLbrnTexts, isLbrn, LbrnResult, loadCutOrderApply, TextMeasure } from './lbrn';
-import { loadedFont, loadFont, textGlyphRuns, textToSubs } from './fonts';
+import { emboldenOffset, loadedFont, loadFont, textGlyphRuns, textToSubs } from './fonts';
 import { importDxf, importSvg, ImportResult, ImportParseOptions, PathBuilder, transformSubs } from './importers';
 import { buildDxf, dpiScale, ExportItem, ExportOp, LayerInfo, limitImageDpi } from './vecexport';
 import { FallbackResolver, importPdfPages, isPdf } from './pdfimport';
@@ -448,9 +448,21 @@ function objsSvgParts(objs: Obj[], style: LayerStyle, preview: boolean, thumbs: 
   return { parts, box };
 }
 
+export async function buildSvgForExport(ed: Editor, notes?: Set<string>): Promise<string> {
+  const fonts = [];
+  for (const [o] of visibleLeaves(ed.doc.objs)) {
+    const s = o.shape;
+    if (s.kind === 'text' && ed.layer(o.layer).show && emboldenOffset(s.embolden, s.size)) {
+      fonts.push(loadFont(s.font, s.bold, s.italic));
+    }
+  }
+  await Promise.all(fonts);
+  return buildSvg(ed, { notes });
+}
+
 export async function exportSvg(ed: Editor) {
   const notes = new Set<string>();
-  const svg = buildSvg(ed, { notes });
+  const svg = await buildSvgForExport(ed, notes);
   if (await saveText('export.svg', 'SVG', 'svg', 'image/svg+xml', svg) && notes.size) exportHint(ed, 'SVG', [...notes]);
 }
 
@@ -630,6 +642,7 @@ export async function exportItems(ed: Editor, objs: Obj[], withImages: boolean, 
           continue;
         }
         if (ts.weld) notes.add(t('Geschweißter Text wurde als Umriss exportiert.'));
+        else if (emboldenOffset(ts.embolden, ts.size)) notes.add(t('Text mit Konturverstärkung wurde als Umriss exportiert.'));
         else if (lf.fallback) notes.add(t('Text mit fehlender Schrift „{font}“ wurde als Umriss exportiert (Ersatzschrift).', { font: ts.font }));
         else notes.add(t('Text in „{font}“ wurde als Umriss exportiert (Schriftdatei nicht lesbar).', { font: ts.font }));
       }
