@@ -27,7 +27,8 @@ import { dec, locale, t, tBackend, tn } from './i18n';
 import { getTypography, groupFactor, onTypographyChange, resolveTypography } from './uiTypography';
 import { isNightly } from './updates';
 import { version as APP_VERSION } from '../package.json';
-import { electricityTariffText, energyDraft, estimateEnergy, parseEnergyNumber } from './energy';
+import { electricityCurrency, electricityTariffText, energyDraft, estimateEnergy, parseEnergyNumber } from './energy';
+import type { EstimateContext } from './plugins/context';
 import { energyPreview, energySettingsRows, saveEnergySettings } from './energyUi';
 import { previewSplitter } from './previewLayout';
 import { advancePlayback, analyzePlayback, computeFactors, DEFAULT_TARGET, MAX_MARKERS, MAX_TARGET, MIN_TARGET } from './previewPlayback';
@@ -581,6 +582,50 @@ export async function uploadRuidaToController(ed: Editor, src?: JobSource) {
 export async function jobInfo(ed: Editor) {
   const job = await makeJob(ed, true);
   return { job, est: job.moves.n ? estimate(job.moves, device) : null, device };
+}
+
+/**
+ * Job estimate of some top-level objects as the Preview computes it (analyzer plugins, host.context("estimate")):
+ * one job per page, summed. Null when nothing would be lasered.
+ */
+export async function estimateFor(ed: Editor, parts: { page: number; objs: Obj[] }[]): Promise<EstimateContext | null> {
+  const r = (v: number, k = 1000) => Math.round(v * k) / k;
+  const tariff = parseEnergyNumber(electricityTariffText());
+  let out: EstimateContext | null = null;
+  const layers = new Map<number, number>();
+  let kWh: number | null = 0;
+  for (const { page, objs } of parts) {
+    if (!objs.length || !ed.doc.pages[page]) continue;
+    // Another page: the same document with that page's objects (buildJob reads doc.objs for image cut contours)
+    const doc = page === ed.doc.page ? ed.doc : (Object.create(ed.doc, { objs: { value: ed.doc.pages[page].objs } }) as Doc);
+    const job = await makeJob(ed, true, { doc, layer: (i) => ed.layer(i), imgLayer: (i) => ed.imgLayer(i), name: '', color: () => '', only: objs });
+    if (!job.moves.n) continue;
+    const est = estimate(job.moves, device);
+    const play = analyzePlayback(job.moves, est, { engrave: 1, cut: 1, smooth: false, target: DEFAULT_TARGET });
+    const energy = estimateEnergy(job.moves, est, job.air, energyDraft(device.energy));
+    for (const lt of play.layerTimes) layers.set(lt.layer, (layers.get(lt.layer) ?? 0) + lt.seconds);
+    kWh = kWh === null || energy.total === null ? null : kWh + energy.total;
+    const b = job.bounds;
+    const o: EstimateContext = (out ??= {
+      seconds: 0, laserSeconds: 0, travelSeconds: 0, engraveSeconds: 0, cutSeconds: 0, cutLength: 0, rapidLength: 0, bounds: null, layers: [],
+      energy: { kWh: null, cost: null, currency: electricityCurrency() },
+    });
+    o.seconds += est.total;
+    o.laserSeconds += energy.durations.laser;
+    o.travelSeconds += play.processTimes.travel;
+    o.engraveSeconds += play.processTimes.engrave;
+    o.cutSeconds += play.processTimes.cut;
+    o.cutLength += est.cutLength;
+    o.rapidLength += est.rapidLength;
+    if (b) o.bounds = o.bounds ? { x0: Math.min(o.bounds.x0, b.x0), y0: Math.min(o.bounds.y0, b.y0), x1: Math.max(o.bounds.x1, b.x1), y1: Math.max(o.bounds.y1, b.y1) } : { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 };
+  }
+  if (!out) return null;
+  const o: EstimateContext = out;
+  for (const k of ['seconds', 'laserSeconds', 'travelSeconds', 'engraveSeconds', 'cutSeconds', 'cutLength', 'rapidLength'] as const) o[k] = r(o[k]);
+  if (o.bounds) o.bounds = { x0: r(o.bounds.x0), y0: r(o.bounds.y0), x1: r(o.bounds.x1), y1: r(o.bounds.y1) };
+  o.layers = [...layers].sort((a, b) => a[0] - b[0]).map(([layer, seconds]) => ({ layer, name: ed.layer(layer).name, seconds: r(seconds) }));
+  o.energy = { kWh: kWh === null ? null : r(kWh, 1e6), cost: kWh === null || tariff === null ? null : r(kWh * tariff, 1e4), currency: electricityCurrency() };
+  return o;
 }
 
 /** Alle Geräte und die ID des gewählten */

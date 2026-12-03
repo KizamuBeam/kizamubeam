@@ -1,19 +1,23 @@
 // Path tools and image filters from extensions (#205 stage 3). A path tool gets the selected shapes as paths in
-// mm and returns the shapes that replace them; an image filter gets a grayscale image and returns a new one. Both
-// have parameters like a generator (dialog fields only) and answer through apply(); the app checks every answer.
+// mm and returns the shapes that replace them; an image filter gets a grayscale image and returns a new one; an
+// analyzer gets the analysed objects (paths, image metadata) and their layers and returns info rows and a table,
+// changing nothing. All have parameters like a generator (dialog fields only) and answer through apply(); the app
+// checks every answer.
 import type { Issue, Params, ParamSpec } from '../generators/types';
-import { checkFilterResult, checkPathResult, ContractError, toBase64, type PluginGray, type PluginToolObject } from './contract';
+import { checkAnalyzeResult, checkFilterResult, checkPathResult, ContractError, toBase64, type PluginAnalyzeInput, type PluginGray, type PluginMarkLevel, type PluginToolObject } from './contract';
 import { EngineError } from './engine';
 import type { PluginProcess } from './client';
-import type { PluginManifest } from './manifest';
-import { spawnPlugin } from './generator';
+import type { PluginContext, PluginManifest } from './manifest';
+import { contextSourceOf, spawnPlugin } from './generator';
 import { pluginWords } from './words';
 import { ICONS } from '../icons';
 
-export type ToolType = 'pathtool' | 'imagefilter';
+export type ToolType = 'pathtool' | 'imagefilter' | 'analyzer';
 
-/** What a tool computes on: the selected shapes (path tool) or one grayscale image (image filter) */
-export type ToolInput = { objects: PluginToolObject[] } | { image: PluginGray };
+/** What a tool computes on: the selected shapes (path tool), one grayscale image (image filter) or the analysed objects */
+export type ToolInput = { objects: PluginToolObject[] } | { image: PluginGray } | PluginAnalyzeInput;
+/** Context handed to a plugin for one call by name; missing names come from the app's context source */
+export type ToolContext = Partial<Record<PluginContext, unknown>>;
 
 /** Result of a tool in the app's terms; without objects or image there is nothing to apply (see issues) */
 export interface ToolResult {
@@ -21,6 +25,10 @@ export interface ToolResult {
   info: [string, string][];
   objects?: { from?: string; subs: PluginToolObject['subs'] }[];
   image?: PluginGray;
+  /** Analyzer: a table with columns and rows in the interface language (numbers stay numbers) */
+  table?: { columns: string[]; rows: (string | number)[][] };
+  /** Analyzer: input objects to highlight */
+  marks?: { id: string; level: PluginMarkLevel }[];
 }
 
 export interface PluginTool {
@@ -38,8 +46,11 @@ export interface PluginTool {
   schema: ParamSpec[];
   pack: { id: string; name: string };
   manifest: PluginManifest;
-  /** Compute the result for these (normalised) parameters; a newer call makes older ones obsolete */
-  run(p: Params, input: ToolInput): Promise<ToolResult>;
+  /**
+   * Compute the result for these (normalised) parameters; a newer call makes older ones obsolete. ctx: context the
+   * manifest declares (analyzers), sent before the call
+   */
+  run(p: Params, input: ToolInput, ctx?: ToolContext): Promise<ToolResult>;
   /** Progress of the running call (host.progress) */
   onProgress?: (done: number, text?: string) => void;
   /** Stop the running call; it ends with plugin-cancelled */
@@ -50,7 +61,8 @@ export interface PluginTool {
   dispose(): void;
 }
 
-export const isToolType = (type: string): type is ToolType => type === 'pathtool' || type === 'imagefilter';
+export const isToolType = (type: string): type is ToolType => type === 'pathtool' || type === 'imagefilter' || type === 'analyzer';
+const isAnalyzeInput = (input: ToolInput): input is PluginAnalyzeInput => 'scope' in input;
 
 export function pluginTool(m: PluginManifest, pack: { id: string; name: string }): PluginTool {
   if (!isToolType(m.type)) throw new Error(`${m.id} is not a tool`);
@@ -86,10 +98,17 @@ export function pluginTool(m: PluginManifest, pack: { id: string; name: string }
     schema: w.schema,
     pack,
     manifest: m,
-    async run(p, input) {
-      const call = (proc ??= start()).call('apply', {
+    async run(p, input, ctx) {
+      const pr = (proc ??= start());
+      // Declared context goes ahead of the call as a resource of kind context (the process sends changes only)
+      for (const w of m.context ?? []) pr.setResource({ kind: 'context', id: w, data: JSON.stringify((ctx && w in ctx ? ctx[w] : contextSourceOf(w)) ?? null) });
+      const call = pr.call('apply', {
         params: { ...p },
-        ...('objects' in input ? { objects: input.objects } : { image: { width: input.image.width, height: input.image.height, data: toBase64(input.image.data) } }),
+        ...(isAnalyzeInput(input)
+          ? input
+          : 'objects' in input
+            ? { objects: input.objects }
+            : { image: { width: input.image.width, height: input.image.height, data: toBase64(input.image.data) } }),
       });
       let raw: unknown;
       try {
@@ -99,11 +118,14 @@ export function pluginTool(m: PluginManifest, pack: { id: string; name: string }
       }
       try {
         const ids = new Set('objects' in input ? input.objects.map((o) => o.id) : []);
-        const r = type === 'pathtool' ? checkPathResult(raw, ids) : checkFilterResult(raw);
+        const r = type === 'pathtool' ? checkPathResult(raw, ids) : type === 'analyzer' ? checkAnalyzeResult(raw, ids) : checkFilterResult(raw);
         const out: ToolResult = { issues: r.issues.map(w.issue), info: r.info.map(([k, v]) => [w.label(k), w.render(v)]) };
+        // An analyzer reports its table and marks even with errors: there is nothing to apply anyway
+        if ('table' in r && r.table) out.table = { columns: r.table.columns.map(w.label), rows: r.table.rows.map((row) => row.map((c) => (typeof c === 'number' ? c : w.render(c)))) };
+        if ('marks' in r && r.marks) out.marks = r.marks;
         if (out.issues.some((i) => i.level === 'error')) return out;
         if ('objects' in r) out.objects = r.objects;
-        else if (r.image) out.image = r.image;
+        else if ('image' in r && r.image) out.image = r.image;
         return out;
       } catch (e) {
         return failed(errorOf(e));
@@ -120,14 +142,15 @@ export function pluginTool(m: PluginManifest, pack: { id: string; name: string }
   return tool;
 }
 
-/** A small input to try a tool with: a square with a round hole and an open line, or a gray ramp */
-export function sampleInput(type: ToolType): ToolInput {
-  if (type === 'imagefilter') {
-    const width = 32, height = 24;
-    const data = new Uint8ClampedArray(width * height);
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[y * width + x] = Math.round((x / (width - 1)) * 255 * (y % 2 ? 1 : 0.8));
-    return { image: { width, height, data } };
-  }
+/**
+ * A small input to try a tool with: a square with a round hole and an open line, or a gray ramp. An analyzer gets
+ * both: the shapes on a cut layer and the ramp as an image on an engrave layer, as far as its manifest accepts them.
+ */
+export function sampleInput(type: ToolType, m?: Pick<PluginManifest, 'accepts' | 'imagePixels'>): ToolInput {
+  const width = 32, height = 24;
+  const data = new Uint8ClampedArray(width * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[y * width + x] = Math.round((x / (width - 1)) * 255 * (y % 2 ? 1 : 0.8));
+  if (type === 'imagefilter') return { image: { width, height, data } };
   const k = 0.5523;
   const circle = (cx: number, cy: number, r: number) => ({
     closed: true,
@@ -139,10 +162,38 @@ export function sampleInput(type: ToolType): ToolInput {
     ],
   });
   const square = { closed: true, nodes: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }] };
-  return {
-    objects: [
-      { id: 'sample-a', subs: [square, circle(20, 20, 8)] },
-      { id: 'sample-b', subs: [{ closed: false, nodes: [{ x: 50, y: 0 }, { x: 70, y: 30 }] }] },
+  const objects = [
+    { id: 'sample-a', subs: [square, circle(20, 20, 8)] },
+    { id: 'sample-b', subs: [{ closed: false, nodes: [{ x: 50, y: 0 }, { x: 70, y: 30 }] }] },
+  ];
+  if (type !== 'analyzer') return { objects };
+  const accepts = m?.accepts ?? ['paths'];
+  const material = { name: 'Plywood 3 mm', thickness: 3, kerf: 0.1 };
+  const base = { output: true, minPower: 0, passes: 1, material };
+  const out: PluginAnalyzeInput = {
+    scope: 'selection',
+    objects: [],
+    layers: [
+      { ...base, index: 0, name: 'Cut', mode: 'line', layerType: 'cut', speed: 600, power: 80, interval: null, air: true },
+      { ...base, index: 1, name: 'Engrave', mode: 'fill', layerType: 'engrave', speed: 3000, power: 30, interval: 0.1, air: false },
     ],
   };
+  if (accepts.includes('paths'))
+    out.objects.push(
+      { ...objects[0], kind: 'path', layer: 0, bounds: { x0: 0, y0: 0, x1: 40, y1: 40 } },
+      { ...objects[1], kind: 'path', layer: 0, bounds: { x0: 50, y0: 0, x1: 70, y1: 30 } },
+    );
+  if (accepts.includes('images')) {
+    let sum = 0, dark = 0;
+    for (const v of data) (sum += v), (dark += v < 128 ? 1 : 0);
+    out.objects.push({
+      id: 'sample-image', kind: 'image', layer: 1, bounds: { x0: 80, y0: 0, x1: 96, y1: 12 },
+      image: {
+        widthMm: 16, heightMm: 12, pxW: width, pxH: height, dpi: 50.8, darkShare: Math.round((dark / data.length) * 1e4) / 1e4, meanGray: Math.round((sum / data.length) * 100) / 100,
+        ...(m?.imagePixels ? { gray: { width, height, data: toBase64(data) } } : {}),
+      },
+    });
+  }
+  out.layers = out.layers.filter((l) => out.objects.some((o) => o.layer === l.index));
+  return out;
 }

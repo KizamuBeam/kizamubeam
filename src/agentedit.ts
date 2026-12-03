@@ -29,6 +29,8 @@ import { coerce, ParamType, ProjectParam } from './params';
 import { genLeaves } from './editor/generators';
 import { getPluginTool, pluginTools } from './plugins/registry';
 import { applyToolResult, toolTarget } from './plugins/toolDialog';
+import { runAnalyzer } from './plugins/analyzeDialog';
+import type { AnalyzerScope } from './plugins/manifest';
 import { builtinTemplates } from './builtinTemplates';
 import { packTemplates } from './packs';
 import { addToLibrary, libraryItems, loadLibraryAsset } from './assetLibrary';
@@ -1579,17 +1581,32 @@ export const EDIT_TOOLS: ToolDef[] = [
     name: 'run_extension_tool',
     title: 'Werkzeug aus Erweiterung anwenden',
     description:
-      'Pfadwerkzeug oder Bildfilter aus einer installierten Erweiterung anwenden (Kennung tool und Parameter aus list_extensions, Feld tools). Pfadwerkzeug (pathtool): die Objekte ids werden durch das Ergebnis ersetzt (Texte über ihre Konturen, Bilder nehmen nicht teil, Ergebnis sind Pfade). Bildfilter (imagefilter): genau ein Bild in ids bekommt die gefilterten Bildpunkte (Graustufen, Größe in mm bleibt). Fehlende Parameter bekommen Standardwerte. Ein Undo-Schritt.',
+      'Pfadwerkzeug, Bildfilter oder Analyse aus einer installierten Erweiterung anwenden (Kennung tool und Parameter aus list_extensions, Feld tools). Pfadwerkzeug (pathtool): die Objekte ids werden durch das Ergebnis ersetzt (Texte über ihre Konturen, Bilder nehmen nicht teil, Ergebnis sind Pfade). Bildfilter (imagefilter): genau ein Bild in ids bekommt die gefilterten Bildpunkte (Graustufen, Größe in mm bleibt). Beide: ein Undo-Schritt. Analyse (analyzer): ändert nichts und liefert { info: [[Bezeichnung, Wert]], table?: { columns, rows }, issues, marks? } für die Objekte ids (scope "selection") oder die aktuelle Seite bzw. das ganze Dokument (scope "page"/"document", wenn die Analyse es erlaubt, siehe scopes in list_extensions; ohne scope: "selection" mit ids, sonst der erste erlaubte). Fehlende Parameter bekommen Standardwerte.',
     tier: Tier.Edit,
     inputSchema: obj({
-      tool: { type: 'string' }, ids: { ...IDS, minItems: 1 }, params: { type: 'object', description: 'Parameter nach Schlüssel, siehe list_extensions' },
-    }, ['tool', 'ids']),
+      tool: { type: 'string' }, ids: { ...IDS, minItems: 1 }, scope: { type: 'string', enum: ['selection', 'page', 'document'], description: 'Nur Analysen' },
+      params: { type: 'object', description: 'Parameter nach Schlüssel, siehe list_extensions' },
+    }, ['tool']),
     run: async (ed, a) => {
       const x = getPluginTool(String(a.tool));
       if (!x) throw new ToolError(`Unbekanntes Werkzeug „${a.tool}“ (${pluginTools().map((y) => y.id).join(', ') || 'keine installiert'})`);
       const raw = paramArg(a);
       const bad = checkInput(x, raw);
       if (bad.length) throw new ToolError(bad.map((i) => i.msg).join('; '));
+      if (x.type === 'analyzer') {
+        // Read-only: neither the document nor the selection changes
+        const scopes = x.manifest.scopes ?? ['selection'];
+        const hasIds = Array.isArray(a.ids) && a.ids.length > 0;
+        const scope = (typeof a.scope === 'string' ? a.scope : hasIds && scopes.includes('selection') ? 'selection' : scopes[0]) as AnalyzerScope;
+        if (!scopes.includes(scope)) throw new ToolError(`„${x.name}“ erlaubt scope ${scopes.join(', ')}`);
+        const r = await runAnalyzer(ed, x, normalizeParams(x, raw), scope, scope === 'selection' ? topObjs(ed, ids(a)) : []);
+        if (typeof r === 'string') throw new ToolError(r);
+        return {
+          scope, info: r.info, ...(r.table ? { table: r.table } : {}),
+          issues: r.issues.map((i) => ({ level: i.level, ...(i.code ? { code: i.code } : {}), ...(i.key ? { key: i.key } : {}), msg: i.msg })),
+          ...(r.marks ? { marks: r.marks } : {}),
+        };
+      }
       const before = snapshotIds(ed);
       ed.setSel(topObjs(ed, ids(a)));
       const target = await toolTarget(ed, x);

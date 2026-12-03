@@ -1,6 +1,6 @@
 # Plugins (developer notes)
 
-Status: stage 1 of [#205](https://github.com/KizamuBeam/kizamubeam/issues/205) and of [#335](https://github.com/KizamuBeam/kizamubeam/issues/335): runtime, plugins in extension packs (format version 2), generator plugins in the toolbox, dialog schema version 1 and the headless runner. Stage 2 of #335 adds `view` (suggested texts) and `onChange` with in-dialog questions, stage 3 lists of rows and action buttons with the selection, an image file or the camera image as input (dialog schema version 2), stage 4 a drawing surface, selectable rows and row buttons (dialog schema version 3). 3D models reach plugins as resources. Stage 5 of [#211](https://github.com/KizamuBeam/kizamubeam/issues/211) adds host functions (boolean operations, offsets, curve fitting, tracing), progress reports, cancelling and sessions. Stage 3 of #205 adds two more kinds: path tools and image filters. Stage 6 of #211 keeps images with the project as resources (dialog schema version 4: `store`, `selectedImage`), stage 7 adds steps, sortable lists, colour columns and region maps (dialog schema version 5). [#411](https://github.com/KizamuBeam/kizamubeam/issues/411) adds the surface help as a list (dialog schema version 6), fields and marks in the preview from `draw`.
+Status: stage 1 of [#205](https://github.com/KizamuBeam/kizamubeam/issues/205) and of [#335](https://github.com/KizamuBeam/kizamubeam/issues/335): runtime, plugins in extension packs (format version 2), generator plugins in the toolbox, dialog schema version 1 and the headless runner. Stage 2 of #335 adds `view` (suggested texts) and `onChange` with in-dialog questions, stage 3 lists of rows and action buttons with the selection, an image file or the camera image as input (dialog schema version 2), stage 4 a drawing surface, selectable rows and row buttons (dialog schema version 3). 3D models reach plugins as resources. Stage 5 of [#211](https://github.com/KizamuBeam/kizamubeam/issues/211) adds host functions (boolean operations, offsets, curve fitting, tracing), progress reports, cancelling and sessions. Stage 3 of #205 adds two more kinds: path tools and image filters. Stage 6 of #211 keeps images with the project as resources (dialog schema version 4: `store`, `selectedImage`), stage 7 adds steps, sortable lists, colour columns and region maps (dialog schema version 5). [#411](https://github.com/KizamuBeam/kizamubeam/issues/411) adds the surface help as a list (dialog schema version 6), fields and marks in the preview from `draw`. A fourth kind, **analyzers**, reads the design and reports numbers, warnings and a table without changing it (see [Analyzers](#analyzers)).
 
 A plugin computes geometry from parameters. It gets JSON in and gives JSON out. It cannot reach files, the network, the DOM, Tauri or the editor. Every plugin runs in its own Web Worker, and the app checks every answer before anything reaches the drawing.
 
@@ -310,6 +310,71 @@ An issue with level `error` means there is nothing to apply (the dialog shows it
 
 In the TypeScript SDK, `definePathTool({ apply })` and `defineImageFilter({ apply })` register a tool, `pixels(image)` decodes the gray bytes and `base64(bytes)` encodes them. In Rust, implement `Plugin::apply(input, params)` (`validate` and `generate` have defaults for tools), with `kzb_plugin::pixels` and `kzb_plugin::base64`.
 
+## Analyzers
+
+An **analyzer** (`"type": "analyzer"`) reads objects and reports: info rows, warnings, an optional table and objects to highlight. It never changes the document (no „Apply“, no undo step), so it can price a job, list parts or check images. Its manifest is a tool manifest (`params`, `texts`, `icon`, `category`, `host`, dialog version 1 fields, sections, „Advanced“, showIf; lists, actions, the surface and `inputs` are refused, `kind` is ignored) with three optional fields, refused on other types:
+
+```jsonc
+"accepts": ["paths", "images"],          // what the objects hand over; default ["paths"]; texts come as outlines in paths
+"imagePixels": true,                     // images carry their gray pixels too (needs "images" in accepts); default false
+"scopes": ["selection", "page", "document"], // what the user may analyse; default ["selection"]; the first is the default
+"context": ["estimate", "electricity", "material", "workArea"]
+```
+
+Older apps refuse the type: set the pack's `minApp` to the first release with analyzers.
+
+**Input of `apply`** (30 s, like tools):
+
+```jsonc
+{
+  "params": { … },
+  "scope": "selection" | "page" | "document",
+  "objects": [{
+    "id": "17", "kind": "path" | "text" | "image" | "gen", "layer": 2,
+    "page": 1,                                         // only in scope "document"
+    "bounds": { "x0": 0, "y0": 0, "x1": 40, "y1": 30 }, // mm, page coordinates, y down
+    "subs": [ … ],                                     // paths in mm (not for images)
+    "image": { "widthMm": 80, "heightMm": 60, "pxW": 945, "pxH": 709, "dpi": 300, "darkShare": 0.42, "meanGray": 151,
+               "gray": { "width", "height", "data" } }  // gray only with imagePixels
+  }],
+  "layers": [{ "index": 2, "name": "Cut", "output": true, "mode": "line", "layerType": "cut", "speed": 600, "power": 80,
+               "minPower": 0, "passes": 2, "interval": null, "air": true, "material": { "name", "thickness", "kerf" } | null }]
+}
+```
+
+- Selection: the selected objects, groups flattened to their leaves; page: every object of the current page; document: every page (with `page`). Only kinds in `accepts` are handed over. Hidden and locked layers and layers without output (`output: false`) count; the plugin decides.
+- Images: `widthMm`/`heightMm` is the placed size, `pxW`/`pxH` the pixels of the original, `dpi` the pixels per inch along x at the placed size, `darkShare` the share of pixels with gray < 128 and `meanGray` the mean gray (0 … 255); transparent pixels count as white. Values come from the image's own pixels, before the layer's image settings (dither, adjustments). `gray` is one byte per pixel like an image filter's input; all images of one call together have at most 16 million pixels (each image is scaled down to its share).
+- `layers` lists every layer the objects use, in index order: the stored mode, `layerType` (stored, otherwise `cut` for a layer that cuts lines and `engrave` else), speed (mm/min), power and minimum power (%), passes, `interval` (mm; null on a line layer without images), air assist and the material of its library entry.
+- More than 5000 objects or 500 000 nodes, an image that is not loaded yet or nothing to analyse: the dialog shows a message instead of calling the plugin.
+
+**Context** (`host.context`, declared under `context`, sent before every call):
+
+- `estimate` (analyzers only): the job estimate of the analysed objects from the Preview's pipeline (job built with only these top-level objects, one job per page, summed): `{ seconds, laserSeconds, travelSeconds, engraveSeconds, cutSeconds, cutLength, rapidLength, bounds, layers: [{ layer, name, seconds }], energy: { kWh, cost, currency } }` in seconds and mm; `bounds` in machine coordinates like the Preview's area; `energy` from the energy settings, `cost` = kWh × tariff, each null when not configured. `null` when nothing would be lasered. It is built only when declared (building the job takes time); the dialog shows „Estimating job …“ meanwhile.
+- `electricity` (analyzers and generators): `{ tariff, currency }` from the settings, `tariff` null when not set.
+- `material` (the current layer's material) and `workArea` as for generators.
+
+**Answer** (`checkAnalyzeResult` in `contract.ts`, anything else is `plugin-bad-output`):
+
+```jsonc
+{
+  "issues": [ … ],                         // as for tools
+  "info": [[label, value], …],              // texts, at most 40 rows
+  "table": { "columns": [text, …],          // optional, 1 … 12 columns
+             "rows": [[text | number, …]] }, // at most 1000 rows, each as long as columns
+  "marks": [{ "id": "17", "level": "error" | "warn" | "info" }] // optional, ids from the input
+}
+```
+
+Column titles and plain info labels are looked up as text codes first; numbers in cells stay numbers (shown in the user's number format, written with a dot to CSV).
+
+**Dialog.** Tiles appear with the tools under “From extensions” (category respected). An analyzer with only the selection scope asks for a fitting selection first; one with other scopes opens directly (on the page scope when nothing fitting is selected). Several scopes give a choice „Scope“ above the fields; changing it collects the input again. The preview shows the analysed objects (images as their box in their mean tone) with marked objects tinted by level; info rows sit under the preview, the table below the fields (scrolling), issues in the foot. Buttons: “Copy” (info and table as tab-separated text), “Save as CSV” (with a table: comma-separated, RFC 4180 quoting, UTF-8 with BOM) and “Close”. The last values are kept per analyzer (`kizamubeam.tool.<id>`).
+
+**MCP.** `list_extensions` lists analyzers under `tools` with `type: "analyzer"`, `accepts`, `scopes` and `contexts`. `run_extension_tool { tool, ids?, scope?, params }` returns `{ scope, info: [[label, value], …], table?, issues: [{ level, code?, key?, msg }], marks? }` and changes neither the document nor the selection; `ids` are needed for the scope `selection` (the default when ids are given, otherwise the first scope of the manifest).
+
+**Headless.** `runTool(manifest, params, input?, { context? })` runs an analyzer on `sampleInput('analyzer', manifest)`: the square with a hole and the open line as `path` objects on layer 0 (line, cut, 3 mm plywood) and a 32 × 24 px gray ramp as an image on layer 1 (fill, engrave, interval 0.1 mm), as far as `accepts` allows, with gray pixels when `imagePixels` is set; context from `SAMPLE_CONTEXT` (a fixed estimate, electricity 0.30 EUR per kWh), each name replaceable, `null` for none. `plugin:check` runs the defaults (they must give info or a table), twice (same report), every choice, and once with every declared context `null` (a crash there is an error). The install test runs the defaults once on the sample.
+
+**SDKs.** TypeScript: `defineAnalyzer({ apply })` with `AnalyzeInput`, `AnalyzeObject`, `AnalyzeLayer`, `AnalyzeResult`, `EstimateContext`, `ElectricityContext`, and `host.context('estimate' | 'electricity')`. Rust: `Plugin::apply` gets the input as JSON; `AnalyzeInput` (`serde_json::from_value`), `AnalyzeResult`, `EstimateContext` and `ElectricityContext` are typed.
+
 ## JavaScript
 
 The script sets `globalThis.plugin`:
@@ -389,4 +454,4 @@ Built so far (`plugins/core/dist/org.kizamubeam.core-generators.kzp`): gear, box
 
 ## Tests
 
-`npm run test:plugins` runs both runtimes in Node (the hole plate, a JavaScript plugin, the time and memory limits, refused output, host functions from both runtimes), path tools and image filters (`scripts/plugin-tools-test.ts`: manifest, contract, registry, check, applying to the selection, `run_extension_tool`), plugins in packs (`scripts/plugin-packs-test.ts`) the dialog schema with the headless runner (`scripts/plugin-dialog-test.ts`) and both templates (`scripts/plugin-sdk-test.ts`, the Rust one only where the wasm32 target is installed) and network access (`scripts/plugin-net-test.ts`: manifest, host.fetch round trip, the checks of `net.ts` with a fake transport, the generator computing again).
+`npm run test:plugins` runs both runtimes in Node (the hole plate, a JavaScript plugin, the time and memory limits, refused output, host functions from both runtimes), path tools and image filters (`scripts/plugin-tools-test.ts`: manifest, contract, registry, check, applying to the selection, `run_extension_tool`), analyzers (`scripts/plugin-analyzer-test.ts`: manifest, contract, sample input and context, check, input from the editor in every scope, the estimate only when declared, CSV, `run_extension_tool` changing nothing), plugins in packs (`scripts/plugin-packs-test.ts`) the dialog schema with the headless runner (`scripts/plugin-dialog-test.ts`) and both templates (`scripts/plugin-sdk-test.ts`, the Rust one only where the wasm32 target is installed) and network access (`scripts/plugin-net-test.ts`: manifest, host.fetch round trip, the checks of `net.ts` with a fake transport, the generator computing again).
