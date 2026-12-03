@@ -263,16 +263,22 @@ export async function openPluginTool(ed: Editor, tool: PluginTool) {
     { class: 'offset-dialog gen-dialog' },
     h('h3', {}, tool.name),
     tool.desc ? h('p', { class: 'muted' }, tool.desc) : null,
-    h('div', { class: 'qr-layout' },
-      h('div', {},
-        h('div', { class: 'form' }, ...main),
-        ...sectionEls,
-        adv.length ? h('details', {}, h('summary', {}, t('Erweitert')), h('div', { class: 'form' }, ...adv)) : null,
+    // Same layout as the generator dialog (#411): the body scrolls when the sections do not fit, the foot
+    // (issues, buttons) stays at the bottom
+    h('div', { class: 'gen-body' },
+      h('div', { class: 'qr-layout gen-main' },
+        h('div', { class: 'gen-fields' },
+          h('div', { class: 'form' }, ...main),
+          ...sectionEls,
+          adv.length ? h('details', {}, h('summary', {}, t('Erweitert')), h('div', { class: 'form' }, ...adv)) : null,
+        ),
+        h('div', { class: 'gen-side' }, canvas, infoEl),
       ),
-      h('div', {}, canvas, infoEl),
     ),
-    issuesEl,
-    h('div', { class: 'dialog-buttons' }, h('button', { class: 'btn', onclick: () => dlg.close() }, t('Abbrechen')), okBtn),
+    h('div', { class: 'gen-foot' },
+      issuesEl,
+      h('div', { class: 'dialog-buttons' }, h('button', { class: 'btn', onclick: () => dlg.close() }, t('Abbrechen')), okBtn),
+    ),
   );
   dlg.addEventListener('keydown', (e) => e.stopPropagation());
   dlg.addEventListener('close', () => {
