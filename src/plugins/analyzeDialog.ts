@@ -126,10 +126,14 @@ export async function analyzeTarget(ed: Editor, tool: PluginTool, scope: Analyze
   return { input: { scope, objects, layers }, tops: tops.filter((x) => x.objs.length) };
 }
 
-/** The context the analyzer declares; the job estimate is built from the analysed objects (Preview pipeline) */
+/**
+ * The context the analyzer declares; the job estimate is built from the analysed objects through the Preview's
+ * pipeline (makeJob → buildJob, so the document's job graph applies)
+ */
 export async function analyzeContext(ed: Editor, tool: PluginTool, target: AnalyzeTarget): Promise<ToolContext> {
   const ctx: ToolContext = {};
-  for (const w of tool.manifest.context ?? []) ctx[w] = w === 'estimate' ? await estimateFor(ed, target.tops) : editorContext(ed, w);
+  // A job that cannot be built (e.g. a broken job graph) has no estimate, like a job with nothing to laser
+  for (const w of tool.manifest.context ?? []) ctx[w] = w === 'estimate' ? await estimateFor(ed, target.tops).catch(() => null) : editorContext(ed, w);
   return ctx;
 }
 
