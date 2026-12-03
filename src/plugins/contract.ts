@@ -17,7 +17,7 @@ export const PLUGIN_API = 1;
 /** resource: data a parameter refers to (e.g. a 3D model), sent once per process before it is needed */
 /** draw, onSurface: the drawing surface of the dialog */
 /** open, close: a dialog with the plugin was opened or closed (a session: keep or drop expensive work) */
-/** apply: a path tool or image filter computes its result for the selection (#205 stage 3) */
+/** apply: a path tool or image filter computes its result for the selection (#205 stage 3), an analyzer its report */
 /** migrate: parameters saved by an older version of the plugin ({ params, from }) → parameters of this version */
 export type PluginFn = 'validate' | 'generate' | 'view' | 'onChange' | 'onEvent' | 'resource' | 'draw' | 'onSurface' | 'open' | 'close' | 'apply' | 'migrate';
 
@@ -62,8 +62,11 @@ export const LIMITS = {
   /** Pixels of an image a filter gets or returns, and the longest side */
   imagePixels: 16_000_000,
   imageSide: 8000,
-  /** Objects a path tool gets or returns */
+  /** Objects a path tool gets or returns (and an analyzer gets) */
   objects: 5000,
+  /** Columns and rows of an analyzer's table */
+  tableColumns: 12,
+  tableRows: 1000,
   /** Size of a UTF-8 text file handed to or saved by a plugin action (Dialog v8) */
   fileBytes: 2 * 1024 * 1024,
 };
@@ -310,6 +313,90 @@ export function checkFilterResult(v: unknown): PluginFilterResult {
   if (!isObj(v)) return fail('result');
   const out: PluginFilterResult = { issues: v.issues === undefined ? [] : checkIssues(v.issues), info: checkInfo(v.info) };
   if (v.image !== undefined) out.image = checkGray(v.image);
+  return out;
+}
+
+/** An analysed object as an analyzer gets it (page coordinates in mm, y down) */
+export interface PluginAnalyzeObject {
+  id: string;
+  kind: 'path' | 'text' | 'image' | 'gen';
+  layer: number;
+  /** Page index; only in document scope */
+  page?: number;
+  bounds: { x0: number; y0: number; x1: number; y1: number };
+  /** Paths in mm, texts as outlines (not for images) */
+  subs?: SubPath[];
+  /** Images: size, resolution and tone; gray pixels only when the manifest asks for imagePixels */
+  image?: {
+    widthMm: number;
+    heightMm: number;
+    pxW: number;
+    pxH: number;
+    dpi: number;
+    darkShare: number;
+    meanGray: number;
+    gray?: { width: number; height: number; data: string };
+  };
+}
+/** A layer the analysed objects use, with its laser settings */
+export interface PluginAnalyzeLayer {
+  index: number;
+  name: string;
+  output: boolean;
+  mode: string;
+  layerType: 'cut' | 'engrave' | 'mark';
+  speed: number;
+  power: number;
+  minPower: number;
+  passes: number;
+  interval: number | null;
+  air: boolean;
+  material: { name: string | null; thickness: number | null; kerf: number | null } | null;
+}
+/** Input of an analyzer's apply() (without params) */
+export interface PluginAnalyzeInput {
+  scope: 'selection' | 'page' | 'document';
+  objects: PluginAnalyzeObject[];
+  layers: PluginAnalyzeLayer[];
+}
+/** A table of an analyzer's answer: cells are texts or plain numbers */
+export interface PluginTable {
+  columns: PluginText[];
+  rows: (PluginText | number)[][];
+}
+export type PluginMarkLevel = 'error' | 'warn' | 'info';
+/** Answer of an analyzer: info rows, an optional table and objects to highlight; it changes nothing */
+export interface PluginAnalyzeResult {
+  issues: PluginIssue[];
+  info: [PluginText, PluginText][];
+  table?: PluginTable;
+  marks?: { id: string; level: PluginMarkLevel }[];
+}
+
+/** Check the answer of an analyzer's apply(); marks must name input objects */
+export function checkAnalyzeResult(v: unknown, ids: ReadonlySet<string>): PluginAnalyzeResult {
+  if (!isObj(v)) return fail('result');
+  const out: PluginAnalyzeResult = { issues: v.issues === undefined ? [] : checkIssues(v.issues), info: checkInfo(v.info) };
+  if (v.table !== undefined) {
+    const tb = v.table;
+    if (!isObj(tb) || !Array.isArray(tb.columns) || !tb.columns.length || tb.columns.length > LIMITS.tableColumns) return fail('table columns');
+    if (!Array.isArray(tb.rows) || tb.rows.length > LIMITS.tableRows) return fail('table rows');
+    const n = tb.columns.length;
+    out.table = {
+      columns: tb.columns.map((c) => checkText(c)),
+      rows: tb.rows.map((r) =>
+        Array.isArray(r) && r.length === n ? r.map((c) => (typeof c === 'number' ? (Number.isFinite(c) ? c : fail('table cell')) : checkText(c))) : fail('table row'),
+      ),
+    };
+  }
+  if (v.marks !== undefined) {
+    if (!Array.isArray(v.marks) || v.marks.length > LIMITS.objects) return fail('marks');
+    out.marks = v.marks.map((x) => {
+      if (!isObj(x) || !ids.has(String(x.id))) return fail('mark id');
+      const level = x.level === 'error' || x.level === 'warn' || x.level === 'info' ? x.level : fail('mark level');
+      return { id: String(x.id), level };
+    });
+  }
   return out;
 }
 

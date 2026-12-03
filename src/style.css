@@ -3719,6 +3719,17 @@ body.dock-resizing #canvas {
   max-width: 240px;
   line-height: 1.5;
 }
+/* Table of an analyzer plugin under the fields and preview: scrolls on its own */
+.analyze-table {
+  flex: none;
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.analyze-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 /* What the surface puts in the right column (#411): the room under the preview and the info, scrolling there, so it
    never makes the dialog taller; hidden in the other steps */
 .gen-side-surface {

@@ -14,7 +14,7 @@ import { pluginText, type PluginContext, type PluginManifest } from './manifest'
 import { sha256 } from '../pdfcrypt';
 import { hex } from './manifest';
 import { encodeMesh, meshId, weld } from '../model3d/mesh';
-import { isToolType, pluginTool, sampleInput, type ToolInput, type ToolResult } from './tool';
+import { isToolType, pluginTool, sampleInput, type ToolContext, type ToolInput, type ToolResult } from './tool';
 import { clearNetCache, setNetConsent, setNetTransport } from './net';
 
 /**
@@ -56,10 +56,20 @@ export function useNetAnswers(m: PluginManifest, answers: readonly NetAnswer[]) 
 
 /** Context a headless run hands to host.context (#386); null = the app has none (e.g. a layer without material) */
 export type HeadlessContext = Partial<Record<PluginContext, unknown>>;
-/** Context of headless runs unless a test gives its own: 3 mm plywood on a 400 × 300 mm machine */
+/**
+ * Context of headless runs unless a test gives its own: 3 mm plywood on a 400 × 300 mm machine, 0.30 EUR per kWh,
+ * and a fixed job estimate for the analyzer sample (sampleInput)
+ */
 export const SAMPLE_CONTEXT: Record<PluginContext, unknown> = {
   material: { name: 'Plywood 3 mm', thickness: 3, kerf: 0.1 },
   workArea: { width: 400, height: 300 },
+  electricity: { tariff: 0.3, currency: 'EUR' },
+  estimate: {
+    seconds: 95.4, laserSeconds: 61.2, travelSeconds: 18.6, engraveSeconds: 40.1, cutSeconds: 36.7, cutLength: 214.6, rapidLength: 152.3,
+    bounds: { x0: 0, y0: 0, x1: 96, y1: 40 },
+    layers: [{ layer: 0, name: 'Cut', seconds: 45.2 }, { layer: 1, name: 'Engrave', seconds: 50.2 }],
+    energy: { kWh: 0.0042, cost: 0.0013, currency: 'EUR' },
+  },
 };
 
 export interface DialogState {
@@ -347,6 +357,9 @@ export interface ToolState {
   objects?: { from?: string; subs: number; nodes: number }[];
   /** Image filter: size of the new image */
   image?: { width: number; height: number };
+  /** Analyzer: the table and the marked objects */
+  table?: ToolResult['table'];
+  marks?: ToolResult['marks'];
   /** SHA-256 of the result, to compare runs */
   geometry: string;
   /** The full answer, to look at the paths or pixels */
@@ -354,25 +367,31 @@ export interface ToolState {
 }
 
 /**
- * Run a path tool or image filter once (#205 stage 3): params are checked against the schema like the dialog
- * does, input defaults to a small sample (a square with a hole and a line, or a gray ramp).
+ * Run a path tool, image filter or analyzer once (#205 stage 3): params are checked against the schema like the
+ * dialog does, input defaults to a small sample (a square with a hole and a line, a gray ramp, or both for an
+ * analyzer). An analyzer gets SAMPLE_CONTEXT unless opts.context replaces names of it (null = the app has none).
  */
-export async function runTool(m: PluginManifest, params: Record<string, unknown> = {}, input?: ToolInput): Promise<ToolState> {
+export async function runTool(m: PluginManifest, params: Record<string, unknown> = {}, input?: ToolInput, opts: { context?: HeadlessContext } = {}): Promise<ToolState> {
   const x = pluginTool(m, { id: 'headless', name: 'headless' });
   try {
     const bad = checkInput(x, params);
     if (bad.length) throw new ScriptError(bad.map((i) => i.msg).join('; '));
     const p = normalizeParams(x, params);
-    const r = await x.run(p, input ?? sampleInput(x.type));
+    const ctx: ToolContext = { ...SAMPLE_CONTEXT, ...opts.context };
+    const r = await x.run(p, input ?? sampleInput(x.type, m), ctx);
+    // The analyzer's report is its result
+    const result = x.type === 'analyzer' ? [r.info, r.table ?? null, r.marks ?? null] : (r.objects ?? (r.image ? [r.image.width, r.image.height, Array.from(r.image.data)] : null));
     const out: ToolState = {
       params: p,
       issues: r.issues.map((i) => ({ ...(i.key ? { key: i.key } : {}), level: i.level, ...(i.code ? { code: i.code } : {}), msg: i.msg })),
       info: r.info,
-      geometry: hex(sha256(new TextEncoder().encode(JSON.stringify(r.objects ?? (r.image ? [r.image.width, r.image.height, Array.from(r.image.data)] : null))))),
+      geometry: hex(sha256(new TextEncoder().encode(JSON.stringify(result)))),
       result: r,
     };
     if (r.objects) out.objects = r.objects.map((o) => ({ ...(o.from ? { from: o.from } : {}), subs: o.subs.length, nodes: o.subs.reduce((n, sp) => n + sp.nodes.length, 0) }));
     if (r.image) out.image = { width: r.image.width, height: r.image.height };
+    if (r.table) out.table = r.table;
+    if (r.marks) out.marks = r.marks;
     return out;
   } finally {
     x.dispose();
@@ -390,11 +409,18 @@ async function checkTool(m: PluginManifest, errors: string[], codes: Set<string>
   const d = await runTool(m);
   note(d, 'defaults');
   if (d.issues.some((i) => i.level === 'error')) errors.push(`defaults: ${d.issues.filter((i) => i.level === 'error').map((i) => i.code ?? i.msg).join(', ')}`);
-  else if (!d.objects && !d.image) errors.push('defaults: no result on the sample input');
+  else if (m.type === 'analyzer' ? !d.info.length && !d.table : !d.objects && !d.image) errors.push(m.type === 'analyzer' ? 'defaults: no info or table on the sample input' : 'defaults: no result on the sample input');
   if ((await runTool(m)).geometry !== d.geometry) errors.push('defaults: two runs give different results (use a seed parameter instead of randomness or time)');
   for (const s of m.schema) {
     const steps = s.type === 'enum' ? s.options.filter(([v]) => v !== s.def).map(([v]) => ({ [s.key]: v })) : s.type === 'bool' ? [{ [s.key]: !s.def }] : [];
     for (const step of steps) note(await runTool(m, step), JSON.stringify(step));
+  }
+  // Declared context the app may not have (no material, nothing to laser): an issue with a text, not a crash
+  if (m.type === 'analyzer' && m.context?.length) {
+    const none = await runTool(m, {}, undefined, { context: Object.fromEntries(m.context.map((w) => [w, null])) });
+    note(none, 'without context');
+    for (const i of none.issues)
+      if (i.code && !/^(plugin|net|host|check|joint)-/.test(i.code) && pluginText(m.texts, 'en', i.code) === undefined) errors.push(`without context: ${i.code} (report an issue when host.context answers null)`);
   }
 }
 

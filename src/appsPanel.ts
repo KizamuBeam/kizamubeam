@@ -26,6 +26,7 @@ import { ensurePacks, onPacksChanged, packTemplates } from './packs';
 import { startFromTemplate } from './templateDialogs';
 import { pluginGenerators, pluginTools } from './plugins/registry';
 import { openPluginTool, toolNeeds } from './plugins/toolDialog';
+import { openAnalyzer } from './plugins/analyzeDialog';
 import { openGenerator } from './generators/run';
 import { version as APP_VERSION } from '../package.json';
 
@@ -157,7 +158,8 @@ export function buildAppsPanel(ed: Editor) {
           run: () => openGenerator(ed, g),
         };
       }),
-      // Path tools and image filters from extension plugins; they work on the selection
+      // Path tools, image filters and analyzers from extension plugins; they work on the selection (analyzers also
+      // on the page or document when their manifest allows it)
       ...ptools.map((x): Tile => {
         const cat = resolvePluginCategory(x, ICONS);
         const group = cat?.id ?? 'pack';
@@ -172,7 +174,7 @@ export function buildAppsPanel(ed: Editor) {
               hint(ed, need);
               return false;
             }
-            void openPluginTool(ed, x);
+            void (x.type === 'analyzer' ? openAnalyzer(ed, x) : openPluginTool(ed, x));
           },
         };
       }),

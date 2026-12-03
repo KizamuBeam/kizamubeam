@@ -6192,5 +6192,10 @@
   "Bitte die Einstellungen vor dem ersten Job prüfen.": "Verifique as configurações antes do primeiro trabalho.",
   "Aus LightBurn": "Do LightBurn",
   "Gerätedatei aus LightBurn (.lbdev oder .lbzip) importieren, wie sie Hersteller anbieten": "Importar um arquivo de dispositivo do LightBurn (.lbdev ou .lbzip), como os publicados pelos fabricantes",
-  "Gerätedatei importieren …": "Importar arquivo de dispositivo …"
+  "Gerätedatei importieren …": "Importar arquivo de dispositivo …",
+  "Keine passenden Objekte zum Analysieren.": "Nenhum objeto adequado para analisar.",
+  "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Demais para analisar: no máximo {objects} objetos e {nodes} nós.",
+  "Ganzes Dokument": "Documento inteiro",
+  "Schätze Job …": "Estimando o trabalho …",
+  "Als CSV speichern": "Salvar como CSV"
 }

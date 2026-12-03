@@ -17,7 +17,7 @@ export const pluginProblems = () => problems;
 /** Registered plugin generators in pack order */
 export const pluginGenerators = (): PluginGenerator[] => [...active.values()];
 
-/** Path tools and image filters of the installed extensions (#205 stage 3), in pack order */
+/** Path tools, image filters and analyzers of the installed extensions (#205 stage 3), in pack order */
 export const pluginTools = (): PluginTool[] => [...tools.values()];
 export const getPluginTool = (id: string): PluginTool | undefined => tools.get(id);
 /** Called when the list of tools changes; returns the function that stops listening */
@@ -132,7 +132,7 @@ export async function testLoadPlugins(
 async function testLoadTool(m: Pack['plugins'][number], pack: Pick<Pack, 'id' | 'name'>): Promise<string | null> {
   const x = pluginTool(m, { id: pack.id, name: pack.name });
   try {
-    const r = await x.run(defaultParams(x), sampleInput(x.type));
+    const r = await x.run(defaultParams(x), sampleInput(x.type, m));
     return r.issues.find((i) => i.code?.startsWith('plugin-'))?.msg ?? null;
   } finally {
     x.dispose();

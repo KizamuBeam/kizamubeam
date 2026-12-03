@@ -1,6 +1,6 @@
 // Path tools and image filters from extensions in the editor (#205 stage 3): what the selection hands to the
 // plugin, the dialog with fields and a preview, and applying the result as one undo step. The MCP tool
-// run_extension_tool uses the same input and apply functions.
+// run_extension_tool uses the same input and apply functions. Analyzers share the fields (analyzeDialog.ts).
 import type { Editor } from '../editor';
 import { check, numField, select } from '../arrayDialogs';
 import { h } from '../dom';
@@ -21,8 +21,18 @@ export type ToolTarget =
   | { type: 'pathtool'; objs: Obj[]; input: { objects: PluginToolObject[] } }
   | { type: 'imagefilter'; obj: Obj; alpha: Uint8ClampedArray; input: { image: PluginGray } };
 
+/** Does an analyzer look at this object: an image or shape (also inside a group) of a kind its manifest accepts */
+export function analyzable(tool: PluginTool, o: Obj): boolean {
+  const accepts = tool.manifest.accepts ?? ['paths'];
+  for (const [leaf] of leaves([o])) if (accepts.includes(leaf.shape.kind === 'image' ? 'images' : 'paths')) return true;
+  return false;
+}
+
 /** The selection a tool needs, as a message when it is missing; null when the tool can start */
 export function toolNeeds(ed: Editor, tool: PluginTool): string | null {
+  // An analyzer that may also look at the page or the document opens without a selection
+  if (tool.type === 'analyzer')
+    return tool.manifest.scopes?.some((s) => s !== 'selection') || ed.sel.some((o) => analyzable(tool, o)) ? null : t('„{name}“: erst passende Objekte auswählen.', { name: tool.name });
   if (tool.type === 'imagefilter') return ed.sel.length === 1 && ed.sel[0].shape.kind === 'image' ? null : t('„{name}“: erst ein Bild auswählen.', { name: tool.name });
   return ed.sel.some((o) => o.shape.kind !== 'image') ? null : t('„{name}“: erst passende Objekte auswählen.', { name: tool.name });
 }
@@ -109,7 +119,8 @@ export async function applyToolResult(ed: Editor, tool: PluginTool, target: Tool
   return true;
 }
 
-function lastParams(tool: PluginTool): Params {
+/** Parameters the tool was last used with (or its defaults) */
+export function lastParams(tool: PluginTool): Params {
   try {
     const raw = JSON.parse(localStorage.getItem(LAST_KEY(tool.id)) ?? 'null');
     if (raw && typeof raw === 'object') return normalizeParams(tool, raw);
@@ -119,20 +130,26 @@ function lastParams(tool: PluginTool): Params {
   return defaultParams(tool);
 }
 
-/** Open the dialog of a path tool or image filter for the current selection */
-export async function openPluginTool(ed: Editor, tool: PluginTool) {
-  const target = await toolTarget(ed, tool);
-  if (!target) {
-    ed.emit('tool');
-    return;
+/** Keep the parameters for the next time the tool is opened */
+export function saveLastParams(tool: PluginTool, p: Params) {
+  try {
+    localStorage.setItem(LAST_KEY(tool.id), JSON.stringify(normalizeParams(tool, p)));
+  } catch {
+    /* no storage */
   }
-  const p = lastParams(tool);
+}
+
+/**
+ * The fields of a tool's dialog (main fields, sections, „Advanced“) editing p; changed() runs after every edit.
+ * show() hides the fields whose condition is off, mark() flags fields with an error.
+ */
+export function toolFields(tool: PluginTool, p: Params, changed: () => void) {
   const rows = new Map<string, HTMLElement[]>();
   const field = (s: ParamSpec): HTMLElement[] => {
     const id = `tool-${s.key}`;
     const set = (v: Params[string]) => {
       p[s.key] = v;
-      update();
+      changed();
     };
     const label = (text: string) => h('label', { for: id, title: s.title ?? '' }, text);
     if (s.type === 'data') return [];
@@ -157,6 +174,35 @@ export async function openPluginTool(ed: Editor, tool: PluginTool) {
   }
   const sectionEls = [...sections].map(([label, els]) => h('details', { open: true, class: 'gen-section' }, h('summary', {}, label), h('div', { class: 'form' }, ...els)));
   const sectionKeys = [...sections.keys()].map((label) => tool.schema.filter((s) => !s.advanced && s.section === label));
+  return {
+    /** Elements for the field column; `first` goes on top of the main fields (label and control) */
+    els: (first: HTMLElement[] = []) => [
+      h('div', { class: 'form' }, ...first, ...main),
+      ...sectionEls,
+      adv.length ? h('details', {}, h('summary', {}, t('Erweitert')), h('div', { class: 'form' }, ...adv)) : null,
+    ],
+    show(np: Params) {
+      for (const s of tool.schema) rows.get(s.key)!.forEach((el) => (el.hidden = !fieldActive(s, np)));
+      sectionEls.forEach((el, i) => (el.hidden = !sectionKeys[i].some((s) => fieldActive(s, np))));
+    },
+    mark(issues: readonly { key?: string; level: string }[]) {
+      for (const s of tool.schema) {
+        const bad = issues.some((i) => i.key === s.key && i.level === 'error');
+        rows.get(s.key)!.forEach((el) => el.classList.toggle('invalid', bad));
+      }
+    },
+  };
+}
+
+/** Open the dialog of a path tool or image filter for the current selection */
+export async function openPluginTool(ed: Editor, tool: PluginTool) {
+  const target = await toolTarget(ed, tool);
+  if (!target) {
+    ed.emit('tool');
+    return;
+  }
+  const p = lastParams(tool);
+  const form = toolFields(tool, p, () => update());
 
   const canvas = h('canvas', { class: 'gen-preview', width: 240, height: 240 }) as HTMLCanvasElement;
   const infoEl = h('div', { class: 'gen-info' });
@@ -214,10 +260,7 @@ export async function openPluginTool(ed: Editor, tool: PluginTool) {
       ...(result?.issues.some((i) => i.code === 'plugin-cancelled' || i.code === 'plugin-timeout') ? [h('button', { class: 'btn small', onclick: () => compute() }, t('Neu berechnen'))] : []),
     );
     infoEl.replaceChildren(...(result?.info ?? []).map(([k, v]) => h('div', {}, h('span', { class: 'muted' }, k), ' ', v)));
-    for (const s of tool.schema) {
-      const bad = !!result?.issues.some((i) => i.key === s.key && i.level === 'error');
-      rows.get(s.key)!.forEach((el) => el.classList.toggle('invalid', bad));
-    }
+    form.mark(result?.issues ?? []);
     okBtn.disabled = !result || !(result.objects || result.image);
     draw();
   };
@@ -233,9 +276,7 @@ export async function openPluginTool(ed: Editor, tool: PluginTool) {
     });
   };
   const update = () => {
-    const np = normalizeParams(tool, p);
-    for (const s of tool.schema) rows.get(s.key)!.forEach((el) => (el.hidden = !fieldActive(s, np)));
-    sectionEls.forEach((el, i) => (el.hidden = !sectionKeys[i].some((s) => fieldActive(s, np))));
+    form.show(normalizeParams(tool, p));
     clearTimeout(timer);
     // A running call is stopped: only the newest parameters count
     if (!result) tool.cancel();
@@ -250,11 +291,7 @@ export async function openPluginTool(ed: Editor, tool: PluginTool) {
     class: 'btn primary',
     onclick: async () => {
       if (!result) return;
-      try {
-        localStorage.setItem(LAST_KEY(tool.id), JSON.stringify(normalizeParams(tool, p)));
-      } catch {
-        /* no storage */
-      }
+      saveLastParams(tool, p);
       if (await applyToolResult(ed, tool, target, result)) dlg.close();
     },
   }, t('Anwenden')) as HTMLButtonElement;
@@ -267,11 +304,7 @@ export async function openPluginTool(ed: Editor, tool: PluginTool) {
     // (issues, buttons) stays at the bottom
     h('div', { class: 'gen-body' },
       h('div', { class: 'qr-layout gen-main' },
-        h('div', { class: 'gen-fields' },
-          h('div', { class: 'form' }, ...main),
-          ...sectionEls,
-          adv.length ? h('details', {}, h('summary', {}, t('Erweitert')), h('div', { class: 'form' }, ...adv)) : null,
-        ),
+        h('div', { class: 'gen-fields' }, ...form.els()),
         h('div', { class: 'gen-side' }, canvas, infoEl),
       ),
     ),

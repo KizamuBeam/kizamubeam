@@ -36,6 +36,8 @@ export const setResourceSource = (s: ResourceSource) => void (resourceSource = s
 export type ContextSource = (what: PluginContext) => unknown;
 let contextSource: ContextSource = () => null;
 export const setContextSource = (s: ContextSource) => void (contextSource = s);
+/** The app's answer for one context name (tools take it when a call does not bring its own) */
+export const contextSourceOf = (what: PluginContext) => contextSource(what);
 
 const listeners = new Set<(id: string) => void>();
 /** Called with the generator id whenever a plugin answer arrives; returns the function that stops listening */

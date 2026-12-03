@@ -21,7 +21,8 @@ export interface PluginManifest {
   api: number;
   /**
    * Plugin kind: a generator (parameters → parts), a path tool (parameters and the selected shapes → shapes that
-   * replace them) or an image filter (parameters and a grayscale image → a grayscale image), #205 stage 3
+   * replace them) or an image filter (parameters and a grayscale image → a grayscale image), #205 stage 3, or an
+   * analyzer (parameters and the analysed objects → numbers, warnings and a table; it never changes the document)
    */
   type: PluginType;
   /** part = one part, assembly = several parts (generators only) */
@@ -59,6 +60,12 @@ export interface PluginManifest {
   inputs?: PluginInput[];
   /** Context the generator reads with host.context (#386); declaring it allows the host function context */
   context?: PluginContext[];
+  /** Analyzers: what the analysed objects hand over (paths, images), always set for analyzers */
+  accepts?: AnalyzerAccept[];
+  /** Analyzers: images carry grayscale pixels as well as their metadata */
+  imagePixels?: boolean;
+  /** Analyzers: what the user may analyse; the first entry is the default, always set for analyzers */
+  scopes?: AnalyzerScope[];
   /** Host functions the plugin calls (hostfns.ts: boolean, offset, fit, trace); progress needs no entry */
   host?: string[];
   /** Servers the app may fetch data from for the plugin (#280); needs the host function fetch */
@@ -136,8 +143,15 @@ function netHost(v: unknown, at: string): PluginNetHost {
   return out;
 }
 
-export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter'] as const;
+export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter', 'analyzer'] as const;
 export type PluginType = (typeof PLUGIN_TYPES)[number];
+
+/** What an analyzer gets of the analysed objects: shapes as paths (texts as outlines), images */
+export const ANALYZER_ACCEPTS = ['paths', 'images'] as const;
+export type AnalyzerAccept = (typeof ANALYZER_ACCEPTS)[number];
+/** What the user may analyse: the selection, the current page, the whole document */
+export const ANALYZER_SCOPES = ['selection', 'page', 'document'] as const;
+export type AnalyzerScope = (typeof ANALYZER_SCOPES)[number];
 
 /**
  * What the plugin can be opened with: a 3D model the user imports (its id into `param`, its file name into `name`;
@@ -151,10 +165,13 @@ export type PluginInput =
 
 /**
  * Context a generator may ask the app for with host.context (#386): the material of the layer the part goes on
- * (name, thickness, kerf) and the work area of the machine (width and height in mm)
+ * (name, thickness, kerf), the work area of the machine (width and height in mm) and the electricity tariff of the
+ * settings. Analyzers may also ask for the job estimate of the analysed objects (estimate).
  */
-export const PLUGIN_CONTEXTS = ['material', 'workArea'] as const;
+export const PLUGIN_CONTEXTS = ['material', 'workArea', 'estimate', 'electricity'] as const;
 export type PluginContext = (typeof PLUGIN_CONTEXTS)[number];
+/** Context a generator may declare: the estimate needs objects to analyse */
+const GENERATOR_CONTEXTS: readonly PluginContext[] = ['material', 'workArea', 'electricity'];
 
 export class ManifestError extends Error {}
 
@@ -626,12 +643,29 @@ export function parsePlugin(raw: unknown, where: string): PluginManifest {
       });
     }
     if (raw.context !== undefined) {
-      if (type !== 'generator' || !Array.isArray(raw.context) || !raw.context.every((x) => (PLUGIN_CONTEXTS as readonly unknown[]).includes(x)))
-        fail(t('unbekannter Kontext in „context“ (erlaubt: {list})', { list: PLUGIN_CONTEXTS.join(', ') }));
+      const allowed: readonly PluginContext[] = type === 'analyzer' ? PLUGIN_CONTEXTS : GENERATOR_CONTEXTS;
+      if ((type !== 'generator' && type !== 'analyzer') || !Array.isArray(raw.context) || !raw.context.every((x) => (allowed as readonly unknown[]).includes(x)))
+        fail(t('unbekannter Kontext in „context“ (erlaubt: {list})', { list: allowed.join(', ') }));
       const ctx = [...new Set(raw.context as PluginContext[])];
       if (ctx.length) {
         m.context = ctx;
         m.host = [...new Set([...(m.host ?? []), 'context'])];
+      }
+    }
+    // Analyzers (read-only plugins): what they get and what the user may analyse
+    if (type !== 'analyzer') {
+      for (const key of ['accepts', 'imagePixels', 'scopes']) if (raw[key] !== undefined) fail(t('ungültige Angabe „{key}“', { key }));
+    } else {
+      const list = <T extends string>(key: string, known: readonly T[], def: T[]): T[] => {
+        const v = raw[key] ?? def;
+        if (!Array.isArray(v) || !v.length || !v.every((x) => (known as readonly unknown[]).includes(x))) return fail(t('ungültige Angabe „{key}“', { key }));
+        return [...new Set(v as T[])];
+      };
+      m.accepts = list('accepts', ANALYZER_ACCEPTS, ['paths']);
+      m.scopes = list('scopes', ANALYZER_SCOPES, ['selection']);
+      if (raw.imagePixels !== undefined) {
+        if (typeof raw.imagePixels !== 'boolean' || (raw.imagePixels && !m.accepts.includes('images'))) fail(t('ungültige Angabe „{key}“', { key: 'imagePixels' }));
+        if (raw.imagePixels) m.imagePixels = true;
       }
     }
     if (m.host?.includes('context') && !m.context) fail(t('„context“ fehlt für die Host-Funktion „context“'));
