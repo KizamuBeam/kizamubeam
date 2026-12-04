@@ -27,6 +27,7 @@ import { EditorKeyboard, loadNudgeSteps, type NudgeSteps } from './editor/keyboa
 import { EditorNodes } from './editor/nodes';
 import { EditorObjects } from './editor/objects';
 import { EditorPaths } from './editor/paths';
+import { EditorExtend } from './editor/extend';
 import { EditorPointer, loadRightPan, loadZoomInverted } from './editor/pointer';
 import { EditorRender, loadBedCenterCross, loadCanvasDark, loadCanvasFilled, loadHandleSize, loadImageSmoothing, loadShowCrosshair } from './editor/render';
 import { EditorShapeOps } from './editor/shapeops';
@@ -292,6 +293,14 @@ export class Editor {
   /** Abschnitt unter dem Mauszeiger im Trimm-Werkzeug (Welt) */
   trimHover: { obj: Obj; sub: number; span: [number, number] | null; piece: SubPath } | null = null;
   trimCache: { ver: number; world: Map<Obj, SubPath[]>; cuts: Map<string, number[]> } | null = null;
+  // Verlängern (Gegenstück zu Trimmen)
+  /** Offenes Ende unter dem Mauszeiger im Verlängern-Werkzeug (Welt) */
+  extendHover: {
+    obj: Obj; m: Mat; sub: number; atStart: boolean; end: Pt; dir: Pt;
+    path: Pt[]; cands: { pt: Pt; dist: number; virtual: boolean }[]; cand: number; mode: 'tangent' | 'arc';
+  } | null = null;
+  /** Verlängern-Modus: tangentialer Strahl oder echte Bogenfortsetzung */
+  extendMode: 'tangent' | 'arc' = 'tangent';
 
   // Verbindungen (Fingerzinken, Schlitz und Zapfen)
   /** Gewählte Kanten für eine Verbindung (höchstens zwei) und Kante unter dem Mauszeiger */
@@ -472,6 +481,10 @@ export class Editor {
     window.addEventListener('paste', (e) => this.onPaste(e));
     window.addEventListener('keyup', (e) => {
       if (e.code === 'Space') this.space = false;
+      if (this.tool === 'extend' && e.target === canvas && this.extendHover && (e.key === 'Control' || e.key === 'Meta')) {
+        const { x, y } = this.toScreen(this.cursor);
+        this.updateExtendHover(x, y, e.ctrlKey || e.metaKey);
+      }
     });
     const loop = () => {
       if (this.dirty) {
@@ -736,6 +749,7 @@ export class Editor {
     this.filletOffer = null;
     this.filletEditId = null;
     this.trimHover = null;
+    this.extendHover = null;
     this.startHover = null;
     this.relPicks = [];
     this.relHover = null;
@@ -748,6 +762,7 @@ export class Editor {
     this.clearSnap();
     this.hint = TOOL_HINTS[t];
     this.canvas.style.cursor = t === 'select' ? 'default' : t === 'text' ? 'text' : 'crosshair';
+    if (t === 'extend') this.canvas.focus();
     this.emit('tool');
   }
 }
@@ -762,6 +777,7 @@ export interface Editor
     EditorGuides,
     EditorNodes,
     EditorPaths,
+    EditorExtend,
     EditorShapeOps,
     EditorJoints,
     EditorFillet,
@@ -803,6 +819,7 @@ const PARTS = [
   EditorGuides,
   EditorNodes,
   EditorPaths,
+  EditorExtend,
   EditorShapeOps,
   EditorJoints,
   EditorFillet,

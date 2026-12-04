@@ -93,7 +93,19 @@ export class EditorKeyboard {
       this.pasteTimer = window.setTimeout(() => this.paste(), 80);
       return;
     }
-    // Mit Ctrl nur Tastenkürzel; Esc, Enter und die Knotentasten wirken ohne Ctrl
+    if (this.tool === 'extend' && el === this.canvas && !this.drag && !e.altKey) {
+      if (this.extendHover && (k === 'control' || k === 'meta')) {
+        const { x, y } = this.toScreen(this.cursor);
+        this.updateExtendHover(x, y, ctrl);
+      }
+      if (k === 'enter' && !e.repeat)
+        return run(() => this.applyExtend({ keepCopy: e.shiftKey, realOnly: ctrl }));
+      if (!ctrl && !e.repeat) {
+        if (k === 'm') return run(() => this.toggleExtendMode());
+        if (k === 'tab' && !e.shiftKey && this.cycleExtendCand()) return e.preventDefault();
+      }
+    }
+    // Mit Ctrl sonst nur Tastenkürzel.
     if (ctrl) {
       this.onCommandKey?.(e);
       return;
@@ -106,6 +118,7 @@ export class EditorKeyboard {
         if (this.tool === 'joint' && this.jointPicks.length) return this.clearJointPicks();
         if (this.tool === 'fillet' && this.filletOffer) return this.declineFilletOffer();
         if (this.tool === 'fillet' && this.filletPicks.length) return this.clearFilletPicks();
+        if (this.tool === 'extend' && this.extendHover) return this.clearExtendHover();
         if (this.tool === 'relate' && this.relPicks.length) return this.clearRelPicks();
         if (this.tool === 'measure' && this.measure) return ((this.measure = null), this.redraw());
         if (nodeMode && (this.selectedNodes().length || this.nodeTargets().some((o) => this.segmentSelection(o).size))) return this.clearNodeSel();
