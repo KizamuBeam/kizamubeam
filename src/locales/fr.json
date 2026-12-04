@@ -6223,5 +6223,22 @@
   "Zielkontur abwählen": "Désélectionner le contour cible",
   "Die Korrektursuche ist fehlgeschlagen: {reason}": "La recherche de correction a échoué : {reason}",
   "Korrektur wird gesucht: Variante {done} von {total}.": "Recherche d’une correction : variante {done} sur {total}.",
-  "Suche abbrechen": "Annuler la recherche"
+  "Suche abbrechen": "Annuler la recherche",
+  "Prüfe an der markierten Stelle die Quellpfade auf Lücken, Berührungen oder doppelte Kanten.": "Vérifiez si les tracés source comportent des ouvertures, des contacts ou des bords en double à l’endroit marqué.",
+  "Diese Insel ist nur als Näherung ableitbar. Wähle „Näherung verwenden“ in der Liste, wenn du sie übernehmen möchtest.": "Cet îlot ne peut être dérivé que par approximation. Pour l’inclure, cochez « Utiliser l’approximation » dans la liste.",
+  "Außenkontur gesperrt. Exakt ableitbare Inseln kannst du im Modus „Nur Inseln“ weiterhin wählen.": "Contour extérieur bloqué. Vous pouvez toujours sélectionner des îlots exacts en mode « Îlots uniquement ».",
+  "Die gewählte Kombination ist nicht sicher ableitbar. Wähle einzelne Inseln ab und prüfe die Vorschau erneut.": "La combinaison sélectionnée ne peut pas être dérivée de façon sûre. Désélectionnez des îlots et vérifiez à nouveau l’aperçu.",
+  "Die Auswahl enthält angenäherte Inseln.": "La sélection comprend des îlots approximés.",
+  "Näherung verwenden": "Utiliser l’approximation",
+  "Exakt ableitbar": "Contour exact",
+  "Ausgabevorschau": "Aperçu du résultat",
+  "Gesperrt / offene oder unklare Stelle": "Bloqué / point ouvert ou ambigu",
+  "Toleranzverbindung": "Raccord par tolérance",
+  "Einzelauswahl": "Sélection individuelle",
+  "Lasso": "Lasso",
+  "Berührte Näherungen verwenden": "Utiliser les approximations touchées",
+  "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "Le lasso est trop long. Sélectionnez les îlots en plusieurs étapes.",
+  "Berührte Näherungen sind noch nicht ausgewählt.": "Les approximations touchées ne sont pas encore sélectionnées.",
+  "Inselauswahl": "Sélection des îlots",
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sans modificateur : remplacer. Maj : ajouter. Ctrl/⌘ : basculer. Ctrl/⌘ + Maj : désélectionner."
 }

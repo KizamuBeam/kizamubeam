@@ -6318,5 +6318,22 @@
   "Zielkontur abwählen": "Deselect target contour",
   "Die Korrektursuche ist fehlgeschlagen: {reason}": "The correction search failed: {reason}",
   "Korrektur wird gesucht: Variante {done} von {total}.": "Looking for a correction: variant {done} of {total}.",
-  "Suche abbrechen": "Cancel search"
+  "Suche abbrechen": "Cancel search",
+  "Prüfe an der markierten Stelle die Quellpfade auf Lücken, Berührungen oder doppelte Kanten.": "Check the marked source paths for gaps, touching edges or duplicate edges.",
+  "Diese Insel ist nur als Näherung ableitbar. Wähle „Näherung verwenden“ in der Liste, wenn du sie übernehmen möchtest.": "This island can only be derived as an approximation. Select “Use approximation” in the list to include it.",
+  "Außenkontur gesperrt. Exakt ableitbare Inseln kannst du im Modus „Nur Inseln“ weiterhin wählen.": "Outer contour blocked. You can still select exact islands in “Islands only” mode.",
+  "Die gewählte Kombination ist nicht sicher ableitbar. Wähle einzelne Inseln ab und prüfe die Vorschau erneut.": "The selected combination cannot be derived safely. Deselect individual islands and check the preview again.",
+  "Die Auswahl enthält angenäherte Inseln.": "The selection includes approximated islands.",
+  "Näherung verwenden": "Use approximation",
+  "Exakt ableitbar": "Exact boundary",
+  "Ausgabevorschau": "Output preview",
+  "Gesperrt / offene oder unklare Stelle": "Blocked / open or ambiguous point",
+  "Toleranzverbindung": "Tolerance connection",
+  "Einzelauswahl": "Single selection",
+  "Lasso": "Lasso",
+  "Berührte Näherungen verwenden": "Use touched approximations",
+  "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "The lasso is too long. Select the islands in several steps.",
+  "Berührte Näherungen sind noch nicht ausgewählt.": "Touched approximations are not selected yet.",
+  "Inselauswahl": "Island selection",
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "No modifier: replace. Shift: add. Ctrl/⌘: toggle. Ctrl/⌘ + Shift: deselect."
 }
