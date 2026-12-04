@@ -6209,5 +6209,22 @@
   "Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.": "O contorno alvo permanece bloqueado mesmo sozinho com estas configura??es.",
   "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "O contorno alvo ? v?lido isoladamente. A sele??o n?o muda.",
   "Zielkontur einzeln prüfen": "Verificar contorno alvo separadamente",
-  "Zielkontur abwählen": "Desmarcar contorno alvo"
+  "Zielkontur abwählen": "Desmarcar contorno alvo",
+  "Prüfe an der markierten Stelle die Quellpfade auf Lücken, Berührungen oder doppelte Kanten.": "Verifique na área marcada se os caminhos de origem têm lacunas, contatos ou arestas duplicadas.",
+  "Diese Insel ist nur als Näherung ableitbar. Wähle „Näherung verwenden“ in der Liste, wenn du sie übernehmen möchtest.": "Esta ilha só pode ser derivada por aproximação. Para incluí-la, marque “Usar aproximação” na lista.",
+  "Außenkontur gesperrt. Exakt ableitbare Inseln kannst du im Modus „Nur Inseln“ weiterhin wählen.": "Contorno externo bloqueado. Ainda é possível selecionar ilhas exatas no modo “Somente ilhas”.",
+  "Die gewählte Kombination ist nicht sicher ableitbar. Wähle einzelne Inseln ab und prüfe die Vorschau erneut.": "A combinação selecionada não pode ser derivada com segurança. Desmarque algumas ilhas e confira a prévia novamente.",
+  "Die Auswahl enthält angenäherte Inseln.": "A seleção inclui ilhas aproximadas.",
+  "Näherung verwenden": "Usar aproximação",
+  "Exakt ableitbar": "Contorno exato",
+  "Ausgabevorschau": "Prévia do resultado",
+  "Gesperrt / offene oder unklare Stelle": "Bloqueado / ponto aberto ou ambíguo",
+  "Toleranzverbindung": "Junção por tolerância",
+  "Einzelauswahl": "Seleção individual",
+  "Lasso": "Laço",
+  "Berührte Näherungen verwenden": "Usar as aproximações tocadas",
+  "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "O laço é longo demais. Selecione as ilhas em várias etapas.",
+  "Berührte Näherungen sind noch nicht ausgewählt.": "As aproximações tocadas ainda não estão selecionadas.",
+  "Inselauswahl": "Seleção de ilhas",
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sem modificador: substituir. Shift: adicionar. Ctrl/⌘: alternar. Ctrl/⌘ + Shift: desmarcar."
 }
