@@ -6209,5 +6209,19 @@
   "Geschwindigkeitseinheit": "Unità di velocità",
   "Geschwindigkeiten als Millimeter pro Minute oder Millimeter pro Sekunde anzeigen und eingeben. Gespeicherte Werte bleiben in mm/min.": "Visualizza e inserisci le velocità in millimetri al minuto o al secondo. I valori salvati restano in mm/min.",
   "Geschwindigkeit": "Velocità",
-  "Linie: Geschwindigkeit": "Velocità linea"
+  "Linie: Geschwindigkeit": "Velocità linea",
+  "Verlängern: offenes Ende in der Nähe wählen — Vorschau springt zur nächsten Kante.": "Estendi: scegli un'estremità aperta vicina — l'anteprima salta al bordo successivo.",
+  "Verlängern: kein Ziel in Reichweite — nur echte Kanten (Strg) oder Abbrechen (Esc).": "Estendi: nessun obiettivo a portata — solo bordi reali (Ctrl) o annulla (Esc).",
+  "Verlängern: {mode} bis zur {n}. Kante — Tab oder Rechtsklick wechselt, M schaltet tangential/Bogen, Enter übernimmt.": "Estendi: {mode} fino al bordo n. {n} — Tab o clic destro cambia destinazione, M alterna tangente/arco, Invio applica.",
+  "Tangente": "Tangente",
+  "Verlängern: {n}. Kante — Enter übernimmt, Esc bricht ab.": "Estendi: bordo n. {n} — Invio applica, Esc annulla.",
+  "Verlängern: Modus {mode}.": "Estendi: modalità {mode}.",
+  "Verlängern: erst ein offenes Ende wählen.": "Estendi: scegli prima un'estremità aperta.",
+  "Verlängern: kein echtes Ziel in Reichweite (nur virtuelle Schnitte).": "Estendi: nessun obiettivo reale a portata (solo intersezioni virtuali).",
+  "Verlängern: kein Ziel in Reichweite.": "Estendi: nessun obiettivo a portata.",
+  "Verlängern: Kurve wurde verändert.": "Estendi: la curva è stata modificata.",
+  "Verlängert (Original behalten).": "Esteso (originale mantenuto).",
+  "Verlängern: offenes Ende anklicken, Kante wächst bis zur nächsten Kante (grün). Tab: Kandidat wechseln, M: tangential/Bogen, Shift: Kopie verlängern, Ctrl: nur echte Kanten.": "Estendi: fai clic su un'estremità aperta, il bordo cresce fino al bordo successivo (verde). Tab: cambia candidato, M: tangente/arco, Maiusc: estendi una copia, Ctrl: solo bordi reali.",
+  "Formen verlängern": "Estendi forme",
+  "Formen verlängern: offenes Ende anklicken und bis zur nächsten Kante verlängern (Tab: Kandidat, M: tangential/Bogen)": "Estendi forme: fai clic su un'estremità aperta ed estendila fino al bordo successivo (Tab: candidato, M: tangente/arco)"
 }

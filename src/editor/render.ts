@@ -887,6 +887,36 @@ export class EditorRender {
       ctx.restore();
     }
 
+    // Verlängern: Vorschau bis zum Kandidaten grün, Zielpunkt markieren.
+    // Ohne Ziel: volle Reichweite gestrichelt/gedämpft; alle Kandidaten als
+    // Punkte, der aktive eingekreist — Tab-Optionen werden sichtbar.
+    if (this.tool === 'extend' && this.extendHover && this.extendHover.path.length > 1) {
+      const h = this.extendHover;
+      const cand = h.cands[h.cand];
+      ctx.save();
+      ctx.strokeStyle = '#20a020';
+      ctx.lineWidth = 3 * px;
+      ctx.lineCap = 'round';
+      const p = new Path2D();
+      // Der Canvas ist hier bereits auf Weltkoordinaten transformiert.
+      h.path.forEach(({ x, y }, i) => {
+        if (i) p.lineTo(x, y);
+        else p.moveTo(x, y);
+      });
+      ctx.stroke(p);
+      if (cand) {
+        for (const { pt } of h.cands) {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3 * px, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(cand.pt.x, cand.pt.y, 5 * px, 0, 2 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Startpunkt: Knoten und Startpfeile der gewählten Formen und der Form unter dem Mauszeiger
     if (this.tool === 'start') this.drawStartPoints(ctx, px);
 
