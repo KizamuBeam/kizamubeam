@@ -6292,5 +6292,19 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Too much to analyse: at most {objects} objects and {nodes} nodes.",
   "Ganzes Dokument": "Whole document",
   "Schätze Job …": "Estimating job …",
-  "Als CSV speichern": "Save as CSV"
+  "Als CSV speichern": "Save as CSV",
+  "Verlängern: offenes Ende in der Nähe wählen — Vorschau springt zur nächsten Kante.": "Extend: pick a nearby open end — the preview jumps to the next edge.",
+  "Verlängern: kein Ziel in Reichweite — nur echte Kanten (Strg) oder Abbrechen (Esc).": "Extend: no target within reach — real edges only (Ctrl) or cancel (Esc).",
+  "Verlängern: {mode} bis zur {n}. Kante — Tab oder Rechtsklick wechselt, M schaltet tangential/Bogen, Enter übernimmt.": "Extend: {mode} to edge {n} — Tab or right-click switches targets, M toggles tangent/arc, Enter applies.",
+  "Tangente": "Tangent",
+  "Verlängern: {n}. Kante — Enter übernimmt, Esc bricht ab.": "Extend: edge {n} — Enter applies, Esc cancels.",
+  "Verlängern: Modus {mode}.": "Extend: mode {mode}.",
+  "Verlängern: erst ein offenes Ende wählen.": "Extend: pick an open end first.",
+  "Verlängern: kein echtes Ziel in Reichweite (nur virtuelle Schnitte).": "Extend: no real target within reach (only virtual intersections).",
+  "Verlängern: kein Ziel in Reichweite.": "Extend: no target within reach.",
+  "Verlängern: Kurve wurde verändert.": "Extend: the curve was modified.",
+  "Verlängert (Original behalten).": "Extended (original kept).",
+  "Verlängern: offenes Ende anklicken, Kante wächst bis zur nächsten Kante (grün). Tab: Kandidat wechseln, M: tangential/Bogen, Shift: Kopie verlängern, Ctrl: nur echte Kanten.": "Extend: click an open end, the edge grows to the next edge (green). Tab: switch candidate, M: tangent/arc, Shift: extend a copy, Ctrl: real edges only.",
+  "Formen verlängern": "Extend shapes",
+  "Formen verlängern: offenes Ende anklicken und bis zur nächsten Kante verlängern (Tab: Kandidat, M: tangential/Bogen)": "Extend shapes: click an open end and extend it to the next edge (Tab: candidate, M: tangent/arc)"
 }

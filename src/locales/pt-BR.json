@@ -6197,5 +6197,19 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Demais para analisar: no máximo {objects} objetos e {nodes} nós.",
   "Ganzes Dokument": "Documento inteiro",
   "Schätze Job …": "Estimando o trabalho …",
-  "Als CSV speichern": "Salvar como CSV"
+  "Als CSV speichern": "Salvar como CSV",
+  "Verlängern: offenes Ende in der Nähe wählen — Vorschau springt zur nächsten Kante.": "Estender: escolha uma extremidade aberta próxima — a pré-visualização salta para a próxima aresta.",
+  "Verlängern: kein Ziel in Reichweite — nur echte Kanten (Strg) oder Abbrechen (Esc).": "Estender: sem alvo ao alcance — apenas arestas reais (Ctrl) ou cancelar (Esc).",
+  "Verlängern: {mode} bis zur {n}. Kante — Tab oder Rechtsklick wechselt, M schaltet tangential/Bogen, Enter übernimmt.": "Estender: {mode} até a aresta {n} — Tab ou clique direito alterna o alvo, M alterna tangente/arco, Enter aplica.",
+  "Tangente": "Tangente",
+  "Verlängern: {n}. Kante — Enter übernimmt, Esc bricht ab.": "Estender: aresta {n} — Enter aplica, Esc cancela.",
+  "Verlängern: Modus {mode}.": "Estender: modo {mode}.",
+  "Verlängern: erst ein offenes Ende wählen.": "Estender: escolha primeiro uma extremidade aberta.",
+  "Verlängern: kein echtes Ziel in Reichweite (nur virtuelle Schnitte).": "Estender: sem alvo real ao alcance (apenas interseções virtuais).",
+  "Verlängern: kein Ziel in Reichweite.": "Estender: sem alvo ao alcance.",
+  "Verlängern: Kurve wurde verändert.": "Estender: a curva foi modificada.",
+  "Verlängert (Original behalten).": "Estendido (original mantido).",
+  "Verlängern: offenes Ende anklicken, Kante wächst bis zur nächsten Kante (grün). Tab: Kandidat wechseln, M: tangential/Bogen, Shift: Kopie verlängern, Ctrl: nur echte Kanten.": "Estender: clique em uma extremidade aberta, a aresta cresce até a próxima aresta (verde). Tab: alternar candidato, M: tangente/arco, Shift: estender uma cópia, Ctrl: apenas arestas reais.",
+  "Formen verlängern": "Estender formas",
+  "Formen verlängern: offenes Ende anklicken und bis zur nächsten Kante verlängern (Tab: Kandidat, M: tangential/Bogen)": "Estender formas: clique em uma extremidade aberta e estenda-a até a próxima aresta (Tab: candidato, M: tangente/arco)"
 }

@@ -5,7 +5,7 @@ import { SnapSet } from '../snap';
 import { t } from '../i18n';
 import type { ArcDraft } from './arc';
 
-export type Tool = 'freehand-edit' | 'lasso' | 'select' | 'node' | 'line' | 'curvature' | 'arc' | 'pencil' | 'builder' | 'rect' | 'ellipse' | 'polygon' | 'text' | 'joint' | 'fillet' | 'trim' | 'start' | 'relate' | 'measure' | 'sketch' | 'shaper';
+export type Tool = 'freehand-edit' | 'lasso' | 'select' | 'node' | 'line' | 'curvature' | 'arc' | 'pencil' | 'builder' | 'rect' | 'ellipse' | 'polygon' | 'text' | 'joint' | 'fillet' | 'trim' | 'extend' | 'start' | 'relate' | 'measure' | 'sketch' | 'shaper';
 
 export const RULER = 22; // px
 
@@ -53,6 +53,7 @@ export type Drag =
   | { type: 'pencil'; points: Pt[]; pointerId: number; overflow: boolean }
   | { type: 'shaper'; points: Pt[]; pointerId: number; overflow: boolean }
   | { type: 'builder'; last: Pt; pointerId: number }
+  | { type: 'extend'; sx: number; sy: number; pointerId: number }
   /** Textwerkzeug: Klicken setzt einen Text, Ziehen einen Textrahmen */
   | { type: 'textframe'; start: Pt; end: Pt }
   /**
@@ -127,6 +128,7 @@ export const TOOL_HINTS: Record<Tool, string> = {
   joint: t('Verbindung: erste Kante anklicken, gerade oder gebogen (Zinken, Zapfen oder Schlitze). Esc hebt die Wahl auf.'),
   fillet: t('Kanten: zwei Kanten anklicken, Runden/Innenrunden/Fasen mit Vorschau. Enter übernimmt, Esc bricht ab.'),
   trim: t('Trimmen: Abschnitt bis zu den nächsten Schnittpunkten anklicken (rot) zum Entfernen. Shift: Stück auf aktuellem Layer behalten, Ctrl: nicht verbinden.'),
+  extend: t('Verlängern: offenes Ende anklicken, Kante wächst bis zur nächsten Kante (grün). Tab: Kandidat wechseln, M: tangential/Bogen, Shift: Kopie verlängern, Ctrl: nur echte Kanten.'),
   start: t('Startpunkt: Knoten oder Kante anklicken, dort beginnt der Schnitt (auf einer Kante geschlossener Konturen entsteht ein neuer Knoten). Shift+Klick: Richtung umkehren, Ctrl+Klick: zurücksetzen (Optimierung wählt).'),
   relate: t('Beziehung: zuerst das Element anklicken, das stehen bleibt, dann das Element des Objekts, das sich anpasst.'),
   pencil: t('Ziehen zeichnet einen angepassten Bézierpfad. Loslassen: übernehmen; Esc: abbrechen. Toleranz und Schließen in den Werkzeugoptionen einstellen.'),
@@ -138,4 +140,3 @@ export const TOOL_HINTS: Record<Tool, string> = {
 
 /** Hinweis, solange das Objekt-Lasso per Drehrichtung (CCW) als Berührungs-Lasso läuft. */
 export const LASSO_TOUCH_HINT = t('Lasso (Berührung, gegen den Uhrzeigersinn): Berühren genügt zum Auswählen. Im Uhrzeigersinn kehrt zum Umschließen zurück. Shift ergänzt, Ctrl schaltet um, Shift+Ctrl entfernt. Esc bricht ab.');
-

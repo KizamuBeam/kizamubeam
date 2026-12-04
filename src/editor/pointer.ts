@@ -82,6 +82,7 @@ export class EditorPointer {
     // A second pointer must not replace an in-progress freehand stroke.
     if (this.drag?.type === 'pencil' || this.drag?.type === 'shaper' || this.drag?.type === 'shaper-point' || this.drag?.type === 'freehand-edit') return;
     if(this.drag?.type==='lasso')return;
+    if (this.drag?.type === 'extend') return;
     const { sx, sy } = this.evPt(e);
     const wp = this.toWorld(sx, sy);
     this.canvas.setPointerCapture(e.pointerId);
@@ -92,12 +93,12 @@ export class EditorPointer {
     }
     if (e.button === 2) {
       // Opt-in right-drag panning: decide on release whether it was a click or a drag
-      if ((this.rightPan || this.tool === 'sketch') && !this.drag) {
+      if ((this.rightPan || this.tool === 'sketch' || this.tool === 'extend') && !this.drag) {
         this.suppressContextMenu = false;
         this.drag = { type: 'right', pointerId: e.pointerId, sx, sy, ox: this.view.ox, oy: this.view.oy, panning: false, context: false };
         return;
       }
-      this.rightPress();
+      this.rightPress(e);
       return;
     }
     if (e.button !== 0) return;
@@ -320,6 +321,11 @@ export class EditorPointer {
         if (h) this.applyTrim(h, { keepCopy: e.shiftKey, noJoin: e.ctrlKey || e.metaKey });
         return;
       }
+      case 'extend': {
+        this.updateExtendHover(sx, sy, ctrl);
+        if (this.extendHover) this.drag = { type: 'extend', sx, sy, pointerId: e.pointerId };
+        return;
+      }
       case 'start': {
         const h = this.startHover;
         if (h) {
@@ -430,10 +436,17 @@ export class EditorPointer {
     }
   }
 
-  /** Right click: finish the line or sketch draft, or let the context menu open (see suppressContextMenu) */
-  rightPress(this: Editor) {
+  /** Handle a right click before allowing the canvas context menu. */
+  rightPress(this: Editor, e?: PointerEvent) {
     if (this.outlinePreview) { this.suppressContextMenu = true; return; }
     this.suppressContextMenu = !!this.draft || !!this.arcDraft || (this.tool === 'sketch' && !sketchContextReady(this)) || this.tool === 'builder' || !!this.pickHandler || !!this.drag;
+    if (e && !this.suppressContextMenu && this.tool === 'extend') {
+      const { sx, sy } = this.evPt(e);
+      if (sx >= RULER && sy >= RULER && sx < this.canvas.clientWidth && sy < this.canvas.clientHeight) {
+        this.updateExtendHover(sx, sy, e.ctrlKey || e.metaKey);
+        this.suppressContextMenu = this.cycleExtendCand();
+      }
+    }
     if (this.tool === 'builder') this.setTool('select');
     if (this.arcDraft) this.cancelArc();
     if (this.draft) this.finishDraft();
@@ -470,6 +483,7 @@ export class EditorPointer {
   }
 
   onMove(this: Editor, e: PointerEvent) {
+    if (this.drag?.type === 'extend' && this.drag.pointerId !== e.pointerId) return;
     if (this.sketchEdit?.centerRectPress && this.sketchEdit.centerRectPress.id !== e.pointerId) return;
     if(this.drag?.type==='freehand-edit' && this.drag.pointerId!==e.pointerId)return;
     if(this.drag?.type==='lasso'&&this.drag.pointerId!==e.pointerId)return;
@@ -536,10 +550,17 @@ export class EditorPointer {
       else if (this.tool === 'fillet') this.updateFilletHover(sx, sy);
       else if (this.tool === 'relate') this.updateRelHover(sx, sy);
       else if (this.tool === 'trim') this.updateTrimHover(sx, sy);
+      else if (this.tool === 'extend') this.updateExtendHover(sx, sy, e.ctrlKey || e.metaKey);
       else if (this.tool === 'start') this.updateStartHover(sx, sy);
       return;
     }
     switch (d.type) {
+      case 'extend':
+        if (Math.hypot(sx - d.sx, sy - d.sy) > 7) {
+          this.drag = null;
+          this.clearExtendHover();
+        }
+        return;
       case 'freehand-edit': this.sampleFreehandEdit(wp,e.pointerId); return;
       case 'lasso': {
         if(Math.hypot(wp.x-d.points.at(-1)!.x,wp.y-d.points.at(-1)!.y)*this.view.zoom>=2){if(d.points.length<4096)d.points.push(wp);else d.overflow=true;}
@@ -954,6 +975,14 @@ export class EditorPointer {
     this.alignGuides = [];
     this.redraw();
     switch (d.type) {
+      case 'extend': {
+        const { sx, sy } = this.evPt(e);
+        if (this.tool === 'extend' && sx >= RULER && sy >= RULER && sx < this.canvas.clientWidth && sy < this.canvas.clientHeight &&
+            Math.hypot(sx - d.sx, sy - d.sy) <= 7) {
+          this.applyExtend({ keepCopy: e.shiftKey, realOnly: e.ctrlKey || e.metaKey });
+        }
+        return;
+      }
       case 'builder': {
         if (d.pointerId !== e.pointerId) return;
         const p = this.evPt(e), end = this.toWorld(p.sx, p.sy);
@@ -994,7 +1023,7 @@ export class EditorPointer {
       case 'right':
         if (this.tool === 'sketch') {
           if (!d.panning) {
-            this.rightPress();
+            this.rightPress(e);
             if (!this.suppressContextMenu) this.onCanvasContext?.(new MouseEvent('contextmenu', { clientX: e.clientX, clientY: e.clientY, button: 2 }));
           }
           this.canvas.style.cursor = 'crosshair';
@@ -1008,7 +1037,7 @@ export class EditorPointer {
           return;
         }
         // A click without moving: the same as with the setting off, only on release
-        this.rightPress();
+        this.rightPress(e);
         if (d.context) {
           if (!this.suppressContextMenu) this.onCanvasContext?.(new MouseEvent('contextmenu', { clientX: e.clientX, clientY: e.clientY, button: 2 }));
           this.suppressContextMenu = false;
@@ -1408,6 +1437,7 @@ export class EditorPointer {
     const d = this.drag;
     if (!d) return;
     this.drag = null;
+    if (d.type === 'extend') this.clearExtendHover();
     if (d.type === 'shaper-point') {
       if (this.shaperEditValid() && this.shaperEdit) {
         const result = this.doc.objs.find((o) => o.id === this.shaperEdit!.resultId)!;

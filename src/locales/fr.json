@@ -6197,5 +6197,19 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Trop d’éléments à analyser : au maximum {objects} objets et {nodes} nœuds.",
   "Ganzes Dokument": "Document entier",
   "Schätze Job …": "Estimation du travail …",
-  "Als CSV speichern": "Enregistrer en CSV"
+  "Als CSV speichern": "Enregistrer en CSV",
+  "Verlängern: offenes Ende in der Nähe wählen — Vorschau springt zur nächsten Kante.": "Prolonger : choisissez une extrémité ouverte proche — l'aperçu saute vers l'arête suivante.",
+  "Verlängern: kein Ziel in Reichweite — nur echte Kanten (Strg) oder Abbrechen (Esc).": "Prolonger : aucune cible à portée — arêtes réelles uniquement (Ctrl) ou annuler (Échap).",
+  "Verlängern: {mode} bis zur {n}. Kante — Tab oder Rechtsklick wechselt, M schaltet tangential/Bogen, Enter übernimmt.": "Prolonger : {mode} jusqu'à l'arête n° {n} — Tab ou clic droit change de cible, M bascule tangent/arc, Entrée applique.",
+  "Tangente": "Tangente",
+  "Verlängern: {n}. Kante — Enter übernimmt, Esc bricht ab.": "Prolonger : arête n° {n} — Entrée applique, Échap annule.",
+  "Verlängern: Modus {mode}.": "Prolonger : mode {mode}.",
+  "Verlängern: erst ein offenes Ende wählen.": "Prolonger : choisissez d'abord une extrémité ouverte.",
+  "Verlängern: kein echtes Ziel in Reichweite (nur virtuelle Schnitte).": "Prolonger : aucune cible réelle à portée (intersections virtuelles uniquement).",
+  "Verlängern: kein Ziel in Reichweite.": "Prolonger : aucune cible à portée.",
+  "Verlängern: Kurve wurde verändert.": "Prolonger : la courbe a été modifiée.",
+  "Verlängert (Original behalten).": "Prolongé (original conservé).",
+  "Verlängern: offenes Ende anklicken, Kante wächst bis zur nächsten Kante (grün). Tab: Kandidat wechseln, M: tangential/Bogen, Shift: Kopie verlängern, Ctrl: nur echte Kanten.": "Prolonger : cliquez sur une extrémité ouverte, l'arête grandit jusqu'à l'arête suivante (vert). Tab : changer de candidat, M : tangent/arc, Maj : prolonger une copie, Ctrl : arêtes réelles uniquement.",
+  "Formen verlängern": "Prolonger les formes",
+  "Formen verlängern: offenes Ende anklicken und bis zur nächsten Kante verlängern (Tab: Kandidat, M: tangential/Bogen)": "Prolonger les formes : cliquez sur une extrémité ouverte et prolongez-la jusqu'à l'arête suivante (Tab : candidat, M : tangent/arc)"
 }

@@ -17,7 +17,7 @@ const DEFAULTS: Readonly<Record<string, readonly string[]>> = {
   zoomin: ['+', '='], zoomout: ['-'], zoompage: ['Ctrl+0'], wire: ['Alt+W'],
   group: ['Ctrl+G'], ungroup: ['Ctrl+U'], mirrorh: ['Ctrl+Shift+H'], mirrorv: ['Ctrl+Shift+V'], rotccw: [','], rotcw: ['.'],
   alignl: ['L'], alignhc: ['C'], alignr: ['R'], alignt: ['T'], alignvc: ['E'], alignb: ['B'],
-  'tool:node': ['Ctrl+`'], 'tool:line': ['Ctrl+L'], 'tool:rect': ['Ctrl+R'], 'tool:ellipse': ['Ctrl+E'], 'tool:text': ['Ctrl+T'], 'tool:trim': ['Ctrl+K'],
+  'tool:node': ['Ctrl+`'], 'tool:line': ['Ctrl+L'], 'tool:rect': ['Ctrl+R'], 'tool:ellipse': ['Ctrl+E'], 'tool:text': ['Ctrl+T'], 'tool:trim': ['Ctrl+K'], 'tool:extend': ['Ctrl+Shift+X'],
   union: ['Alt++'], subtract: ['Alt+-'], intersect: ['Alt+*'], offset: ['Alt+O'], gridarray: ['Ctrl+Shift+A'],
   trace: ['Alt+T'], prevpage: ['PageUp'], nextpage: ['PageDown'], preview: ['Alt+P'], help: ['F1'],
 };
