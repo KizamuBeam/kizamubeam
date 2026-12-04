@@ -20,7 +20,7 @@ export interface OffsetRemainder extends TrimmedOffsetSpan { key: string; owner:
 export interface ContourOffsetRecipe { version: 1 | 2; source: Shape; base: SubPath[]; edits: ContourOffsetEdit[]; result: SubPath[]; trimmed?: TrimmedOffsetSpan[]; excluded?: TrimmedOffsetSpan[] }
 export interface OffsetSource { id: number; m: Mat; source: Shape; base: SubPath[]; edits: ContourOffsetEdit[]; version?: number; root?: number; trimmed?: TrimmedOffsetSpan[]; excluded?: TrimmedOffsetSpan[] }
 export interface Member { owner: number; sub: number; reversed: boolean; from: number; to: number; ranges?: OffsetRange[] }
-export interface OffsetContour { key: string; points: Pt[]; members: Member[]; distance: number; edges?: number[]; blocked?: string; blockedReason?: string; legacy?: boolean }
+export interface OffsetContour { key: string; points: Pt[]; members: Member[]; distance: number; edges?: number[]; blocked?: string; blockedReason?: string; blockedAt?: Pt; touchingAtBlock?: boolean; legacy?: boolean }
 export interface OffsetContours { contours: OffsetContour[]; unused: number; network?: boolean }
 const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const cross = (a: Pt, b: Pt) => a.x * b.y - a.y * b.x;

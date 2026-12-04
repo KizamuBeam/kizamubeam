@@ -46,7 +46,7 @@ export function networkOffsetContours(sources: OffsetSource[], tolerance: number
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) {
       const q = vertices.get(`${p.X + x}:${p.Y + y}`); if (q) found.push(q);
     }
-    if (found.length !== 1) throw traceError('ambiguous-or-missing-vertex');
+    if (found.length !== 1) throw Object.assign(traceError('ambiguous-or-missing-vertex'), { vertex: p });
     return found[0];
   };
   let work = 0;
@@ -133,8 +133,10 @@ export function networkOffsetContours(sources: OffsetSource[], tolerance: number
         `${k}[${mergedRanges(rs).map(r => `${r.u0.toFixed(8)}-${r.u1.toFixed(8)}`).join(',')}]`).join('|');
       contours.push({ key: `net:${token}`, points: traced.points.map(p => ({ x: p.X / SCALE, y: p.Y / SCALE })), members, distance: 0, edges: traced.edges });
     } catch (error) {
+      const p = (error as { vertex?: NetworkPoint } | null)?.vertex;
       contours.push({ key: `blocked:${signature}`, points: polygon.nodes, members: [], distance: 0,
-        blocked: error instanceof Error ? error.message : unavailable(), blockedReason: error instanceof Error ? String(error.cause ?? 'unknown') : 'unknown' });
+        blocked: error instanceof Error ? error.message : unavailable(), blockedReason: error instanceof Error ? String(error.cause ?? 'unknown') : 'unknown',
+        ...(p ? { blockedAt: { x: p.X / SCALE, y: p.Y / SCALE }, touchingAtBlock: raw.filter(v => key(v) === key(p)).length > 1 } : {}) });
     }
   }
   return { contours, unused: network.looseEnds.length };
