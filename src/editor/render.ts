@@ -722,8 +722,20 @@ export class EditorRender {
         ctx.setLineDash([2 * px, 3 * px]); ctx.stroke(subsToPath2D(preview.original));
       }
       if (preview.hover >= 0 && preview.holes[preview.hover]) {
+        const hovered = subsToPath2D(preview.holes[preview.hover]);
         ctx.fillStyle = 'rgba(255,150,35,0.3)';
-        ctx.fill(subsToPath2D(preview.holes[preview.hover]), 'evenodd');
+        ctx.fill(hovered, 'evenodd');
+        if (preview.selected) {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#ffab53'; ctx.lineWidth = 3 * px; ctx.stroke(hovered);
+        }
+      }
+      if (preview.selected?.length) {
+        const selected = subsToPath2D(preview.selected);
+        ctx.fillStyle = 'rgba(255,215,85,0.18)'; ctx.fill(selected, 'evenodd');
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#22222a'; ctx.lineWidth = 6 * px; ctx.stroke(selected);
+        ctx.strokeStyle = '#ffdb59'; ctx.lineWidth = 3 * px; ctx.stroke(selected);
       }
       if (preview.subGroups?.length) {
         preview.subGroups.forEach((g, i) => {
@@ -757,6 +769,31 @@ export class EditorRender {
         ctx.stroke(subsToPath2D(preview.subs));
         ctx.restore();
       }
+      if (preview.approximate?.length) {
+        ctx.strokeStyle = '#b88aff'; ctx.lineWidth = 2 * px;
+        ctx.setLineDash([6 * px, 3 * px, 1 * px, 3 * px]); ctx.stroke(subsToPath2D(preview.approximate));
+      }
+      if (preview.problem?.length) {
+        ctx.strokeStyle = '#ff5473'; ctx.lineWidth = 3 * px;
+        ctx.setLineDash([2 * px, 3 * px]); ctx.stroke(subsToPath2D(preview.problem));
+      }
+      if (preview.inspected?.length) {
+        const path = subsToPath2D(preview.inspected);
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#22222a'; ctx.lineWidth = 6 * px; ctx.stroke(path);
+        ctx.strokeStyle = '#ffa657'; ctx.lineWidth = 3 * px; ctx.stroke(path);
+      }
+      const problemPoints = preview.problemPoints ?? (preview.problemPoint ? [preview.problemPoint] : []);
+      if (problemPoints.length) {
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (const p of problemPoints) {
+          ctx.moveTo(p.x + 7 * px, p.y);
+          ctx.arc(p.x, p.y, 7 * px, 0, Math.PI * 2);
+        }
+        ctx.strokeStyle = '#22222a'; ctx.lineWidth = 6 * px; ctx.stroke();
+        ctx.strokeStyle = '#ff5473'; ctx.lineWidth = 3 * px; ctx.stroke();
+      }
       if (preview.removed?.length) {
         ctx.strokeStyle = '#c77414'; ctx.lineWidth = 3 * px;
         ctx.setLineDash([4 * px, 3 * px]); ctx.stroke(subsToPath2D(preview.removed));
@@ -768,6 +805,16 @@ export class EditorRender {
         ctx.beginPath(); ctx.arc(p.x, p.y, 5 * px, 0, Math.PI * 2);
         ctx.fillStyle = '#e74757'; ctx.fill();
       }
+      }
+      if (preview.area?.length) {
+        ctx.beginPath();
+        preview.area.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.closePath();
+        const enclose = preview.areaStyle === 'enclose', cross = preview.areaStyle === 'cross';
+        ctx.fillStyle = enclose ? 'rgba(208,32,32,0.06)' : cross ? 'rgba(16,160,48,0.06)' : 'rgba(255,215,85,0.12)';
+        ctx.fill('evenodd');
+        ctx.strokeStyle = enclose ? '#d02020' : cross ? '#10a030' : '#ffdb59'; ctx.lineWidth = (enclose || cross ? 1 : 2) * px;
+        ctx.setLineDash(enclose ? [] : [5 * px, 3 * px]); ctx.stroke();
       }
       ctx.restore();
     }
