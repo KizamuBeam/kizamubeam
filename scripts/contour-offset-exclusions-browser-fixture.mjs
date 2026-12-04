@@ -23,8 +23,17 @@ window.runFeatureChecks = async () => {
  ed.doc.objs=[o];ed.setSel([o]);ed.zoomBox({x:-5,y:-5,w:50,h:40});
  await settle();const before=ed.state(); openContourOffsetDialog(ed); await settle();
  let dlg=document.querySelector('dialog');
- check(!!dlg,'dialog opens');
- dlg.querySelector('.outline-choices input').click();
+  check(!!dlg,'dialog opens');
+  const firstContourRow=dlg.querySelector('.contour-offset-choice');
+  firstContourRow.dispatchEvent(new PointerEvent('pointerenter'));
+  check(ed.outlinePreview.hover===0 && !ed.outlinePreview.selected?.length,'hovering an unselected contour row locates it on canvas without selecting it');
+  firstContourRow.dispatchEvent(new PointerEvent('pointerleave'));
+  check(ed.outlinePreview.hover===-1,'leaving the row clears temporary canvas highlight');
+  dlg.querySelector('.outline-choices input').click();
+  check(ed.outlinePreview.selected?.length===1,'selected source has a persistent independent highlight');
+  [...dlg.querySelectorAll('button')].find(button=>button.textContent==='Zielkontur abwählen').click();
+  check(!ed.outlinePreview.selected?.length && dlg.querySelector('.primary').disabled && ed.state()===before,'deselecting the target clears only the pending selection');
+  dlg.querySelector('.outline-choices input').click();
   const mode=dlg.querySelector('#contour-offset-mode');mode.value='endpoints';mode.dispatchEvent(new Event('change'));
  ed.outlinePreview.pick({x:10,y:0});
  check(dlg.querySelector('.primary').disabled,'incomplete interval blocks apply');
@@ -49,8 +58,11 @@ window.runFeatureChecks = async () => {
  ed.doc.objs=[branched];ed.setSel([branched]);await settle();const original=ed.state();
  openContourOffsetDialog(ed);await settle();dlg=document.querySelector('dialog');
  dlg.querySelector('#contour-offset-contours input').click();
- const remainder=dlg.querySelector('#contour-offset-remainders input:not(:disabled)');
- check(!!remainder,'removable remainder individually offered');remainder.click();
+  const remainder=dlg.querySelector('#contour-offset-remainders input:not(:disabled)');
+  check(!!remainder,'removable remainder individually offered');
+  remainder.closest('label').dispatchEvent(new PointerEvent('pointerenter'));
+  check(ed.outlinePreview.inspected?.length===1 && !ed.outlinePreview.removed?.length,'hovering a remainder locates it without requesting removal');
+  remainder.click();
  check(ed.outlinePreview.removed?.length===1,'selected removal has orange preview');
  const savedConfirm=window.confirm,prompts=[];
  window.confirm=message=>{prompts.push(message);return false};dlg.querySelector('.primary').click();
@@ -80,6 +92,7 @@ window.runFeatureChecks = async () => {
   ed.outlinePreview.pick(a);ed.outlinePreview.pick(b);
   dlg.querySelector('#contour-offset-add-exclusion').click();
   check(dlg.querySelector('#contour-offset-request-status').textContent.includes('Anforderung ausstehend'),'invalid interval remains requested with explicit pending explanation');
+  check(dlg.querySelector('.contour-offset-problem')?.textContent.includes('Kontur 1'),'a rejected single contour is marked in the tool window');
  check(JSON.stringify(ed.outlinePreview.subs)===validPreview&&dlg.querySelector('.primary').disabled,'rejected endpoint retains exact last-valid output and blocks apply');
   dlg.querySelector('#contour-offset-exclusions button').click();
   check(!ed.outlinePreview.markers?.length&&!dlg.querySelector('.primary').disabled,'removing invalid staged interval recovers validated apply');
@@ -163,7 +176,22 @@ window.runFeatureChecks = async () => {
    check(dlg.querySelector('#contour-offset-assembly').checked&&dlg.querySelector('#contour-offset-assembly-owner').value===String(bb.id),'saved assembly host reopens without merging original objects');
    dlg.close();await settle();ed.doUndo();check(ed.state()===assemblyBefore,'assembly Undo restores exact original source shapes');
    ed.doRedo();check(ed.state()===assemblyAfter,'assembly Redo restores shared recipe and output');
- return {passed,errors};
+  ed.doc=newDoc();ed.history=new History();
+  const withShortRemnant={id:newId(),layer:1,m:[1,0,0,1,0,0],shape:{kind:'path',subs:[{closed:false,nodes:[
+    {x:-.10,y:0},{x:-.10,y:-.10},{x:0,y:-.10},{x:0,y:0},{x:40,y:0},{x:40,y:30},{x:0,y:30},{x:0,y:0}]}]}};
+  ed.doc.layers[1]={...defaultLayer(1),mode:'line'};ed.doc.objs=[withShortRemnant];ed.setSel([withShortRemnant]);await settle();
+  const repairBefore=ed.state();openContourOffsetDialog(ed);await settle();dlg=document.querySelector('dialog');
+  dlg.querySelector('#contour-offset-contours input').click();
+  const buttonNamed=name=>[...dlg.querySelectorAll('button')].find(button=>button.textContent===name);
+  const searchRepair=buttonNamed('Korrektur für kurze Reststücke suchen');
+  check(!!searchRepair,'a small remnant offers a bounded correction search');
+  searchRepair?.click();
+  const stageRepair=buttonNamed('Vorgeschlagene Reststücke zur Entfernung markieren');
+  check(!!stageRepair && ed.outlinePreview.inspected?.length===1 && !ed.outlinePreview.removed?.length && ed.state()===repairBefore,'verified correction is previewed before staging and does not change the document');
+  stageRepair?.click();
+  check(!dlg.querySelector('.primary').disabled && ed.outlinePreview.removed?.length===1 && ed.state()===repairBefore,'staging the verified remnant restores Apply without deleting geometry yet');
+  dlg.close();await settle();
+  return {passed,errors};
 };
 ` }, bundle: true, format: 'esm', outfile: out + '/fixture.js', metafile: true,
 loader: { '.wasm': 'binary', '.woff': 'empty', '.woff2': 'empty' }, external: ['node:module'],

@@ -6042,6 +6042,10 @@ input.jig-count {
 .contour-offset-dialog .form label[for="contour-offset-direction"] { grid-column: 1 / -1; }
 .contour-offset-dialog .form #contour-offset-direction { grid-column: 1 / -1; min-width: 0; max-width: 100%; }
 .contour-offset-dialog .note { overflow-wrap: anywhere; }
+.contour-offset-choice { border-inline-start: 3px solid transparent; padding-inline-start: 5px; }
+.contour-offset-choice:is(:hover, :focus-within) { background: var(--accent-soft); }
+.contour-offset-choice.contour-offset-problem { border-inline-start-color: #ef5471; background: rgba(239, 84, 113, 0.15); }
+.contour-offset-choice.contour-offset-pending { border-inline-start-color: #ba8a19; }
 .outline-choices { max-height: 140px; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; }
 .island-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 6px 0 2px; vertical-align: baseline; flex: none; }
 .outline-choices .outline-choice-active { outline: 2px solid var(--accent, #5b9bff); outline-offset: 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent, #5b9bff) 18%, transparent); }

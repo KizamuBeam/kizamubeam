@@ -6197,5 +6197,17 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Troppo da analizzare: al massimo {objects} oggetti e {nodes} nodi.",
   "Ganzes Dokument": "Intero documento",
   "Schätze Job …": "Stima del lavoro …",
-  "Als CSV speichern": "Salva come CSV"
+  "Als CSV speichern": "Salva come CSV",
+  "Lösungsvorschlag: An der markierten Engstelle treffen sich zwei Teilflächen. Die Lochgrenzen in der Quellform zu zwei getrennten, geschlossenen Konturen mit Abstand korrigieren. Danach den Versatz erneut öffnen.": "Correzione suggerita: due aree si toccano nel punto indicato. Modifica la forma originale per ottenere due contorni dei fori chiusi e separati. Poi riapri lo strumento offset.",
+  "Lösungsvorschlag: Die markierte Quellstelle auf Lücken oder überlagerte Kanten prüfen. Nur die beabsichtigte Lochgrenze schließen beziehungsweise die doppelte Kante entfernen. Danach den Versatz erneut öffnen.": "Correzione suggerita: verifica la presenza di fessure o bordi sovrapposti nel punto indicato. Chiudi solo il contorno del foro previsto o rimuovi il bordo duplicato. Poi riapri lo strumento offset.",
+  "Quellstelle und Korrektur anzeigen": "Mostra il punto di origine e la correzione",
+  "Das Ergebnis besteht die Ausgabeprüfung ohne die markierten kurzen Reststücke.": "Il risultato supera la verifica senza i brevi residui evidenziati.",
+  "Vorgeschlagene Reststücke zur Entfernung markieren": "Contrassegna i residui proposti per la rimozione",
+  "Keine geprüfte Korrektur mit kurzen Reststücken gefunden.": "Nessuna correzione con brevi residui ha superato la verifica.",
+  "Korrektur für kurze Reststücke suchen": "Cerca una correzione per i residui brevi",
+  "Konturen anklicken oder unten wählen. Gelb: Auswahl. Türkis gestrichelt: Versatz. Pink gestrichelt: Befund der Ausgabeprüfung.": "Seleziona i contorni nel disegno o nella lista. Giallo: selezione. Turchese tratteggiato: offset. Rosa tratteggiato: problema di output.",
+  "Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.": "Il contorno di destinazione ? bloccato anche da solo con queste impostazioni.",
+  "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "Il contorno di destinazione ? valido da solo. La selezione non cambia.",
+  "Zielkontur einzeln prüfen": "Verifica separatamente il contorno di destinazione",
+  "Zielkontur abwählen": "Deseleziona contorno di destinazione"
 }

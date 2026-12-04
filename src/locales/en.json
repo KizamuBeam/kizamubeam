@@ -6292,5 +6292,17 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Too much to analyse: at most {objects} objects and {nodes} nodes.",
   "Ganzes Dokument": "Whole document",
   "Schätze Job …": "Estimating job …",
-  "Als CSV speichern": "Save as CSV"
+  "Als CSV speichern": "Save as CSV",
+  "Lösungsvorschlag: An der markierten Engstelle treffen sich zwei Teilflächen. Die Lochgrenzen in der Quellform zu zwei getrennten, geschlossenen Konturen mit Abstand korrigieren. Danach den Versatz erneut öffnen.": "Suggested fix: Two regions meet at the marked pinch point. Edit the source to make the hole boundaries two separate, closed contours with a gap. Then reopen the offset tool.",
+  "Lösungsvorschlag: Die markierte Quellstelle auf Lücken oder überlagerte Kanten prüfen. Nur die beabsichtigte Lochgrenze schließen beziehungsweise die doppelte Kante entfernen. Danach den Versatz erneut öffnen.": "Suggested fix: Inspect the marked source location for gaps or overlapping edges. Close only the intended hole boundary or remove the duplicate edge. Then reopen the offset tool.",
+  "Quellstelle und Korrektur anzeigen": "Show source location and suggested fix",
+  "Das Ergebnis besteht die Ausgabeprüfung ohne die markierten kurzen Reststücke.": "The result passes the output check without the marked short remnants.",
+  "Vorgeschlagene Reststücke zur Entfernung markieren": "Mark suggested remnants for removal",
+  "Keine geprüfte Korrektur mit kurzen Reststücken gefunden.": "No validated correction with short remnants was found.",
+  "Korrektur für kurze Reststücke suchen": "Look for a correction involving short remnants",
+  "Konturen anklicken oder unten wählen. Gelb: Auswahl. Türkis gestrichelt: Versatz. Pink gestrichelt: Befund der Ausgabeprüfung.": "Click contours or select them below. Yellow: selection. Dashed turquoise: offset. Dashed pink: output check finding.",
+  "Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.": "The target contour is blocked with these settings even on its own.",
+  "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "The target contour is valid on its own. The current selection is unchanged.",
+  "Zielkontur einzeln prüfen": "Check target contour separately",
+  "Zielkontur abwählen": "Deselect target contour"
 }

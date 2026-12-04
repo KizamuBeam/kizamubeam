@@ -6197,5 +6197,17 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Demasiado para analizar: como máximo {objects} objetos y {nodes} nodos.",
   "Ganzes Dokument": "Documento completo",
   "Schätze Job …": "Estimando el trabajo …",
-  "Als CSV speichern": "Guardar como CSV"
+  "Als CSV speichern": "Guardar como CSV",
+  "Lösungsvorschlag: An der markierten Engstelle treffen sich zwei Teilflächen. Die Lochgrenzen in der Quellform zu zwei getrennten, geschlossenen Konturen mit Abstand korrigieren. Danach den Versatz erneut öffnen.": "Correcci?n sugerida: dos regiones se tocan en el punto marcado. Edita el original para que los agujeros formen dos contornos cerrados separados. Luego vuelve a abrir la herramienta de desfase.",
+  "Lösungsvorschlag: Die markierte Quellstelle auf Lücken oder überlagerte Kanten prüfen. Nur die beabsichtigte Lochgrenze schließen beziehungsweise die doppelte Kante entfernen. Danach den Versatz erneut öffnen.": "Correcci?n sugerida: revisa si hay huecos o bordes superpuestos en el punto marcado. Cierra solo el contorno del agujero previsto o elimina el borde duplicado. Luego vuelve a abrir la herramienta de desfase.",
+  "Quellstelle und Korrektur anzeigen": "Mostrar punto de origen y correcci?n",
+  "Das Ergebnis besteht die Ausgabeprüfung ohne die markierten kurzen Reststücke.": "El resultado supera la comprobaci?n sin los restos cortos marcados.",
+  "Vorgeschlagene Reststücke zur Entfernung markieren": "Marcar los restos propuestos para eliminar",
+  "Keine geprüfte Korrektur mit kurzen Reststücken gefunden.": "No se encontr? una correcci?n validada con restos cortos.",
+  "Korrektur für kurze Reststücke suchen": "Buscar una correcci?n con restos cortos",
+  "Konturen anklicken oder unten wählen. Gelb: Auswahl. Türkis gestrichelt: Versatz. Pink gestrichelt: Befund der Ausgabeprüfung.": "Selecciona los contornos en el dibujo o en la lista. Amarillo: selecci?n. Turquesa discontinuo: desfase. Rosa discontinuo: problema de salida.",
+  "Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.": "El contorno objetivo tambi?n est? bloqueado por separado con estos ajustes.",
+  "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "El contorno objetivo es v?lido por separado. La selecci?n no cambia.",
+  "Zielkontur einzeln prüfen": "Comprobar el contorno objetivo por separado",
+  "Zielkontur abwählen": "Deseleccionar contorno objetivo"
 }
