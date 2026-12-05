@@ -17,6 +17,7 @@ import type { JointOptions } from '../src/joints';
 const { loadDoc, IDENT } = await import('../src/model');
 const { collectScene } = await import('../src/view3d/panel');
 const { computeBlueprintLayout, computeOrthoScale } = await import('../src/view3d/blueprint');
+const { eligiblePlates, pruneMultiLayers } = await import('../src/multilayer');
 
 let failed = 0;
 function test(name: string, fn: () => void) {
@@ -59,6 +60,55 @@ test('Mehrlagenarbeit: Platten bleiben über Seiten verknüpft und stapeln sich 
   });
   assert.deepEqual(centers[0], centers[1]);
   assert.deepEqual(pairs(scene.solids), []);
+});
+
+test('Mehrlagenarbeit: eligiblePlates filtert geschlossene Schnittformen, andere Baugruppen und Ausschlüsse über Seiten hinweg', () => {
+  const rect = (id: number, layer = 0, name?: string): Obj => ({ id, name, m: [...IDENT], layer, shape: { kind: 'rect', w: 40, h: 30, r: 0 } });
+  const openLine: Obj = { id: 103, m: [...IDENT], layer: 0, shape: { kind: 'path', subs: [{ closed: false, nodes: [{ x: 0, y: 0 }, { x: 20, y: 0 }] }] } };
+  const fillOnly = rect(104, 1);
+  const group: Obj = { id: 105, name: 'Rahmen', m: [...IDENT], layer: 0, shape: { kind: 'group', children: [rect(1051, 0), openLine] } };
+  const inA1 = rect(101, 0, 'A1');
+  const inA2 = rect(102, 0, 'A2');
+  const inOther = rect(106, 0, 'Other');
+  const freePage2 = rect(107, 0, 'Seite2');
+
+  const doc = loadDoc({
+    version: 2, bed: { w: 300, h: 200 }, page: 0, layers: {},
+    pages: [
+      { name: 'Seite 1', objs: [inA1, inA2, openLine, fillOnly, group, inOther] },
+      { name: 'Seite 2', objs: [freePage2] },
+    ],
+    multiLayerAssemblies: [
+      { id: 'asm1', plates: [
+        { object: 101, name: 'A1', thickness: 3, look: { id: 'birch' }, anchor: IDENT },
+        { object: 102, name: 'A2', thickness: 3, look: { id: 'birch' }, anchor: IDENT },
+      ] },
+      { id: 'asm2', plates: [
+        { object: 106, name: 'Other', thickness: 3, look: { id: 'birch' }, anchor: IDENT },
+      ] },
+    ],
+  });
+  const isCut = (layer: number) => layer === 0;
+
+  // Without ignoreAssemblyId: only unassigned closed cuttable roots across both pages
+  const unassigned = eligiblePlates(doc, isCut, new Set([101, 102]));
+  assert.deepEqual(unassigned.map((c) => [c.obj.id, c.pageIndex, c.pageName]), [
+    [105, 0, 'Seite 1'],
+    [107, 1, 'Seite 2'],
+  ]);
+
+  // With ignoreAssemblyId='asm1' and 102 removed from current working set: 102 becomes eligible again, 106 (asm2) stays excluded
+  const withRemoved = eligiblePlates(doc, isCut, new Set([101]), 'asm1');
+  assert.deepEqual(withRemoved.map((c) => c.obj.id), [102, 105, 107]);
+
+  // Simulate ungrouping 102 (removed from page, pruned from asm1) and regrouping as new ID 202
+  doc.pages[0].objs = doc.pages[0].objs.filter((o) => o.id !== 102);
+  pruneMultiLayers(doc);
+  assert.deepEqual(doc.multiLayerAssemblies?.[0].plates.map((p) => p.object), [101]);
+  const regrouped: Obj = { id: 202, name: 'Neu gruppiert', m: [...IDENT], layer: 0, shape: { kind: 'group', children: [rect(2021, 0)] } };
+  doc.pages[0].objs.push(regrouped);
+  const afterRegroup = eligiblePlates(doc, isCut, new Set([101]), 'asm1');
+  assert.ok(afterRegroup.some((c) => c.obj.id === 202), 'neu gruppiertes Objekt muss wieder wählbar sein');
 });
 
 test('Box: Platten ergeben den Kasten, mit Spiel ohne und mit Presspassung mit Durchdringung', () => {

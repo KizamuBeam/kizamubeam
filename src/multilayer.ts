@@ -49,3 +49,30 @@ export function plateAnchor(o: Obj): Obj['m'] {
 }
 
 export const defaultPlate = (object: number, name: string, look: MaterialLook, anchor: Obj['m']): MultiLayerPlate => ({ object, name, thickness: 3, look, anchor: [...anchor] });
+
+export interface EligiblePlate {
+  obj: Obj;
+  pageIndex: number;
+  pageName: string;
+}
+
+/** Alle obersten Objekte/Gruppen im Dokument, die eine geschlossene Schnittkontur haben und noch nicht vergeben sind. */
+export function eligiblePlates(
+  doc: Doc,
+  isCut: (layer: number) => boolean,
+  excludeObjectIds: ReadonlySet<number>,
+  ignoreAssemblyId?: string,
+): EligiblePlate[] {
+  const out: EligiblePlate[] = [];
+  for (let pageIndex = 0; pageIndex < doc.pages.length; pageIndex++) {
+    const page = doc.pages[pageIndex];
+    for (const obj of page.objs) {
+      if (excludeObjectIds.has(obj.id)) continue;
+      if (!hasClosedContour(obj, isCut)) continue;
+      const owner = assemblyForObject(doc, obj.id);
+      if (owner && owner.id !== ignoreAssemblyId) continue;
+      out.push({ obj, pageIndex, pageName: page.name });
+    }
+  }
+  return out;
+}
