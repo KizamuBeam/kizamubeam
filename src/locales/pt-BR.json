@@ -6296,5 +6296,9 @@
   "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Alternar unidade exibida (mm/polegadas). Números sem unidade valem na unidade exibida; adicionar “mm” ou “in” sempre funciona.",
   "Angezeigte Einheit": "Unidades exibidas",
   "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unidade polegadas inch milímetros mm in régua barra numérica",
-  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostrar posições, tamanhos, réguas e medidas em milímetros ou polegadas. Projetos e máquina continuam em milímetros; números digitados sem unidade valem na unidade exibida."
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostrar posições, tamanhos, réguas e medidas em milímetros ou polegadas. Projetos e máquina continuam em milímetros; números digitados sem unidade valem na unidade exibida.",
+  "Objekt oder Gruppe zum Hinzufügen auswählen": "Selecionar objeto ou grupo para adicionar",
+  "Platte hinzufügen": "Adicionar placa",
+  "Keine weiteren geeigneten Objekte": "Nenhum outro objeto adequado",
+  "Platte entfernen": "Remover placa"
 }

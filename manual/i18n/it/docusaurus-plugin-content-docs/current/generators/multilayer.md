@@ -19,6 +19,16 @@ Le forme restano modificabili. La [vista 3D](../features/construction-3d.md#3d-v
 
 Per cambiare in seguito ordine o spessori, seleziona i pannelli e avvia di nuovo **Lavoro multistrato**.
 
+## Aggiungere e rimuovere pannelli
+
+Sotto l’elenco dei pannelli, la finestra propone tutte le altre forme chiuse e i gruppi che non appartengono ancora a un lavoro multistrato. Scegline uno e fai clic su **+ Aggiungi piastra**: va in cima alla pila. Con più pagine l’elenco è raggruppato per pagina, a partire da quella attuale, e le dimensioni seguono l’unità visualizzata (mm o pollici).
+
+Con **×** accanto a un pannello lo togli dal lavoro. La forma resta nel progetto e ricompare nell’elenco, quindi puoi aggiungerla di nuovo prima di applicare. L’ultimo pannello non si può rimuovere.
+
+Questo aiuta anche dopo una modifica: se separi un pannello e lo raggruppi di nuovo, diventa un nuovo oggetto ed esce dal lavoro. Seleziona un pannello del lavoro insieme alla forma raggruppata e avvia **Lavoro multistrato**: la finestra apre il lavoro esistente con la forma già selezionata nell’elenco.
+
+Le modifiche valgono solo con **Applica**; **Annulla** le scarta.
+
 ## Consigli
 
 - Dai a ogni pannello un proprio livello colore quando i pannelli sono di materiali o colori diversi, così la vista 3D li mostra correttamente.

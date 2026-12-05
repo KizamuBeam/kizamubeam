@@ -147,12 +147,14 @@ const body = new MockElement('body');
 gl.document = {
   body,
   documentElement: { lang: 'en' },
+  querySelectorAll: () => [], // unit-change listeners refresh live fields; none exist here
   createElement: (tag: string) => new MockElement(tag.toLowerCase()),
 };
 
 import type { Obj } from '../src/model';
 const { loadDoc, IDENT } = await import('../src/model');
 const { openMultiLayerDialog } = await import('../src/multilayerDialog');
+const { setDisplayUnit } = await import('../src/units');
 
 let failed = 0;
 function test(name: string, fn: () => void) {
@@ -348,7 +350,8 @@ test('Create mode: can add another eligible object from a second page before cre
   const addBtn = dlg.findByClass('multilayer-add')[0].findAll((el) => el.tag === 'button')[0];
 
   assert.deepEqual(picker.options.map((o) => o.value), ['202']);
-  assert.ok(picker.options[0].textContent.includes('Sheet B'), 'Seitenname bei mehreren Seiten anzeigen');
+  const groups = picker.findAll((el) => el.tag === 'optgroup');
+  assert.deepEqual(groups.map((g) => g.attributes.label), ['Sheet B'], 'Seitenname bei mehreren Seiten als Gruppe anzeigen');
 
   addBtn.click();
   dlg.findByClass('primary')[0].click();
@@ -357,6 +360,41 @@ test('Create mode: can add another eligible object from a second page before cre
   assert.deepEqual(emitted, ['doc']);
   assert.equal(doc.multiLayerAssemblies?.length, 1);
   assert.deepEqual(doc.multiLayerAssemblies?.[0].plates.map((p) => p.object), [101, 202]);
+});
+
+test('Picker groups candidates by page with the current page first', () => {
+  const p1 = rect(101, 'Bottom');
+  const a = rect(201, 'On A');
+  const b = rect(301, 'On B');
+  const c = rect(302, 'Also on B');
+  const doc = loadDoc({
+    version: 2, bed: { w: 300, h: 200 }, page: 1, layers: {},
+    pages: [
+      { name: 'Sheet A', objs: [a] },
+      { name: 'Sheet B', objs: [p1, b, c] },
+    ],
+  });
+  const { ed } = makeEditor(doc, [p1]);
+  openMultiLayerDialog(ed);
+  const picker = activeDialog().findByClass('multilayer-picker')[0];
+  assert.deepEqual(picker.findAll((el) => el.tag === 'optgroup').map((g) => g.attributes.label), ['Sheet B', 'Sheet A']);
+  assert.deepEqual(picker.options.map((o) => o.value), ['301', '302', '201']);
+  assert.ok(!picker.options[0].textContent.includes('Sheet B'), 'Seitenname steht in der Gruppe, nicht im Eintrag');
+});
+
+test('Picker shows sizes in the display unit', () => {
+  const p1 = rect(101, 'Bottom');
+  const big = group(102, 'Wide', [rect(1021, 'Outline', 0, 50.8, 25.4)]);
+  const doc = loadDoc({ version: 2, bed: { w: 300, h: 200 }, page: 0, layers: {}, pages: [{ name: 'Page 1', objs: [p1, big] }] });
+  setDisplayUnit('in');
+  try {
+    const { ed } = makeEditor(doc, [p1]);
+    openMultiLayerDialog(ed);
+    const picker = activeDialog().findByClass('multilayer-picker')[0];
+    assert.ok(picker.options[0].textContent.includes('2.00 × 1.00 in'), picker.options[0].textContent);
+  } finally {
+    setDisplayUnit('mm');
+  }
 });
 
 if (failed) {

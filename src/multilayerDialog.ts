@@ -2,6 +2,7 @@ import type { Editor } from './editor';
 import { h } from './dom';
 import { boundsOf } from './geom';
 import { t } from './i18n';
+import { displayUnit, toUnit, unitLabel } from './units';
 import { objLabel } from './objectsPanel';
 import { assemblyForObject, defaultPlate, eligiblePlates, hasClosedContour, makeAssembly, plateAnchor } from './multilayer';
 import { DEFAULT_LOOK, layerLook } from './view3d/looks';
@@ -38,11 +39,12 @@ export function openMultiLayerDialog(ed: Editor) {
     ? ed.sel.find((o) => !assemblyForObject(ed.doc, o.id) && hasClosedContour(o, isCut))?.id
     : undefined;
 
-  const formatOption = (o: Obj, pageName: string) => {
+  // Rough size for recognising the object: whole millimetres or inches with two places.
+  const fmtSize = (mm: number) => (displayUnit() === 'mm' ? String(Math.round(mm)) : toUnit(mm).toFixed(2));
+  const formatOption = (o: Obj) => {
     const b = boundsOf([o]);
-    const size = b ? ` (${Math.round(b.w)} × ${Math.round(b.h)} mm)` : '';
-    const page = ed.doc.pages.length > 1 ? ` · ${pageName}` : '';
-    return `${objLabel(o)} · ${ed.layer(o.layer).name}${size}${page}`;
+    const size = b ? ` (${fmtSize(b.w)} × ${fmtSize(b.h)} ${unitLabel()})` : '';
+    return `${objLabel(o)} · ${ed.layer(o.layer).name}${size}`;
   };
 
   const list = h('div', { class: 'multilayer-list' });
@@ -59,9 +61,18 @@ export function openMultiLayerDialog(ed: Editor) {
       addBtn.disabled = true;
       return;
     }
-    picker.replaceChildren(...candidates.map(({ obj, pageName }) =>
-      h('option', { value: String(obj.id) }, formatOption(obj, pageName)),
-    ));
+    const option = (obj: Obj) => h('option', { value: String(obj.id) }, formatOption(obj));
+    if (ed.doc.pages.length > 1) {
+      // Long lists stay readable: one group per page, the current page first.
+      const groups = new Map<number, { name: string; objs: Obj[] }>();
+      for (const c of candidates) {
+        const g = groups.get(c.pageIndex) ?? { name: c.pageName, objs: [] };
+        g.objs.push(c.obj);
+        groups.set(c.pageIndex, g);
+      }
+      const order = [...groups.keys()].sort((a, b) => Number(b === ed.doc.page) - Number(a === ed.doc.page) || a - b);
+      picker.replaceChildren(...order.map((i) => h('optgroup', { label: groups.get(i)!.name }, ...groups.get(i)!.objs.map(option))));
+    } else picker.replaceChildren(...candidates.map(({ obj }) => option(obj)));
     if (prev !== undefined && candidates.some((c) => c.obj.id === prev)) picker.value = String(prev);
     picker.disabled = false;
     addBtn.disabled = false;

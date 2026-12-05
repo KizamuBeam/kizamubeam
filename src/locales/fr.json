@@ -6201,5 +6201,9 @@
   "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Changer l’unité affichée (mm/pouces). Les nombres sans unité comptent dans l’unité affichée ; ajouter « mm » ou « in » fonctionne toujours.",
   "Angezeigte Einheit": "Unités affichées",
   "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unité pouces inch millimètres mm in règle barre numérique",
-  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Afficher positions, tailles, règles et mesures en millimètres ou en pouces. Les projets et la machine restent en millimètres ; les nombres saisis sans unité comptent dans l’unité affichée."
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Afficher positions, tailles, règles et mesures en millimètres ou en pouces. Les projets et la machine restent en millimètres ; les nombres saisis sans unité comptent dans l’unité affichée.",
+  "Objekt oder Gruppe zum Hinzufügen auswählen": "Choisir l’objet ou le groupe à ajouter",
+  "Platte hinzufügen": "Ajouter une plaque",
+  "Keine weiteren geeigneten Objekte": "Aucun autre objet adapté",
+  "Platte entfernen": "Retirer la plaque"
 }
