@@ -951,6 +951,8 @@ export class EditorPointer {
     this.drag = null;
     if (!d) return;
     if (!this.drawTool) this.clearSnap();
+    // Outside sketches, tracking points end with the action (drag, shape) unless a draft continues.
+    if (this.tool !== 'sketch' && !this.draft && d.type !== 'pan' && d.type !== 'right') this.clearTrack();
     this.alignGuides = [];
     this.redraw();
     switch (d.type) {
