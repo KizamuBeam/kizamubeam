@@ -1,5 +1,6 @@
 // Kleine DOM-Helfer für die Oberfläche: Elemente bauen, Zahlenfelder mit Formeln.
 import { ICONS } from './icons';
+import { displayUnit, fmtLen, fromUnit, onDisplayUnit, unitMm, withUnit } from './units';
 
 /** Reine Positions-Math für Fenster-Ziehen (testbar ohne DOM): Startversatz + Cursor → im Viewport geklemmt. */
 export function cadWindowMove(base: { x: number; y: number }, from: { x: number; y: number }, to: { x: number; y: number }, view: { w: number; h: number }): { x: number; y: number } {
@@ -61,8 +62,8 @@ export function showDialog(dlg: HTMLDialogElement, onClose: () => void = () => {
   dlg.showModal();
 }
 
-/** Zahlenfeld-Auswertung mit Einheiten und Grundrechenarten: „5in“, „100/3“, „2*(3+4)cm“. Dezimaltrennzeichen ist je Eingabe Punkt oder Komma (beide akzeptiert); stehen beide drin, ist das letzte das Dezimalzeichen und die anderen Tausendertrennung (z. B. „1.234,56“ oder „1,234.56“ → 1234.56). Leerzeichen/’ zwischen Ziffern gelten als Tausendertrennung. */
-export function evalExpr(src: string): number | null {
+/** Zahlenfeld-Auswertung mit Einheiten und Grundrechenarten: „5in“, „100/3“, „2*(3+4)cm“. bareMm: millimetres per number without unit (25.4 = inch display unit); explicit units always win. Dezimaltrennzeichen ist je Eingabe Punkt oder Komma (beide akzeptiert); stehen beide drin, ist das letzte das Dezimalzeichen und die anderen Tausendertrennung (z. B. „1.234,56“ oder „1,234.56“ → 1234.56). Leerzeichen/’ zwischen Ziffern gelten als Tausendertrennung. */
+export function evalExpr(src: string, bareMm = 1): number | null {
   let s = src.replace(/[\s'’]/g, '').trim().toLowerCase();
   const lastDot = s.lastIndexOf('.');
   const lastComma = s.lastIndexOf(',');
@@ -80,7 +81,7 @@ export function evalExpr(src: string): number | null {
     const m = /^(mm|cm|in|"|m)/.exec(s.slice(i));
     if (!m) return v;
     i += m[0].length;
-    return v * ({ mm: 1, cm: 10, in: 25.4, '"': 25.4, m: 1000 } as Record<string, number>)[m[0]];
+    return (v * ({ mm: 1, cm: 10, in: 25.4, '"': 25.4, m: 1000 } as Record<string, number>)[m[0]]) / bareMm;
   };
   const atom = (): number => {
     ws();
@@ -122,7 +123,7 @@ export function evalExpr(src: string): number | null {
   try {
     const v = sum();
     ws();
-    return i === s.length && isFinite(v) ? v : null;
+    return i === s.length && isFinite(v) ? v * bareMm : null;
   } catch {
     return null;
   }
@@ -133,9 +134,16 @@ export const f2 = (v: number) => (Math.round(v * 1000) / 1000).toFixed(Math.abs(
 /**
  * Eingabefeld, das bei Enter/Verlassen einen Ausdruck auswertet. onFormula: Eingaben, die keine einfache Zahl
  * sind (z. B. Formeln mit Projekt-Parametern), dorthin geben; true = angenommen.
+ * opts.length: the field holds a length. Numbers without unit count in the display unit (mm or inch),
+ * onCommit always gets mm, "mm" in the title follows the display unit; fill it with fmtLen().
  */
-export function numInput(cls: string, onCommit: (v: number) => void, title?: string, onFormula?: (src: string) => boolean) {
-  const el = h('input', { type: 'text', class: cls, title }) as HTMLInputElement;
+export function numInput(cls: string, onCommit: (v: number) => void, title?: string, onFormula?: (src: string) => boolean, opts: { length?: boolean } = {}) {
+  const el = h('input', { type: 'text', class: cls, title: opts.length && title ? withUnit(title) : title }) as HTMLInputElement;
+  if (opts.length) {
+    el.dataset.len = '1';
+    if (title) el.dataset.lenTitle = title;
+  }
+  const parse = (src: string) => (opts.length ? evalExpr(src, unitMm()) : evalExpr(src));
   let before = '';
   el.addEventListener('focus', () => {
     before = el.value;
@@ -143,7 +151,7 @@ export function numInput(cls: string, onCommit: (v: number) => void, title?: str
   });
   const commit = () => {
     if (el.value === before) return;
-    const v = evalExpr(el.value);
+    const v = parse(el.value);
     if (v === null && onFormula?.(el.value.trim())) before = el.value;
     else if (v === null) el.value = before;
     else {
@@ -160,15 +168,30 @@ export function numInput(cls: string, onCommit: (v: number) => void, title?: str
       el.blur();
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      const v = evalExpr(el.value) ?? 0;
-      const step = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
-      el.value = f2(v + (e.key === 'ArrowUp' ? step : -step));
+      const inch = opts.length && displayUnit() === 'in';
+      const step = (e.shiftKey ? 10 : e.altKey ? 0.1 : 1) * (inch ? 0.1 : 1);
+      const dir = e.key === 'ArrowUp' ? step : -step;
+      if (opts.length) el.value = fmtLen((parse(el.value) ?? 0) + fromUnit(dir));
+      else el.value = f2((evalExpr(el.value) ?? 0) + dir);
       commit();
     }
   });
   el.addEventListener('blur', commit);
   return el;
 }
+
+/** Length fields: keep "mm" in their titles in step with the display unit */
+onDisplayUnit(() => {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll<HTMLInputElement>('input[data-len-title]').forEach((el) => {
+    const title = withUnit(el.dataset.lenTitle!);
+    if (el.dataset.title !== undefined) {
+      const extra = el.title.startsWith(el.dataset.title) ? el.title.slice(el.dataset.title.length) : '';
+      el.dataset.title = title;
+      el.title = title + extra;
+    } else el.title = title;
+  });
+});
 
 export const setVal = (el: HTMLInputElement, v: string) => {
   if (document.activeElement !== el) el.value = v;

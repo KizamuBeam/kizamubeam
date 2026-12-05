@@ -15,6 +15,7 @@ import { onImageResourceReady } from './plugins/imageResource';
 import { assetImage, displayCanvas, onImageReady } from './images';
 import { openFontManager } from './fontManager';
 import { $, evalExpr, h, numInput } from './dom';
+import { displayUnit, fmtLen, setDisplayUnit, toUnit, unitLabel } from './units';
 import { isTauri } from './machine';
 import { openCircularArrayDialog, openGridArrayDialog } from './arrayDialogs';
 import { openNestDialog } from './nestDialog';
@@ -1737,26 +1738,36 @@ function buildStatus(ed: Editor) {
   const hint = h('span', { class: 'hint' });
   const snap = h('input', { type: 'checkbox', onchange: (e: Event) => ed.setSnap({ grid: (e.target as HTMLInputElement).checked }) }) as HTMLInputElement;
   const snapObj = h('input', { type: 'checkbox', onchange: (e: Event) => ed.setSnap({ objects: (e.target as HTMLInputElement).checked }) }) as HTMLInputElement;
-  const step = numInput('', (v) => v > 0 && ed.setSnap({ step: v }), t('Rasterweite (mm)'));
+  const step = numInput('', (v) => v > 0 && ed.setSnap({ step: v }), t('Rasterweite (mm)'), undefined, { length: true });
   step.style.width = '40px';
-  step.value = String(ed.gridStep);
+  const stepText = () => dec(String(Math.round(toUnit(ed.gridStep) * 10000) / 10000));
+  step.value = stepText();
+  const stepUnit = h('span', {}, unitLabel());
+  // Quick switch of the display unit (mm/inch); the same choice is in Settings → General
+  const unitBtn = h('button', {
+    class: 'unit-toggle', type: 'button',
+    title: t('Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.'),
+    onclick: () => setDisplayUnit(displayUnit() === 'mm' ? 'in' : 'mm'),
+  }) as HTMLButtonElement;
   const filled = h('input', { type: 'checkbox', checked: ed.filled, onchange: (e: Event) => ed.setFilled((e.target as HTMLInputElement).checked) }) as HTMLInputElement;
   const zoom = h('span', {});
   root.append(
     coords, selInfo, hint,
     h('label', { title: t('An Knoten, Mittelpunkten, Zentren, Schnittpunkten und Linien fangen (Ctrl beim Ziehen: umkehren, Alt: stärker und Ausrichtungshilfen)') }, snapObj, t('Fang')),
-    h('label', { title: t('Am Raster fangen') }, snap, t('Raster'), step, 'mm'),
+    h('label', { title: t('Am Raster fangen') }, snap, t('Raster'), step, stepUnit),
     h('label', { title: withShortcut(t('Füll-Layer gefüllt anzeigen'), 'wire') }, filled, t('Gefüllt')),
     zoom,
+    unitBtn,
     agentStatus(ed),
     remoteHostStatus(ed),
   );
   const refresh = () => {
     const m = ed.toMachine(ed.cursor);
-    coords.textContent = `x ${m.x.toFixed(2)}  y ${m.y.toFixed(2)} mm`;
+    const u = unitLabel();
+    coords.textContent = `x ${fmtLen(m.x)}  y ${fmtLen(m.y)} ${u}`;
     const b = ed.selBounds();
     selInfo.textContent = b
-      ? `${tn('{n} Objekt', '{n} Objekte', ed.sel.length)} · ${b.w.toFixed(2)} × ${b.h.toFixed(2)} mm`
+      ? `${tn('{n} Objekt', '{n} Objekte', ed.sel.length)} · ${fmtLen(b.w)} × ${fmtLen(b.h)} ${u}`
       : tn('{n} Objekt', '{n} Objekte', ed.doc.objs.length);
     if (ed.doc.pages.length > 1) {
       const name = ed.doc.pages[ed.doc.page].name;
@@ -1765,7 +1776,9 @@ function buildStatus(ed: Editor) {
     }
     hint.textContent = ed.hint;
     snap.checked = ed.snapGrid;
-    if (document.activeElement !== step) step.value = dec(String(ed.gridStep));
+    if (document.activeElement !== step) step.value = stepText();
+    stepUnit.textContent = u;
+    unitBtn.textContent = u;
     snapObj.checked = ed.snapObjects;
     filled.checked = ed.filled;
     zoom.textContent = `${Math.round(ed.view.zoom * 100) / 100} px/mm`;

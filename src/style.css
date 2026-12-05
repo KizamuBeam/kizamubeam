@@ -1404,6 +1404,12 @@ table.layers select {
   gap: 4px;
   align-items: center;
 }
+#status .unit-toggle {
+  min-width: 34px;
+  padding: 0 6px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
 dialog {
   border: 1px solid var(--line);
   border-radius: 6px;

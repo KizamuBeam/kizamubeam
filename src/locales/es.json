@@ -1054,7 +1054,7 @@
   "Drehung {angle}° · Shift: 15°-Schritte, Ctrl: 5°-Schritte, Esc: abbrechen": "Giro {angle}° · Mayús: pasos de 15°, Ctrl: pasos de 5°, Esc: cancelar",
   "Hilfslinie": "Línea guía",
   "Hilfslinie verschieben": "Mover guía",
-  "Hilfslinie {axis} = {pos} mm · zurück ins Lineal ziehen verwirft sie": "Guía {axis} = {pos} mm · arrástrala de vuelta a la regla para descartarla",
+  "Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie": "Guía {axis} = {pos} {unit} · arrástrala de vuelta a la regla para descartarla",
   "Rechteck zeichnen": "Dibujar rectángulo",
   "Ellipse zeichnen": "Dibujar elipse",
   "Polygon zeichnen": "Dibujar polígono",
@@ -1065,8 +1065,8 @@
   "Das Objekt ist gesperrt.": "El objeto está bloqueado.",
   "Beziehung: {name}": "Relación: {name}",
   "{name} angewendet.": "{name} aplicado.",
-  "{len} mm · Δx {dx} · Δy {dy} · {angle}°": "{len} mm · Δx {dx} · Δy {dy} · {angle}°",
-  "Ø {d} mm · r {r} mm": "Ø {d} mm · r {r} mm",
+  "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°": "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°",
+  "Ø {d} {unit} · r {r} {unit}": "Ø {d} {unit} · r {r} {unit}",
   "Tabelle ändern": "Cambiar tabla",
   "Die Tabelle hat keine Zeilen.": "La tabla no tiene filas.",
   "Höchstens {n} Zeilen auf einmal.": "Como máximo {n} filas a la vez.",
@@ -6197,5 +6197,9 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Demasiado para analizar: como máximo {objects} objetos y {nodes} nodos.",
   "Ganzes Dokument": "Documento completo",
   "Schätze Job …": "Estimando el trabajo …",
-  "Als CSV speichern": "Guardar como CSV"
+  "Als CSV speichern": "Guardar como CSV",
+  "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Cambiar unidad mostrada (mm/pulgadas). Los números sin unidad cuentan en la unidad mostrada; añadir “mm” o “in” siempre funciona.",
+  "Angezeigte Einheit": "Unidades mostradas",
+  "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unidad pulgadas inch milímetros mm in regla barra numérica",
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostrar posiciones, tamaños, reglas y medidas en milímetros o pulgadas. Los proyectos y la máquina siguen trabajando en milímetros; los números sin unidad cuentan en la unidad mostrada."
 }

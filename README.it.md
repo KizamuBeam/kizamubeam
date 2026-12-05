@@ -18,7 +18,8 @@
   <a href="https://www.youtube.com/@KizamuBeam">YouTube</a> ·
   <a href="https://www.reddit.com/r/KizamuBeam/">Reddit</a> ·
   <a href="README.md">English</a> ·
-  <a href="README.de.md">Deutsch</a>
+  <a href="README.de.md">Deutsch</a> ·
+  <a href="README.pt-BR.md">Português</a>
 </p>
 
 KizamuBeam ti accompagna dalla prima idea al pezzo finito in un’unica app: disegna e scrivi direttamente sull’area di lavoro, trasforma le foto in incisioni, genera scatole, ingranaggi e modelli a incastro, controlla tutto in 3D e invia il lavoro direttamente al tuo laser. Se hai già usato LightBurn, ti sentirai subito a casa.
