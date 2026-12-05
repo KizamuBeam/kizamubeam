@@ -18,7 +18,8 @@
   <a href="https://www.youtube.com/@KizamuBeam">YouTube</a> ·
   <a href="https://www.reddit.com/r/KizamuBeam/">Reddit</a> ·
   <a href="README.md">English</a> ·
-  <a href="README.it.md">Italiano</a>
+  <a href="README.it.md">Italiano</a> ·
+  <a href="README.pt-BR.md">Português</a>
 </p>
 
 KizamuBeam bringt dich in einer App von der Idee zum fertigen Stück: direkt auf der Arbeitsfläche zeichnen und schreiben, Fotos in Gravuren verwandeln, Boxen, Zahnräder und Steckmodelle erzeugen, alles in 3D prüfen und den Auftrag direkt an den Laser schicken. Wer LightBurn kennt, findet sich sofort zurecht.
