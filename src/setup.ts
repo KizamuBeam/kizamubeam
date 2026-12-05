@@ -44,6 +44,15 @@ export function detectFirmware(lines: string[]): { fw: Firmware; version: string
   return null;
 }
 
+/** Name der Ruida-Steuerung aus der Meldung beim Verbinden („[Ruida] RDC6445G verbunden (Magic 0x88)“) */
+export function ruidaCard(lines: string[]): string | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = /^\[Ruida\]\s+(.+?)\s+verbunden\b/.exec(lines[i]);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 /** $n=Wert-Zeilen aus der Antwort auf $$ */
 export function parseGrblSettings(lines: string[]): Record<number, number> {
   const out: Record<number, number> = {};

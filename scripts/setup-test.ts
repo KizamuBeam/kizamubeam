@@ -3,7 +3,7 @@ import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { newDevice } from '../src/gcode';
 import {
-  buildTestJob, checkConfig, CheckInput, detectFirmware, directionFix, emptyFacts, Facts, homingAllowed, machineFacts, parseFluidConfig, parseGrblSettings, parseMarlin, stepsFix,
+  buildTestJob, checkConfig, CheckInput, detectFirmware, directionFix, emptyFacts, Facts, homingAllowed, machineFacts, parseFluidConfig, parseGrblSettings, parseMarlin, ruidaCard, stepsFix,
 } from '../src/setup';
 import { boundsOf } from '../src/geom';
 
@@ -67,6 +67,20 @@ Laser:
   output_pin: gpio.32
   speed_map: 0=0.000% 1000=100.000%
 ok`.split('\n');
+
+test('Ruida: controller name from the connect line', () => {
+  assert.equal(ruidaCard(['[Ruida] RDC6445G verbunden (Magic 0x88)']), 'RDC6445G');
+  assert.equal(ruidaCard(['ok', '[Ruida] Ruida DSP verbunden, Karten-ID 0x65206521 (Magic 0x88)']), 'Ruida DSP');
+  assert.equal(ruidaCard(['Grbl 1.1h']), null);
+});
+
+test('Ruida: bed size from $$ and no GRBL findings', () => {
+  const facts: Facts = { ...emptyFacts(), fw: 'ruida', version: 'RDLC320A', grbl: parseGrblSettings(['$130=1000.000', '$131=600.000', 'ok']) };
+  assert.deepEqual(machineFacts(facts).bed, { w: 1000, h: 600 });
+  const res = checkConfig(input(facts, { device: newDevice({ fw: 'ruida', bedW: 1000, bedH: 600 }) }));
+  assert.equal(res.find((f) => f.id === 'fw')?.level, 'ok');
+  assert.ok(!res.some((f) => f.fix?.send), 'no G-code fixes for Ruida');
+});
 
 test('Firmware an $I, M115 und version erkennen', () => {
   assert.deepEqual(detectFirmware(['[VER:1.1h.20190825:]', '[OPT:V,15,128]', 'ok']), { fw: 'grbl', version: 'GRBL 1.1h.20190825' });

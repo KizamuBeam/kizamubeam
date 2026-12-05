@@ -6205,5 +6205,6 @@
   "Objekt oder Gruppe zum Hinzufügen auswählen": "Seleziona l’oggetto o il gruppo da aggiungere",
   "Platte hinzufügen": "Aggiungi piastra",
   "Keine weiteren geeigneten Objekte": "Nessun altro oggetto adatto",
-  "Platte entfernen": "Rimuovi piastra"
+  "Platte entfernen": "Rimuovi piastra",
+  "Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.": "I controller Ruida memorizzano da soli potenza, finecorsa e passi per mm. Questi valori si cambiano dal pannello della macchina o con il software del produttore; qui KizamuBeam legge solo l’area di lavoro."
 }
