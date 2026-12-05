@@ -333,6 +333,8 @@ export class EditorDocument {
   /** Beim Wechsel der Seite: Auswahl und alles, was auf Objekte der alten Seite zeigt, verwerfen */
   clearPageState(this: Editor) {
     this.isolation = null; this.builderSession = null;
+    // Acquired tracking points belong to the old page/document and must not snap in the new one.
+    this.clearTrack();
     if (this.tool === 'builder') { this.tool = 'select'; this.hint = ''; }
     this.vectorPreview = null;
     if (this.drag) this.cancelDrag();

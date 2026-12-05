@@ -61,6 +61,9 @@ jobs:
       - name: Pointer-offset tests (return-home regression, discussion on #476)
         run: npm run test:pointer
 
+      - name: Snap tracking points are cleared per tab/action
+        run: npm run test:snap-tracking
+
       - name: Contour topology tests
         run: npm run test:contour-topology
 

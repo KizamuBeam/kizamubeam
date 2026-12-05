@@ -283,6 +283,7 @@ export class Editor {
   finishDraft() {
     if (this.tool === 'curvature') this.finishCurvature();
     else this.finishLine();
+    if (this.tool !== 'sketch') this.clearTrack();
   }
 
   // Pfad-Werkzeuge: Schließen, Verbinden, Zerlegen, Startpunkt, Trimmen
@@ -726,6 +727,8 @@ export class Editor {
     if (this.draft) this.finishDraft();
     // Werkzeugwechsel verwirft einen laufenden Bogen (Esc bleibt die bewusste Abbruchtaste).
     this.arcDraft = null;
+    // Tracking points only live for one tool session; Esc (tool:select) clears them too.
+    this.clearTrack();
     this.tool = t;
     this.nodeHover = this.segHover = null;
     this.jointPicks = [];
