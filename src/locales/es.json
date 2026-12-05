@@ -6201,5 +6201,9 @@
   "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Cambiar unidad mostrada (mm/pulgadas). Los números sin unidad cuentan en la unidad mostrada; añadir “mm” o “in” siempre funciona.",
   "Angezeigte Einheit": "Unidades mostradas",
   "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unidad pulgadas inch milímetros mm in regla barra numérica",
-  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostrar posiciones, tamaños, reglas y medidas en milímetros o pulgadas. Los proyectos y la máquina siguen trabajando en milímetros; los números sin unidad cuentan en la unidad mostrada."
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostrar posiciones, tamaños, reglas y medidas en milímetros o pulgadas. Los proyectos y la máquina siguen trabajando en milímetros; los números sin unidad cuentan en la unidad mostrada.",
+  "Objekt oder Gruppe zum Hinzufügen auswählen": "Seleccionar objeto o grupo para añadir",
+  "Platte hinzufügen": "Añadir placa",
+  "Keine weiteren geeigneten Objekte": "No hay más objetos adecuados",
+  "Platte entfernen": "Quitar placa"
 }

@@ -6201,5 +6201,9 @@
   "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Cambia unità visualizzata (mm/pollici). I numeri senza unità valgono nell’unità visualizzata; aggiungere “mm” o “in” funziona sempre.",
   "Angezeigte Einheit": "Unità visualizzate",
   "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unità pollici inch millimetri mm in righello barra numerica",
-  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostra posizioni, dimensioni, righelli e misure in millimetri o pollici. Progetti e macchina continuano a lavorare in millimetri; i numeri inseriti senza unità valgono nell’unità visualizzata."
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostra posizioni, dimensioni, righelli e misure in millimetri o pollici. Progetti e macchina continuano a lavorare in millimetri; i numeri inseriti senza unità valgono nell’unità visualizzata.",
+  "Objekt oder Gruppe zum Hinzufügen auswählen": "Seleziona l’oggetto o il gruppo da aggiungere",
+  "Platte hinzufügen": "Aggiungi piastra",
+  "Keine weiteren geeigneten Objekte": "Nessun altro oggetto adatto",
+  "Platte entfernen": "Rimuovi piastra"
 }
