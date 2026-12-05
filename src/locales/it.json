@@ -484,7 +484,7 @@
   "Gruppen erst auflösen (Ctrl+U), dann Knoten bearbeiten.": "Separa prima il gruppo (Ctrl+U), quindi modifica i nodi.",
   "Drehung {angle}° · Shift: 15°-Schritte, Ctrl: 5°-Schritte, Esc: abbrechen": "Rotazione {angle}° · Maiusc: incrementi di 15°, Ctrl: incrementi di 5°, Esc: annulla",
   "Hilfslinie": "Linea guida",
-  "Hilfslinie {axis} = {pos} mm · zurück ins Lineal ziehen verwirft sie": "Guida {axis} = {pos} mm · trascinala di nuovo nel righello per eliminarla",
+  "Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie": "Guida {axis} = {pos} {unit} · trascinala di nuovo nel righello per eliminarla",
   "Rechteck zeichnen": "Disegna rettangolo",
   "Ellipse zeichnen": "Disegna ellisse",
   "Polygon zeichnen": "Disegna poligono",
@@ -3735,8 +3735,8 @@
   "Das Objekt ist gesperrt.": "L'oggetto è bloccato.",
   "Beziehung: {name}": "Relazione: {name}",
   "{name} angewendet.": "{name} applicata.",
-  "{len} mm · Δx {dx} · Δy {dy} · {angle}°": "{len} mm · Δx {dx} · Δy {dy} · {angle}°",
-  "Ø {d} mm · r {r} mm": "Ø {d} mm · r {r} mm",
+  "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°": "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°",
+  "Ø {d} {unit} · r {r} {unit}": "Ø {d} {unit} · r {r} {unit}",
   "Beziehung: zuerst das Element anklicken, das stehen bleibt, dann das Element des Objekts, das sich anpasst.": "Relazione: fai clic prima sull'elemento che rimane, poi sull'elemento dell'oggetto che si adatta.",
   "Messen: Anfang und Ende anklicken (mit Fang). Über einem Kreis erscheinen Radius und Durchmesser. Esc löscht die Messung.": "Misura: fai clic sull'inizio e sulla fine (con aggancio). Su un cerchio vengono mostrati raggio e diametro. Esc annulla la misurazione.",
   "Konzentrisch": "Concentrico",
@@ -6197,5 +6197,9 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Troppo da analizzare: al massimo {objects} oggetti e {nodes} nodi.",
   "Ganzes Dokument": "Intero documento",
   "Schätze Job …": "Stima del lavoro …",
-  "Als CSV speichern": "Salva come CSV"
+  "Als CSV speichern": "Salva come CSV",
+  "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Cambia unità visualizzata (mm/pollici). I numeri senza unità valgono nell’unità visualizzata; aggiungere “mm” o “in” funziona sempre.",
+  "Angezeigte Einheit": "Unità visualizzate",
+  "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unità pollici inch millimetri mm in righello barra numerica",
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostra posizioni, dimensioni, righelli e misure in millimetri o pollici. Progetti e macchina continuano a lavorare in millimetri; i numeri inseriti senza unità valgono nell’unità visualizzata."
 }

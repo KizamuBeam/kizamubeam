@@ -30,6 +30,7 @@ import { twoTangentPreview } from '../sketch/circleModes';
 import type { SketchConstrMode } from '../sketch/constrLines';
 import { arcNodes } from '../sketch/model';
 import { dec, t } from '../i18n';
+import { displayUnit, fmtLen, unitLabel, unitMm } from '../units';
 import { degreeNumber } from '../sketchDimensionInput';
 import type { Editor } from '../editor';
 import { RULER, HANDLE_OFF, cachedWorldPath, SNAP_COLOR } from './shared';
@@ -2098,7 +2099,7 @@ export class EditorRender {
       ctx.fillStyle = T.labelText;
       ctx.fillText(text, x + 5 * fWs, y);
     };
-    const mm = (v: number) => dec(v.toFixed(2));
+    const mm = (v: number) => dec(fmtLen(v));
     ctx.save();
     const m = this.measure;
     if (m) {
@@ -2123,7 +2124,7 @@ export class EditorRender {
       }
       const r = measureOf(m.a, b);
       label(
-        t('{len} mm · Δx {dx} · Δy {dy} · {angle}°', { len: mm(r.len), dx: mm(r.dx), dy: mm(r.dy), angle: degreeNumber(r.angle) }),
+        t('{len} {unit} · Δx {dx} · Δy {dy} · {angle}°', { unit: unitLabel(), len: mm(r.len), dx: mm(r.dx), dy: mm(r.dy), angle: degreeNumber(r.angle) }),
         (p.x + q.x) / 2 + 10, (p.y + q.y) / 2 - 22,
       );
     }
@@ -2136,7 +2137,7 @@ export class EditorRender {
       ctx.arc(s.x, s.y, c.r * this.view.zoom, 0, Math.PI * 2);
       ctx.stroke();
       const cur = this.toScreen(this.cursor);
-      label(t('Ø {d} mm · r {r} mm', { d: mm(c.r * 2), r: mm(c.r) }), cur.x + 14, cur.y - 22);
+      label(t('Ø {d} {unit} · r {r} {unit}', { unit: unitLabel(), d: mm(c.r * 2), r: mm(c.r) }), cur.x + 14, cur.y - 22);
     }
     ctx.restore();
   }
@@ -2284,18 +2285,23 @@ export class EditorRender {
     ctx.moveTo(RULER + 0.5, 0);
     ctx.lineTo(RULER + 0.5, H);
     ctx.stroke();
-    const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
-    const major = steps.find((s) => s * z >= 60) ?? 1000;
-    const minor = major / (String(major).startsWith('2') ? 4 : 5);
+    // Ticks in the display unit (mm or inch); k = mm per unit, positions stay in mm
+    const k = unitMm();
+    const inch = displayUnit() === 'in';
+    const steps = inch ? [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50] : [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+    const major = steps.find((s) => s * k * z >= 60) ?? steps[steps.length - 1];
+    // Inch rulers below 2 in use binary fractions (1/8, 1/16) as minor ticks
+    const binary: Record<number, number> = { 1: 0.125, 0.5: 0.125, 0.25: 0.0625 };
+    const minor = (inch && binary[major]) || major / (String(major).startsWith('2') ? 4 : 5);
     ctx.fillStyle = T.rulerText;
     // Arbeitsflächen-Skalierung: Linealzahlen (Baseline: 10)
     ctx.font = `${10 * groupFactor(this.typo, 'workspace')}px system-ui, sans-serif`;
     ctx.textBaseline = 'top';
     ctx.beginPath();
-    const x0 = this.toWorld(RULER, 0).x,
-      x1 = this.toWorld(W, 0).x;
+    const x0 = this.toWorld(RULER, 0).x / k,
+      x1 = this.toWorld(W, 0).x / k;
     for (let x = Math.floor(x0 / minor) * minor; x <= x1; x += minor) {
-      const s = Math.round(x * z + this.view.ox) + 0.5;
+      const s = Math.round(x * k * z + this.view.ox) + 0.5;
       if (s < RULER) continue;
       const isMajor = Math.abs(x / major - Math.round(x / major)) < 1e-6;
       ctx.moveTo(s, RULER);
@@ -2303,11 +2309,11 @@ export class EditorRender {
       if (isMajor) ctx.fillText(fmt(x), s + 2, 2);
     }
     const bedH = this.doc.bed.h;
-    const y0 = bedH - this.toWorld(0, H).y,
-      y1 = bedH - this.toWorld(0, RULER).y;
+    const y0 = (bedH - this.toWorld(0, H).y) / k,
+      y1 = (bedH - this.toWorld(0, RULER).y) / k;
     ctx.save();
     for (let y = Math.floor(y0 / minor) * minor; y <= y1; y += minor) {
-      const s = Math.round((bedH - y) * z + this.view.oy) + 0.5;
+      const s = Math.round((bedH - y * k) * z + this.view.oy) + 0.5;
       if (s < RULER) continue;
       const isMajor = Math.abs(y / major - Math.round(y / major)) < 1e-6;
       ctx.moveTo(RULER, s);
