@@ -754,7 +754,7 @@
   "Gruppen erst auflösen (Ctrl+U), dann Knoten bearbeiten.": "Ungroup first (Ctrl+U), then edit nodes.",
   "Drehung {angle}° · Shift: 15°-Schritte, Ctrl: 5°-Schritte, Esc: abbrechen": "Rotation {angle}° · Shift: 15° steps, Ctrl: 5° steps, Esc: cancel",
   "Hilfslinie": "Guide line",
-  "Hilfslinie {axis} = {pos} mm · zurück ins Lineal ziehen verwirft sie": "Guide {axis} = {pos} mm · drag back into the ruler to discard it",
+  "Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie": "Guide {axis} = {pos} {unit} · drag back into the ruler to discard it",
   "Rechteck zeichnen": "Draw rectangle",
   "Ellipse zeichnen": "Draw ellipse",
   "Polygon zeichnen": "Draw polygon",
@@ -4004,8 +4004,8 @@
   "Das Objekt ist gesperrt.": "The object is locked.",
   "Beziehung: {name}": "Relation: {name}",
   "{name} angewendet.": "{name} applied.",
-  "{len} mm · Δx {dx} · Δy {dy} · {angle}°": "{len} mm · Δx {dx} · Δy {dy} · {angle}°",
-  "Ø {d} mm · r {r} mm": "Ø {d} mm · r {r} mm",
+  "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°": "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°",
+  "Ø {d} {unit} · r {r} {unit}": "Ø {d} {unit} · r {r} {unit}",
   "Beziehung: zuerst das Element anklicken, das stehen bleibt, dann das Element des Objekts, das sich anpasst.": "Relation: first click the element that stays, then the element of the object that adapts.",
   "Messen: Anfang und Ende anklicken (mit Fang). Über einem Kreis erscheinen Radius und Durchmesser. Esc löscht die Messung.": "Measure: click start and end (with snapping). Over a circle, radius and diameter appear. Esc clears the measurement.",
   "Konzentrisch": "Concentric",
@@ -6296,5 +6296,9 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Too much to analyse: at most {objects} objects and {nodes} nodes.",
   "Ganzes Dokument": "Whole document",
   "Schätze Job …": "Estimating job …",
-  "Als CSV speichern": "Save as CSV"
+  "Als CSV speichern": "Save as CSV",
+  "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Switch display unit (mm/inch). Numbers without a unit count in the displayed unit; adding “mm” or “in” always works.",
+  "Angezeigte Einheit": "Display units",
+  "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unit units inch inches millimetre mm in ruler numeric toolbar",
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Show positions, sizes, rulers and measurements in millimetres or inches. Projects and the machine keep working in millimetres; numbers typed without a unit count in the displayed unit."
 }

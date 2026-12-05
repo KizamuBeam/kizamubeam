@@ -27,6 +27,7 @@ import { openFontManager } from '../fontManager';
 import { agentLevels, agentSettings, configureAgent, openAgentDialog } from '../agentui';
 import { configureHost, hostSettings, openRemoteHostDialog } from '../remoteHost';
 import { registerSettingsSection } from './registry';
+import { displayUnit, type DisplayUnit, setDisplayUnit } from '../units';
 import { shortcutEditor, type ShortcutCommand } from '../shortcutsSettings';
 import type { SvgDpi } from '../importers';
 import { typographySettingsFields } from './typography';
@@ -67,6 +68,13 @@ export function registerCoreSettings(ed: Editor, hooks: CoreSettingsHooks) {
         options: () => [['system', t('Wie System|Sprache')], ...LANGUAGES],
         get: () => langPref(),
         set: (v) => hooks.setLanguage(v as LangPref),
+      },
+      {
+        kind: 'select', id: 'general.displayUnit', label: t('Angezeigte Einheit'), def: 'mm',
+        keywords: t('Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste'),
+        hint: t('Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.'),
+        options: () => [['mm', t('Millimeter')], ['in', t('Zoll')]],
+        get: () => displayUnit(), set: (v) => setDisplayUnit(v as DisplayUnit),
       },
       {
         kind: 'toggle', id: 'general.spellEnabled', group: t('Rechtschreibprüfung'), label: t('Beim Tippen im Texteditor prüfen'), def: true,

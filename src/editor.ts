@@ -10,6 +10,7 @@ import type { LeadMark } from './gcode';
 import { onImageReady } from './images';
 import { BoolBase } from './ops';
 import { onFontLoaded } from './fonts';
+import { onDisplayUnit } from './units';
 import { EdgePick } from './joints';
 import { Box, boundsOf, hitLeaf } from './geom';
 import { AlignGuide, SNAP_TARGET_ORDER, SnapHit, SnapKind, SnapSet, TrackDwell } from './snap';
@@ -282,6 +283,7 @@ export class Editor {
   finishDraft() {
     if (this.tool === 'curvature') this.finishCurvature();
     else this.finishLine();
+    if (this.tool !== 'sketch') this.clearTrack();
   }
 
   // Pfad-Werkzeuge: Schließen, Verbinden, Zerlegen, Startpunkt, Trimmen
@@ -423,6 +425,8 @@ export class Editor {
     // Texte werden mit den Schriftkonturen gezeichnet; nach dem Laden einer Schrift neu zeichnen
     onFontLoaded(() => this.emit('sel'));
     onImageReady(() => this.redraw());
+    // Display unit (mm/inch) changed: refresh numeric fields, status bar, rulers and canvas labels
+    onDisplayUnit(() => this.emit('sel'));
     // Schriftgrößen der Arbeitsfläche live nachführen (Baseline bis Speicher gelesen ist)
     this.typo = resolveTypography(getTypography());
     onTypographyChange(() => {
@@ -723,6 +727,8 @@ export class Editor {
     if (this.draft) this.finishDraft();
     // Werkzeugwechsel verwirft einen laufenden Bogen (Esc bleibt die bewusste Abbruchtaste).
     this.arcDraft = null;
+    // Tracking points only live for one tool session; Esc (tool:select) clears them too.
+    this.clearTrack();
     this.tool = t;
     this.nodeHover = this.segHover = null;
     this.jointPicks = [];
