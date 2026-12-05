@@ -21,7 +21,8 @@ use std::time::{Duration, Instant};
 
 const MAX_UDP_PAYLOAD: usize = 1000;
 const MAX_RETRIES: usize = 3;
-const PACKET_TIMEOUT: Duration = Duration::from_millis(1200);
+/// Time a data packet may wait for its ACK; real controllers time out after about 4 s.
+const PACKET_TIMEOUT: Duration = Duration::from_millis(4000);
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// How long a sent job may report Idle before it counts as finished without ever running.
@@ -150,27 +151,34 @@ impl RuidaTransport for UdpTransport {
         let _ = self.data.set_read_timeout(Some(timeout));
         let mut buf = [0u8; 512];
 
-        for attempt in 0..MAX_RETRIES {
+        // Resend after a NAK only: a late ACK would otherwise leave the data twice in the
+        // controller (a job chunk or relative jog run twice). Stop/pause/resume are safe to repeat.
+        let repeatable = is_repeatable(plain);
+        for _ in 0..MAX_RETRIES {
             self.data
                 .send(&pkt)
                 .map_err(|e| format!("UDP-Senden fehlgeschlagen: {e}"))?;
             let deadline = Instant::now() + timeout;
+            let mut nak = false;
             while Instant::now() < deadline {
                 match self.data.recv(&mut buf) {
                     Ok(1) if buf[0] == want_ack => return Ok(()),
-                    Ok(1) if buf[0] == want_nak => break, // Sofort wiederholen
+                    Ok(1) if buf[0] == want_nak => {
+                        nak = true;
+                        break;
+                    }
                     Ok(1) if buf[0] == want_err => {
                         return Err("Die Ruida-Steuerung hat die Daten abgelehnt (Fehlerantwort 0xCD).".into())
                     }
                     Ok(_) => continue,
                     Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
-                        break;
+                        continue;
                     }
                     Err(e) => return Err(format!("UDP-Empfang fehlgeschlagen: {e}")),
                 }
             }
-            if attempt + 1 == MAX_RETRIES {
-                return Err("Keine Bestätigung (ACK) von der Ruida-Steuerung.".into());
+            if !nak && !repeatable {
+                break;
             }
         }
         Err("Keine Bestätigung (ACK) von der Ruida-Steuerung.".into())
@@ -310,6 +318,25 @@ impl<P: Read + Write + Send> RuidaTransport for SerialRuidaTransport<P> {
     }
 }
 
+/// Stop, pause and resume: sending them twice does no harm, so they are repeated when no ACK comes.
+fn is_repeatable(plain: &[u8]) -> bool {
+    matches!(plain, [0xD8, 0x01] | [0xD8, 0x02] | [0xD8, 0x03])
+}
+
+/// Lines that need nothing on a Ruida (units, distance mode, laser off, program end).
+fn is_noop_line(line: &str) -> bool {
+    line.starts_with(';')
+        || line.starts_with('(')
+        || matches!(line, "G21" | "G90" | "G91" | "G94" | "M5" | "M2" | "M30")
+}
+
+/// A line with a laser power above zero (`S…`): single lines only move the head on a Ruida.
+fn fires_laser(line: &str) -> bool {
+    line.split_whitespace()
+        .filter_map(|t| t.strip_prefix('S').and_then(|v| v.parse::<f64>().ok()))
+        .any(|s| s > 0.0)
+}
+
 /// Console text for a connected controller; an unknown card shows its id so it can be added to
 /// `card_name`.
 fn connected_name(id: u32) -> String {
@@ -418,34 +445,32 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
         }
     }
 
+    /// Reads state and position. Stops at the first unanswered read (e.g. while the controller
+    /// homes), so a queued Stop is handled after one timeout instead of three.
     fn poll_status(&mut self) {
-        if let Ok(st_bytes) = self.transport.read_mem(mem::STATUS, self.magic, QUERY_TIMEOUT) {
-            if let Some(bits) = u35(&st_bytes) {
-                let bits = bits as u32;
-                self.state_name = if (bits & STATUS_PAUSED) != 0 {
-                    "Hold"
-                } else if (bits & (STATUS_JOB_RUNNING | STATUS_MOVING)) != 0 {
-                    "Run"
-                } else {
-                    "Idle"
-                };
-            }
+        let Ok(st_bytes) = self.transport.read_mem(mem::STATUS, self.magic, QUERY_TIMEOUT) else {
+            return;
+        };
+        if let Some(bits) = u35(&st_bytes) {
+            let bits = bits as u32;
+            self.state_name = if (bits & STATUS_PAUSED) != 0 {
+                "Hold"
+            } else if (bits & (STATUS_JOB_RUNNING | STATUS_MOVING)) != 0 {
+                "Run"
+            } else {
+                "Idle"
+            };
         }
-        let rx_mm = self
-            .transport
-            .read_mem(mem::POS_X, self.magic, QUERY_TIMEOUT)
-            .ok()
-            .and_then(|b| ruida::mm(&b));
-        let ry_mm = self
-            .transport
-            .read_mem(mem::POS_Y, self.magic, QUERY_TIMEOUT)
-            .ok()
-            .and_then(|b| ruida::mm(&b));
-        if let (Some(rx), Some(ry)) = (rx_mm, ry_mm) {
-            self.rpos = Some([rx, ry]);
-            let [bx, by] = from_ruida_abs(&self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, rx, ry);
-            self.mpos[0] = bx;
-            self.mpos[1] = by;
+        let read_mm = |tr: &mut T, addr: u32, magic: u8| {
+            tr.read_mem(addr, magic, QUERY_TIMEOUT).ok().and_then(|b| ruida::mm(&b))
+        };
+        if let Some(rx) = read_mm(&mut self.transport, mem::POS_X, self.magic) {
+            if let Some(ry) = read_mm(&mut self.transport, mem::POS_Y, self.magic) {
+                self.rpos = Some([rx, ry]);
+                let [bx, by] = from_ruida_abs(&self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, rx, ry);
+                self.mpos[0] = bx;
+                self.mpos[1] = by;
+            }
         }
         self.emit_status();
     }
@@ -597,7 +622,11 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             self.events.line("ok");
             return;
         }
-        if let Some((rel, x, y)) = parse_jog_or_move(line) {
+        if is_noop_line(line) {
+            self.events.line("ok");
+            return;
+        }
+        if let Some((rel, x, y)) = parse_jog_or_move(line).filter(|_| !fires_laser(line)) {
             let speed = parse_feed(line).map(|f| f / 60.0).unwrap_or(DEFAULT_MOVE_SPEED);
             let cmd = if rel {
                 let [rdx, rdy] = to_ruida_rel(&self.cfg.origin, x.unwrap_or(0.0), y.unwrap_or(0.0));
@@ -613,7 +642,8 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             self.events.line("ok");
             return;
         }
-        self.events.line("ok");
+        // Answer like GRBL so the console and macros show that nothing happened
+        self.events.line(&format!("error: Ruida unterstützt diesen Befehl nicht: {line}"));
     }
 
     /// Übersetzt einfache G0/G1-Zeilen (z. B. aus `frameGCode`) in unverwürfelte Ruida-Befehle.
@@ -883,6 +913,77 @@ mod tests {
         let w = writes.lock().unwrap();
         assert_eq!(w.len(), 1, "a jog must be written exactly once");
         assert_eq!(w[0], swizzle(&cmd, 0x88), "USB data has no checksum prefix");
+    }
+
+    /// UDP transport talking to a local socket that plays the controller.
+    fn udp_pair() -> (UdpTransport, UdpSocket) {
+        let ctrl = UdpSocket::bind("127.0.0.1:0").unwrap();
+        ctrl.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
+        let data = UdpSocket::bind("127.0.0.1:0").unwrap();
+        data.connect(ctrl.local_addr().unwrap()).unwrap();
+        (UdpTransport { data, keys: None, reply_port_bound: true }, ctrl)
+    }
+
+    fn packets(ctrl: &UdpSocket) -> usize {
+        let mut buf = [0u8; 2048];
+        let mut n = 0;
+        while ctrl.recv_from(&mut buf).is_ok() {
+            n += 1;
+        }
+        n
+    }
+
+    #[test]
+    fn udp_does_not_resend_data_after_a_timeout() {
+        let (mut tr, ctrl) = udp_pair();
+        let jog = move_cmd(true, 10.0, 0.0, 50.0);
+        assert!(tr.send_cmd(&jog, 0x88, Duration::from_millis(150)).is_err());
+        assert_eq!(packets(&ctrl), 1, "a late ACK must not leave the jog twice in the controller");
+    }
+
+    #[test]
+    fn udp_resends_after_nak_and_repeats_stop() {
+        let (mut tr, ctrl) = udp_pair();
+        let peer = tr.data.local_addr().unwrap();
+        let answer = std::thread::spawn(move || {
+            let mut buf = [0u8; 2048];
+            ctrl.recv_from(&mut buf).unwrap();
+            ctrl.send_to(&[swizzle_byte(NAK, 0x88)], peer).unwrap();
+            ctrl.recv_from(&mut buf).unwrap();
+            ctrl.send_to(&[swizzle_byte(ACK, 0x88)], peer).unwrap();
+            ctrl
+        });
+        tr.send_cmd(&[0xCC, 0x00], 0x88, Duration::from_millis(500)).unwrap();
+        let ctrl = answer.join().unwrap();
+        assert_eq!(packets(&ctrl), 0);
+        assert!(tr.send_cmd(&[0xD8, 0x01], 0x88, Duration::from_millis(100)).is_err());
+        assert_eq!(packets(&ctrl), MAX_RETRIES, "stop is repeated when no ACK comes");
+    }
+
+    #[test]
+    fn unsupported_lines_report_an_error() {
+        let log = Lines::default();
+        let cfg = RuidaConfig { origin: "bottom-left".into(), magic: Some(0x88), ..Default::default() };
+        let transport = FakeTransport { sent: Default::default(), pos: [0.0, 0.0], stuck: false };
+        let mut st = RuidaStreamer::connect(transport, log.clone(), Arc::new(AtomicBool::new(false)), cfg).unwrap();
+        for l in ["M5", "G21", "M3 S500", "G1 X10 Y10 S80 F600", "$J=G91 G21 Z5 F600", "$J=G91 G21 X5 F600"] {
+            st.handle_line(l);
+        }
+        let out = log.0.lock().unwrap().clone();
+        let tag = |l: &String| if l.starts_with("error") { "error" } else { "ok" };
+        assert_eq!(out.iter().filter(|l| !l.starts_with('<')).map(tag).collect::<Vec<_>>(), ["ok", "ok", "error", "error", "error", "ok"]);
+    }
+
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<String>>>);
+
+    impl Events for Lines {
+        fn line(&self, line: &str) {
+            self.0.lock().unwrap().push(line.to_string());
+        }
+        fn progress(&self, _sent: usize, _acked: usize, _total: usize, _errors: usize) {}
+        fn done(&self, _ok: bool, _message: &str) {}
+        fn closed(&self, _reason: Option<String>) {}
     }
 
     #[test]
