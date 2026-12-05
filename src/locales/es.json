@@ -6205,5 +6205,6 @@
   "Objekt oder Gruppe zum Hinzufügen auswählen": "Seleccionar objeto o grupo para añadir",
   "Platte hinzufügen": "Añadir placa",
   "Keine weiteren geeigneten Objekte": "No hay más objetos adecuados",
-  "Platte entfernen": "Quitar placa"
+  "Platte entfernen": "Quitar placa",
+  "Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.": "Los controladores Ruida guardan ellos mismos la potencia, los finales de carrera y los pasos por mm. Estos valores se cambian en el panel de la máquina o con el software del fabricante; aquí KizamuBeam solo lee el área de trabajo."
 }

@@ -12,7 +12,7 @@ import { addDevice, deviceList, device, frameJob, JobSource, openDeviceDialog, o
 import { defaultImageLayer } from './model';
 import {
   buildTestJob, checkConfig, DEFAULT_TEST_JOB, detectFirmware, directionFix, emptyFacts, Facts, Finding, Fix, homingAllowed, machineFacts, parseFluidConfig, parseGrblSettings,
-  parseMarlin, stepsFix, Switches, switchesOf, TestJobOptions,
+  parseMarlin, ruidaCard, stepsFix, Switches, switchesOf, TestJobOptions,
 } from './setup';
 import { parseConfigFile } from './fluidnc';
 import { t, tBackend } from './i18n';
@@ -233,7 +233,9 @@ export function openSetupWizard(ed: Editor) {
 
   async function readSettings() {
     const k = facts.fw ?? device.fw;
-    if (k === 'fluidnc') {
+    // Ruida: die Anbindung beantwortet $$ mit dem Arbeitsbereich aus der Steuerung ($130/$131)
+    if (k === 'ruida') facts.grbl = parseGrblSettings(await query(['$$'], 4000));
+    else if (k === 'fluidnc') {
       facts.fluid = parseFluidConfig(await query(['$CD'], 5000));
       facts.fluidFile = parseConfigFile(await query(['$Config/Filename'])) ?? undefined;
       facts.grbl = parseGrblSettings(await query(['$$']));
@@ -246,6 +248,12 @@ export function openSetupWizard(ed: Editor) {
     detecting = true;
     render();
     try {
+      // Ruida spricht kein G-Code: keine Abfrage mit $I/M115/version, die Steuerung meldet sich beim Verbinden
+      if (device.fw === 'ruida') {
+        facts = { ...emptyFacts(), fw: 'ruida', version: ruidaCard(seen) ?? FIRMWARES.ruida.label };
+        await readSettings();
+        return;
+      }
       const lines = [...seen];
       let det = detectFirmware(lines);
       // Zuerst die Abfrage des eingestellten Profils, dann die übrigen; unbekannte Befehle beantwortet jede Steuerung nur mit einem Fehler
@@ -273,6 +281,17 @@ export function openSetupWizard(ed: Editor) {
       no = t('nein'),
       unk = '–';
     const yn = (v: boolean | null) => (v === null ? unk : v ? yes : no);
+    if (facts.fw === 'ruida') {
+      out.push(
+        h('table', { class: 'setup-facts' },
+          h('tr', {}, h('th', {}, t('Steuerung')), h('td', {}, facts.version || FIRMWARES.ruida.label)),
+          h('tr', {}, h('th', {}, t('Arbeitsbereich')), h('td', {}, mf.bed ? `${mf.bed.w} × ${mf.bed.h} mm` : unk)),
+        ),
+        para(t('Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.')),
+        h('div', { class: 'conn-row' }, connBtn(t('Erneut abfragen'), () => detect())),
+      );
+      return out;
+    }
     const rows: [string, string][] = [
       [t('Firmware'), facts.fw ? facts.version || FIRMWARES[facts.fw].label : t('nicht erkannt')],
       [t('Arbeitsbereich'), mf.bed ? `${mf.bed.w} × ${mf.bed.h} mm` : unk],

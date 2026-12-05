@@ -24,6 +24,8 @@ const MAX_RETRIES: usize = 3;
 const PACKET_TIMEOUT: Duration = Duration::from_millis(1200);
 const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
+/// How long a sent job may report Idle before it counts as finished without ever running.
+const JOB_START_GRACE: Duration = Duration::from_millis(1500);
 /// Local ports the controller answers to. Real controllers reply to these fixed ports, not to the
 /// sender's port (as MeerK40t, LightBurn, RDWorks and BurnCraft expect), so only one program on
 /// the computer can talk to a Ruida controller at a time.
@@ -228,6 +230,9 @@ impl RuidaTransport for UdpTransport {
     }
 }
 
+/// USB link (FTDI FT245R as a serial port). Unlike UDP, the controller sends no ACK for data over
+/// USB and the data carries no packet checksum (MeerK40t `usb_transport.py`): commands are written
+/// once and never repeated. Only memory reads (`DA 00`) get a reply.
 pub struct SerialRuidaTransport<P: Read + Write + Send> {
     port: P,
 }
@@ -236,37 +241,30 @@ impl<P: Read + Write + Send> SerialRuidaTransport<P> {
     pub fn new(port: P) -> Self {
         Self { port }
     }
+
+    /// Discards bytes left in the input buffer (late or unexpected replies) so the next memory
+    /// reply starts at the first byte read.
+    fn drain_input(&mut self) {
+        let mut buf = [0u8; 64];
+        for _ in 0..64 {
+            match self.port.read(&mut buf) {
+                Ok(n) if n > 0 => continue,
+                _ => return,
+            }
+        }
+    }
 }
 
 impl<P: Read + Write + Send> RuidaTransport for SerialRuidaTransport<P> {
-    fn send_cmd(&mut self, plain: &[u8], magic: u8, timeout: Duration) -> Result<(), String> {
-        let data = swizzle(plain, magic);
-        let want_ack = swizzle_byte(ACK, magic);
-        let want_nak = swizzle_byte(NAK, magic);
-        let mut buf = [0u8; 1];
-
-        for _ in 0..MAX_RETRIES {
-            self.port
-                .write_all(&data)
-                .and_then(|_| self.port.flush())
-                .map_err(|e| format!("USB-Senden fehlgeschlagen: {e}"))?;
-            let deadline = Instant::now() + timeout;
-            while Instant::now() < deadline {
-                match self.port.read(&mut buf) {
-                    Ok(1) if buf[0] == want_ack => return Ok(()),
-                    Ok(1) if buf[0] == want_nak => break,
-                    Ok(_) => continue,
-                    Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
-                        std::thread::sleep(Duration::from_millis(5));
-                    }
-                    Err(e) => return Err(format!("USB-Lesen fehlgeschlagen: {e}")),
-                }
-            }
-        }
-        Err("Keine Bestätigung (ACK) über USB von der Ruida-Steuerung.".into())
+    fn send_cmd(&mut self, plain: &[u8], magic: u8, _timeout: Duration) -> Result<(), String> {
+        self.port
+            .write_all(&swizzle(plain, magic))
+            .and_then(|_| self.port.flush())
+            .map_err(|e| format!("USB-Senden fehlgeschlagen: {e}"))
     }
 
     fn read_mem(&mut self, addr: u32, magic: u8, timeout: Duration) -> Result<Vec<u8>, String> {
+        self.drain_input();
         let cmd = swizzle(&mem_read_cmd(addr), magic);
         let want_ack = swizzle_byte(ACK, magic);
         self.port
@@ -309,6 +307,15 @@ impl<P: Read + Write + Send> RuidaTransport for SerialRuidaTransport<P> {
             cmd[0] = 0xA7;
         }
         self.send_cmd(&cmd, magic, QUERY_TIMEOUT)
+    }
+}
+
+/// Console text for a connected controller; an unknown card shows its id so it can be added to
+/// `card_name`.
+fn connected_name(id: u32) -> String {
+    match card_name(id) {
+        "Ruida DSP" => format!("Ruida DSP verbunden, Karten-ID 0x{id:08X}"),
+        name => format!("{name} verbunden"),
     }
 }
 
@@ -382,11 +389,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
 
     pub fn run(mut self, rx: Receiver<Cmd>) {
         if let Some(id) = self.card_id {
-            self.events.line(&format!(
-                "[Ruida] {} verbunden (Magic 0x{:02X})",
-                card_name(id),
-                self.magic
-            ));
+            self.events.line(&format!("[Ruida] {} (Magic 0x{:02X})", connected_name(id), self.magic));
         }
         self.poll_status();
         let mut last_poll = Instant::now();
@@ -760,8 +763,10 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             return;
         }
 
-        // Warten, bis die Steuerung den Auftrag abgearbeitet hat
+        // Warten, bis die Steuerung den Auftrag abgearbeitet hat. Über USB gibt es kein ACK, daher
+        // zählt „Idle“ erst, nachdem der Auftrag lief oder die Anlaufzeit vorbei ist.
         let started = Instant::now();
+        let mut seen_running = false;
         loop {
             match rx.recv_timeout(Duration::from_millis(120)) {
                 Ok(Cmd::Stop) => {
@@ -789,7 +794,11 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
                 _ => {}
             }
             self.poll_status();
-            if self.state_name == "Idle" && started.elapsed() >= Duration::from_millis(80) {
+            if self.state_name != "Idle" {
+                seen_running = true;
+            } else if (seen_running && started.elapsed() >= Duration::from_millis(80))
+                || started.elapsed() >= JOB_START_GRACE
+            {
                 break;
             }
         }
@@ -832,6 +841,59 @@ mod tests {
 
     use std::sync::mpsc::channel;
     use std::sync::Mutex;
+
+    /// Serial port double: records writes and answers reads from a queue (empty = timeout).
+    struct FakePort {
+        writes: Arc<Mutex<Vec<Vec<u8>>>>,
+        input: std::collections::VecDeque<u8>,
+    }
+
+    impl Read for FakePort {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.input.is_empty() {
+                return Err(std::io::Error::new(ErrorKind::TimedOut, "timeout"));
+            }
+            let n = buf.len().min(self.input.len());
+            for b in buf.iter_mut().take(n) {
+                *b = self.input.pop_front().unwrap();
+            }
+            Ok(n)
+        }
+    }
+
+    impl Write for FakePort {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.writes.lock().unwrap().push(buf.to_vec());
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn usb_sends_each_command_once_without_waiting_for_ack() {
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        let port = FakePort { writes: writes.clone(), input: Default::default() };
+        let mut tr = SerialRuidaTransport::new(port);
+        let started = Instant::now();
+        let cmd = move_cmd(true, 10.0, 0.0, 50.0);
+        tr.send_cmd(&cmd, 0x88, PACKET_TIMEOUT).unwrap();
+        assert!(started.elapsed() < Duration::from_millis(100), "must not wait for an ACK");
+        let w = writes.lock().unwrap();
+        assert_eq!(w.len(), 1, "a jog must be written exactly once");
+        assert_eq!(w[0], swizzle(&cmd, 0x88), "USB data has no checksum prefix");
+    }
+
+    #[test]
+    fn usb_memory_read_skips_stale_input() {
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        // A stale byte sits in the buffer; the reply to the read arrives after it is drained.
+        let port = FakePort { writes: writes.clone(), input: [0x42u8].into_iter().collect() };
+        let mut tr = SerialRuidaTransport::new(port);
+        tr.drain_input();
+        assert!(tr.port.input.is_empty());
+    }
 
     /// Simulated controller: the head jumps to each absolute move target unless `stuck`.
     struct FakeTransport {
