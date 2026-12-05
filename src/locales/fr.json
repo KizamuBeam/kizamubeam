@@ -754,7 +754,7 @@
   "Gruppen erst auflösen (Ctrl+U), dann Knoten bearbeiten.": "Dissociez d’abord les groupes (Ctrl+U), puis modifiez les nœuds.",
   "Drehung {angle}° · Shift: 15°-Schritte, Ctrl: 5°-Schritte, Esc: abbrechen": "Rotation {angle}° · Maj : pas de 15° ; Ctrl : pas de 5° ; Échap : annuler",
   "Hilfslinie": "Ligne de guidage",
-  "Hilfslinie {axis} = {pos} mm · zurück ins Lineal ziehen verwirft sie": "Repère {axis} = {pos} mm · faites-le glisser dans la règle pour le supprimer",
+  "Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie": "Repère {axis} = {pos} {unit} · faites-le glisser dans la règle pour le supprimer",
   "Rechteck zeichnen": "Dessiner un rectangle",
   "Ellipse zeichnen": "Dessiner une ellipse",
   "Polygon zeichnen": "Dessiner un polygone",
@@ -4004,8 +4004,8 @@
   "Das Objekt ist gesperrt.": "L’objet est verrouillé.",
   "Beziehung: {name}": "Relation : {name}",
   "{name} angewendet.": "{name} appliqué.",
-  "{len} mm · Δx {dx} · Δy {dy} · {angle}°": "{len} mm · Δx {dx} · Δy {dy} · {angle}°",
-  "Ø {d} mm · r {r} mm": "Ø {d} mm · r {r} mm",
+  "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°": "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°",
+  "Ø {d} {unit} · r {r} {unit}": "Ø {d} {unit} · r {r} {unit}",
   "Beziehung: zuerst das Element anklicken, das stehen bleibt, dann das Element des Objekts, das sich anpasst.": "Relation : cliquez d’abord sur l’élément qui reste fixe, puis sur celui de l’objet à adapter.",
   "Messen: Anfang und Ende anklicken (mit Fang). Über einem Kreis erscheinen Radius und Durchmesser. Esc löscht die Messung.": "Mesure : cliquez sur le début et la fin (avec aimantation). Sur un cercle, le rayon et le diamètre apparaissent. Échap efface la mesure.",
   "Konzentrisch": "Concentrique",
@@ -6197,5 +6197,9 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Trop d’éléments à analyser : au maximum {objects} objets et {nodes} nœuds.",
   "Ganzes Dokument": "Document entier",
   "Schätze Job …": "Estimation du travail …",
-  "Als CSV speichern": "Enregistrer en CSV"
+  "Als CSV speichern": "Enregistrer en CSV",
+  "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Changer l’unité affichée (mm/pouces). Les nombres sans unité comptent dans l’unité affichée ; ajouter « mm » ou « in » fonctionne toujours.",
+  "Angezeigte Einheit": "Unités affichées",
+  "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unité pouces inch millimètres mm in règle barre numérique",
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Afficher positions, tailles, règles et mesures en millimètres ou en pouces. Les projets et la machine restent en millimètres ; les nombres saisis sans unité comptent dans l’unité affichée."
 }

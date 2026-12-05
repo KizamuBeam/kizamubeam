@@ -758,7 +758,7 @@
   "Gruppen erst auflösen (Ctrl+U), dann Knoten bearbeiten.": "Desagrupe primeiro (Ctrl+U) e depois edite os nós.",
   "Drehung {angle}° · Shift: 15°-Schritte, Ctrl: 5°-Schritte, Esc: abbrechen": "Rotação {angle}° · Shift: passos de 15°, Ctrl: passos de 5°, Esc: cancelar",
   "Hilfslinie": "Guia",
-  "Hilfslinie {axis} = {pos} mm · zurück ins Lineal ziehen verwirft sie": "Guia {axis} = {pos} mm · arrastar de volta para a régua descarta",
+  "Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie": "Guia {axis} = {pos} {unit} · arrastar de volta para a régua descarta",
   "Rechteck zeichnen": "Desenhar retângulo",
   "Ellipse zeichnen": "Desenhar elipse",
   "Polygon zeichnen": "Desenhar polígono",
@@ -4006,8 +4006,8 @@
   "Das Objekt ist gesperrt.": "O objeto está bloqueado.",
   "Beziehung: {name}": "Relação: {name}",
   "{name} angewendet.": "{name} aplicada.",
-  "{len} mm · Δx {dx} · Δy {dy} · {angle}°": "{len} mm · Δx {dx} · Δy {dy} · {angle}°",
-  "Ø {d} mm · r {r} mm": "Ø {d} mm · r {r} mm",
+  "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°": "{len} {unit} · Δx {dx} · Δy {dy} · {angle}°",
+  "Ø {d} {unit} · r {r} {unit}": "Ø {d} {unit} · r {r} {unit}",
   "Beziehung: zuerst das Element anklicken, das stehen bleibt, dann das Element des Objekts, das sich anpasst.": "Relação: primeiro clique no elemento que permanece, depois no elemento do objeto que se adapta.",
   "Messen: Anfang und Ende anklicken (mit Fang). Über einem Kreis erscheinen Radius und Durchmesser. Esc löscht die Messung.": "Medir: clique no início e no fim (com atração). Sobre um círculo aparecem raio e diâmetro. Esc limpa a medição.",
   "Konzentrisch": "Concêntrico",
@@ -6292,5 +6292,9 @@
   "Zu viel zum Analysieren: höchstens {objects} Objekte und {nodes} Knoten.": "Demais para analisar: no máximo {objects} objetos e {nodes} nós.",
   "Ganzes Dokument": "Documento inteiro",
   "Schätze Job …": "Estimando o trabalho …",
-  "Als CSV speichern": "Salvar como CSV"
+  "Als CSV speichern": "Salvar como CSV",
+  "Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.": "Alternar unidade exibida (mm/polegadas). Números sem unidade valem na unidade exibida; adicionar “mm” ou “in” sempre funciona.",
+  "Angezeigte Einheit": "Unidades exibidas",
+  "Einheit Maßeinheit Zoll Inch Millimeter mm in Lineal Zahlenleiste": "unidade polegadas inch milímetros mm in régua barra numérica",
+  "Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.": "Mostrar posições, tamanhos, réguas e medidas em milímetros ou polegadas. Projetos e máquina continuam em milímetros; números digitados sem unidade valem na unidade exibida."
 }

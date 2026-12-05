@@ -19,8 +19,12 @@ import { t, tn } from '../i18n';
 import { SNAP_LABELS, SNAP_TARGET_ORDER, type SnapKind } from '../snap';
 import { isSnapOn, toggleSnapMaster } from '../editor/snapping';
 import { withShortcut } from '../commandKeys';
+import { displayUnit, fmtLen, setDisplayUnit, unitLabel } from '../units';
 import type { Definitions } from './model';
 import type { ControlContext, ControlDefinition, ToolbarControl } from './registry';
+
+/** numInput options for fields that hold a length (follow the display unit) */
+const LEN = { length: true };
 
 interface ToolbarDialogs {
   corner(): void;
@@ -118,6 +122,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       // Capture native events before their target handlers. Recheck current editor
       // context, not the last render's disabled appearance (including blur commits).
       const guard = (event: Event) => {
+        // Elements marked data-always (e.g. the unit switch) work without a selection
+        if (event.target instanceof Element && event.target.closest('[data-always]') && !dead && !disposed && context.isAvailable()) return;
         if (!available() || (event.target instanceof Element && event.target.closest('[hidden], .group-disabled'))) {
           event.preventDefault(); event.stopImmediatePropagation();
         }
@@ -293,10 +299,10 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     } };
   });
   register('geometry', t('Bezugspunkt'), () => !!ed.selBounds(), () => {
-    const fx = numInput('num', plain(['x'], (v) => ed.setSelBox({ x: v }, ax, ay, lock)), t('X-Position (mm)'), formula('x'));
-    const fy = numInput('num', plain(['y'], (v) => ed.setSelBox({ y: ed.doc.bed.h - v }, ax, ay, lock)), t('Y-Position (mm, Ursprung unten links)'), formula('y'));
-    const fw = numInput('num', plain(['w', 'h'], (v) => ed.setSelBox({ w: v }, ax, ay, lock)), t('Breite (mm)'), formula('w'));
-    const fh = numInput('num', plain(['w', 'h'], (v) => ed.setSelBox({ h: v }, ax, ay, lock)), t('Höhe (mm)'), formula('h'));
+    const fx = numInput('num', plain(['x'], (v) => ed.setSelBox({ x: v }, ax, ay, lock)), t('X-Position (mm)'), formula('x'), LEN);
+    const fy = numInput('num', plain(['y'], (v) => ed.setSelBox({ y: ed.doc.bed.h - v }, ax, ay, lock)), t('Y-Position (mm, Ursprung unten links)'), formula('y'), LEN);
+    const fw = numInput('num', plain(['w', 'h'], (v) => ed.setSelBox({ w: v }, ax, ay, lock)), t('Breite (mm)'), formula('w'), LEN);
+    const fh = numInput('num', plain(['w', 'h'], (v) => ed.setSelBox({ h: v }, ax, ay, lock)), t('Höhe (mm)'), formula('h'), LEN);
     const fwp = numInput('small', (v) => { const b = ed.selBounds(); if (b) ed.setSelBox({ w: b.w * v / 100 }, ax, ay, lock); }, t('Breite in %'));
     const fhp = numInput('small', (v) => { const b = ed.selBounds(); if (b) ed.setSelBox({ h: b.h * v / 100 }, ax, ay, lock); }, t('Höhe in %'));
     const fr = numInput('small', plain(['rot'], (v) => {
@@ -314,10 +320,18 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       h('label', {}, 'X', fx), h('label', {}, 'Y', fy), anchor,
       h('label', {}, t('B'), fw), h('label', {}, t('H'), fh), lockBtn,
       h('label', {}, fwp, '%'), h('label', {}, fhp, '%'),
-      h('label', {}, '↻', fr, '°'), h('span', { class: 'toggle', title: t('Einheit') }, 'mm'));
+      h('label', {}, '↻', fr, '°'));
+    // Display unit switch (mm/inch); stays usable without a selection
+    const unitBtn = h('button', {
+      class: 'toggle unit-toggle', type: 'button', 'data-always': '',
+      title: t('Angezeigte Einheit umschalten (mm/Zoll). Eingaben ohne Einheit gelten in der angezeigten Einheit; „mm“ oder „in“ dahinter geht immer.'),
+      onclick: () => setDisplayUnit(displayUnit() === 'mm' ? 'in' : 'mm'),
+    }, unitLabel()) as HTMLButtonElement;
+    el.append(unitBtn);
     return { el, update() {
       const b = ed.selBounds();
-      el.classList.toggle('group-disabled', !b);
+      for (const child of el.children) if (child !== unitBtn) child.classList.toggle('group-disabled', !b);
+      unitBtn.textContent = unitLabel();
       lockBtn.classList.toggle('on', lock); setIcon(lockBtn, lock ? 'lock' : 'unlock');
       lockBtn.setAttribute('aria-pressed', String(lock));
       anchorBtns.forEach((button, i) => {
@@ -325,8 +339,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
         button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on));
       });
       if (b) {
-        bindField(fx, 'x', f2(b.x + ax * b.w)); bindField(fy, 'y', f2(ed.doc.bed.h - (b.y + ay * b.h)));
-        bindField(fw, 'w', f2(b.w)); bindField(fh, 'h', f2(b.h));
+        bindField(fx, 'x', fmtLen(b.x + ax * b.w)); bindField(fy, 'y', fmtLen(ed.doc.bed.h - (b.y + ay * b.h)));
+        bindField(fw, 'w', fmtLen(b.w)); bindField(fh, 'h', fmtLen(b.h));
         setVal(fwp, '100'); setVal(fhp, '100'); bindField(fr, 'rot', f2(currentRot()));
       } else [fx, fy, fw, fh, fwp, fhp, fr].forEach((f) => setVal(f, ''));
     } };
@@ -360,7 +374,7 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       unlocked = false;
       ed.updateShapes('rect', { r: Math.max(0, v) });
     };
-    const fRad = numInput('small', plain(['r'], commitCommon), t('Eckenradius (mm)'), formula('r'));
+    const fRad = numInput('small', plain(['r'], commitCommon), t('Eckenradius (mm)'), formula('r'), LEN);
     const syncBox = h('input', { type: 'checkbox' }) as HTMLInputElement;
     const fCorners = [1, 2, 3, 4].map((n, i) => {
       const label = t('Ecke {number} (mm)', { number: String(n) });
@@ -371,7 +385,7 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
         ed.dropObjBind(ed.sel, ['r']);
         ed.updateShapes('rect', { corners: patch });
         refresh();
-      }, label) as HTMLInputElement;
+      }, label, undefined, LEN) as HTMLInputElement;
       inp.placeholder = t('Individuell');
       return inp;
     });
@@ -441,13 +455,13 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       fCorners.forEach((inp, i) => {
         inp.disabled = synced || !list.length;
         if (document.activeElement === inp) return;
-        if (same) setVal(inp, f2(same[i]));
-        else if (!list.length) setVal(inp, f2(ed.rectRadius));
+        if (same) setVal(inp, fmtLen(same[i]));
+        else if (!list.length) setVal(inp, fmtLen(ed.rectRadius));
         else setVal(inp, '');
       });
       if (document.activeElement === fRad) return;
       if (!list.length) {
-        bindField(fRad, 'r', f2(ed.rectRadius), (o) => o.shape.kind === 'rect');
+        bindField(fRad, 'r', fmtLen(ed.rectRadius), (o) => o.shape.kind === 'rect');
         fRad.placeholder = '';
         return;
       }
@@ -457,7 +471,7 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
         fRad.classList.remove('bound');
         setVal(fRad, '');
       } else if (uniform && same) {
-        bindField(fRad, 'r', f2(same[0]), (o) => o.shape.kind === 'rect');
+        bindField(fRad, 'r', fmtLen(same[0]), (o) => o.shape.kind === 'rect');
       } else if (bs) {
         bindField(fRad, 'r', '', (o) => o.shape.kind === 'rect');
       } else {
@@ -567,9 +581,9 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       },
     }) as HTMLButtonElement;
     pickers.add(fontPicker);
-    const fSize = numInput('small', plain(['size'], (v) => v > 0 && ed.updateTexts({ size: v })), t('Schriftgröße (mm)'), formula('size'));
-    const fHs = numInput('small', (v) => ed.updateTexts({ hSpace: v }), t('Zeichenabstand (mm)'));
-    const fVs = numInput('small', (v) => ed.updateTexts({ vSpace: v }), t('Zeilenabstand (mm)'));
+    const fSize = numInput('small', plain(['size'], (v) => v > 0 && ed.updateTexts({ size: v })), t('Schriftgröße (mm)'), formula('size'), LEN);
+    const fHs = numInput('small', (v) => ed.updateTexts({ hSpace: v }), t('Zeichenabstand (mm)'), undefined, LEN);
+    const fVs = numInput('small', (v) => ed.updateTexts({ vSpace: v }), t('Zeilenabstand (mm)'), undefined, LEN);
     const tog = (label: string, key: 'bold' | 'italic' | 'upper' | 'rtl', title: string) => {
       const b = h('button', { class: 'toggle', title }, label);
       b.addEventListener('click', () => ed.updateTexts({ [key]: !b.classList.contains('on') } as Partial<TextShape>)); return b;
@@ -585,8 +599,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     const bWeld = h('button', { class: 'toggle', title: t('Buchstaben schweißen: überlappende Zeichen zu einer Kontur verschmelzen') }, t('Schweißen'));
     bWeld.addEventListener('click', () => ed.updateTexts({ weld: !bWeld.classList.contains('on') }));
     const bOnPath = h('button', { class: 'toggle', title: t('Text folgt der gewählten Form (Text und eine Form auswählen)'), onclick: () => ed.applyPathToText() }, t('Auf Pfad'));
-    const fPOff = numInput('small', (v) => ed.updateTextPath({ offset: v }), t('Verschiebung entlang der Kurve (mm)'));
-    const fPDist = numInput('small', (v) => ed.updateTextPath({ dist: v }), t('Abstand der Grundlinie zur Kurve (mm)'));
+    const fPOff = numInput('small', (v) => ed.updateTextPath({ offset: v }), t('Verschiebung entlang der Kurve (mm)'), undefined, LEN);
+    const fPDist = numInput('small', (v) => ed.updateTextPath({ dist: v }), t('Abstand der Grundlinie zur Kurve (mm)'), undefined, LEN);
     const bPFlip = h('button', { class: 'toggle', title: t('Text auf die andere Seite der Kurve legen') }, t('Seite|Text auf Pfad'));
     bPFlip.addEventListener('click', () => ed.updateTextPath({ flip: !bPFlip.classList.contains('on') }));
     const bPOff = h('button', { class: 'toggle', title: t('Text wieder gerade setzen'), onclick: () => ed.removePathFromText() }, t('Lösen'));
@@ -599,8 +613,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     const fVtOff = numInput('small', (v) => ed.updateTexts({ vt: { offset: Math.round(v) } }), t('Versatz: wird zur aktuellen Nummer addiert'));
     const bVtDlg = h('button', { class: 'toggle', title: t('Nummer, CSV-Datei und Platzhalter'), onclick: () => openVarTextDialog(ed) }, '…');
     const vtProps = h('span', { class: 'field' }, h('label', {}, t('Versatz|Variabler Text'), fVtOff), bVtDlg);
-    const fMaxW = numInput('small', plain(['maxW'], (v) => ed.updateTexts({ maxW: Math.max(0, v) })), t('Höchstbreite (mm): breitere Zeilen werden gestaucht (mit „Verkleinern“ verkleinert, mit „Umbrechen“ umbrochen), 0 = aus'), formula('maxW'));
-    const fMaxH = numInput('small', plain(['maxH'], (v) => ed.updateTexts({ maxH: Math.max(0, v) })), t('Höchsthöhe (mm): ein höherer Textblock wird gleichmäßig verkleinert, 0 = aus'), formula('maxH'));
+    const fMaxW = numInput('small', plain(['maxW'], (v) => ed.updateTexts({ maxW: Math.max(0, v) })), t('Höchstbreite (mm): breitere Zeilen werden gestaucht (mit „Verkleinern“ verkleinert, mit „Umbrechen“ umbrochen), 0 = aus'), formula('maxW'), LEN);
+    const fMaxH = numInput('small', plain(['maxH'], (v) => ed.updateTexts({ maxH: Math.max(0, v) })), t('Höchsthöhe (mm): ein höherer Textblock wird gleichmäßig verkleinert, 0 = aus'), formula('maxH'), LEN);
     const bShrink = h('button', { class: 'toggle', title: t('Text in Rahmen einpassen: zu breiten Text gleichmäßig verkleinern statt stauchen') }, t('Verkleinern|Text einpassen'));
     bShrink.addEventListener('click', () => ed.updateTexts({ fit: bShrink.classList.contains('on') ? undefined : 'shrink' }));
     const bWrap = h('button', { class: 'toggle', title: t('Textrahmen: Zeilen an der Max. Breite umbrechen, die Höhe wächst mit (Rahmen auch mit dem Textwerkzeug aufziehen)'), onclick: () => ed.toggleTextWrap() }, t('Umbrechen|Textrahmen'));
@@ -622,21 +636,21 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
         fbWarn.title = t('Schrift „{font}“ ist nicht installiert — Text wird mit Roboto gezeichnet (Klick: Schriften öffnen)', { font: tx.font });
         fbWarn.textContent = t('Roboto statt „{font}“', { font: tx.font });
       }
-      fontPicker.sync(tx.font); bindField(fSize, 'size', f2(tx.size), (o) => o.shape.kind === 'text');
-      setVal(fHs, f2(tx.hSpace)); setVal(fVs, f2(tx.vSpace));
+      fontPicker.sync(tx.font); bindField(fSize, 'size', fmtLen(tx.size), (o) => o.shape.kind === 'text');
+      setVal(fHs, fmtLen(tx.hSpace)); setVal(fVs, fmtLen(tx.vSpace));
       bBold.classList.toggle('on', tx.bold); bItal.classList.toggle('on', tx.italic); bUp.classList.toggle('on', tx.upper); bRtl.classList.toggle('on', !!tx.rtl);
       alignBtns.forEach((b) => b.classList.toggle('on', b.dataset.align === tx.align)); bWeld.classList.toggle('on', !!tx.weld);
       const tvt = ts.length ? (ts[0].shape as TextShape).vt : undefined;
       bVar.classList.toggle('on', !!tvt); bVar.hidden = !ts.length; vtProps.hidden = !tvt;
       if (tvt) setVal(fVtOff, String(tvt.offset));
-      bindField(fMaxW, 'maxW', f2(ts.length ? (ts[0].shape as TextShape).maxW ?? 0 : 0), (o) => o.shape.kind === 'text');
-      bindField(fMaxH, 'maxH', f2(ts.length ? (ts[0].shape as TextShape).maxH ?? 0 : 0), (o) => o.shape.kind === 'text');
+      bindField(fMaxW, 'maxW', fmtLen(ts.length ? (ts[0].shape as TextShape).maxW ?? 0 : 0), (o) => o.shape.kind === 'text');
+      bindField(fMaxH, 'maxH', fmtLen(ts.length ? (ts[0].shape as TextShape).maxH ?? 0 : 0), (o) => o.shape.kind === 'text');
       bShrink.classList.toggle('on', ts.length > 0 && (ts[0].shape as TextShape).fit === 'shrink');
       bWrap.classList.toggle('on', ts.length > 0 && (ts[0].shape as TextShape).fit === 'wrap');
       bOnPath.hidden = !ed.canApplyPathToText();
       const tp = ts.length ? (ts[0].shape as TextShape).path : undefined;
       pathProps.hidden = !tp;
-      if (tp) { setVal(fPOff, f2(tp.offset)); setVal(fPDist, f2(tp.dist)); bPFlip.classList.toggle('on', tp.flip); }
+      if (tp) { setVal(fPOff, fmtLen(tp.offset)); setVal(fPDist, fmtLen(tp.dist)); bPFlip.classList.toggle('on', tp.flip); }
     } };
   });
   register('nodes', t('Knoten-Lasso'), () => ed.tool === 'node' && !!ed.sel.length, () => {

@@ -5,6 +5,7 @@ import { Box, boundsOf, bakeRectMatrix, leafIntersectsBox, resizeRectWH, segment
 import { wrapWidth } from '../fonts';
 import { buildSnapSet, findSnap } from '../snap';
 import { t, dec } from '../i18n';
+import { fmtLen, fmtLenUnit, unitLabel } from '../units';
 import { degreeNumber, dimensionNumber } from '../sketchDimensionInput';
 import type { Editor } from '../editor';
 import { lassoTouchMode } from '../lasso';
@@ -756,7 +757,7 @@ export class EditorPointer {
           o.shape.r = r;
           this.touch(o.shape);
           d.moved = true;
-          this.hint = `${o.shape.chamfer === true ? t('Fase') : t('Eckenradius')}: ${r.toFixed(1)} mm`;
+          this.hint = `${o.shape.chamfer === true ? t('Fase') : t('Eckenradius')}: ${dec(fmtLenUnit(r))}`;
           this.emit('doc');
         }
         return;
@@ -797,7 +798,7 @@ export class EditorPointer {
         d.moved = true;
         this.setGuideLive(d.idx, v);
         const mv = this.toMachine({ x: v, y: v });
-        this.hint = t('Hilfslinie {axis} = {pos} mm · zurück ins Lineal ziehen verwirft sie', { axis: d.axis === 'y' ? 'y' : 'x', pos: dec((d.axis === 'y' ? mv.y : mv.x).toFixed(2)) });
+        this.hint = t('Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie', { axis: d.axis === 'y' ? 'y' : 'x', unit: unitLabel(), pos: dec(fmtLen(d.axis === 'y' ? mv.y : mv.x)) });
         this.emit('doc');
         return;
       }
@@ -1228,7 +1229,7 @@ export class EditorPointer {
 
   sizeHint(this: Editor, o: Obj) {
     const b = boundsOf([o]);
-    return b ? `${dec(b.w.toFixed(2))} × ${dec(b.h.toFixed(2))} mm` : '';
+    return b ? `${dec(fmtLen(b.w))} × ${dec(fmtLen(b.h))} ${unitLabel()}` : '';
   }
 
   // ---------- Bogenwerkzeug ----------
