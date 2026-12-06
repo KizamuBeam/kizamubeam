@@ -22,7 +22,7 @@ Sono supportati assi rotanti (a rulli o a mandrino, sulla porta Y o come asse se
 
 ## Modelli di dispositivo
 
-Quando crei un dispositivo, i modelli per i laser più diffusi compilano area di lavoro e impostazioni, per esempio Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech e Ruida. Per qualsiasi altro laser scegli il modello generico del suo controller. La [procedura guidata](../getting-started/connect-laser.md) legge poi i valori reali dalla macchina.
+Quando crei un dispositivo, i modelli per i laser più diffusi compilano area di lavoro e impostazioni, per esempio Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, Snapmaker, OMTech e Ruida. Per qualsiasi altro laser scegli il modello generico del suo controller. La [procedura guidata](../getting-started/connect-laser.md) legge poi i valori reali dalla macchina.
 
 ## Non (ancora) supportati
 

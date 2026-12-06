@@ -22,7 +22,7 @@ Rotary attachments (roller or chuck, on the Y port or as a separate axis), a mot
 
 ## Device templates
 
-When you create a device, templates for common lasers fill in the work area and settings, for example Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech and Ruida. For any other laser, choose the generic template for its controller. The [setup wizard](../getting-started/connect-laser.md) then reads the real values from the machine.
+When you create a device, templates for common lasers fill in the work area and settings, for example Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, Snapmaker, OMTech and Ruida. For any other laser, choose the generic template for its controller. The [setup wizard](../getting-started/connect-laser.md) then reads the real values from the machine.
 
 ## Not supported (yet)
 

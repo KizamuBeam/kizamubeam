@@ -22,7 +22,7 @@ Drehachsen (Rollen oder Futter, am Y-Anschluss oder als eigene Achse), motorisie
 
 ## Gerätevorlagen
 
-Beim Anlegen eines Geräts füllen Vorlagen für verbreitete Laser Arbeitsbereich und Einstellungen aus, zum Beispiel Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech und Ruida. Für jeden anderen Laser wählst du die allgemeine Vorlage für seinen Controller. Der [Einrichtungsassistent](../getting-started/connect-laser.md) liest dann die echten Werte aus der Maschine.
+Beim Anlegen eines Geräts füllen Vorlagen für verbreitete Laser Arbeitsbereich und Einstellungen aus, zum Beispiel Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, Snapmaker, OMTech und Ruida. Für jeden anderen Laser wählst du die allgemeine Vorlage für seinen Controller. Der [Einrichtungsassistent](../getting-started/connect-laser.md) liest dann die echten Werte aus der Maschine.
 
 ## (Noch) nicht unterstützt
 

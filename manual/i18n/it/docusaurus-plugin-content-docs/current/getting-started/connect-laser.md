@@ -49,7 +49,7 @@ Con FluidNC un lavoro può essere caricato sulla scheda SD o sulla memoria flash
 
 ## Più dispositivi
 
-Ogni laser viene salvato come dispositivo con area di lavoro, connessione e impostazioni proprie. Puoi passare dall’uno all’altro in cima alla finestra Laser o in **Laser → Dispositivo → Dispositivi …**. Esistono modelli di dispositivo per molti laser diffusi (per esempio Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech e Ruida); l’area di lavoro mostra sempre il piano del dispositivo selezionato.
+Ogni laser viene salvato come dispositivo con area di lavoro, connessione e impostazioni proprie. Puoi passare dall’uno all’altro in cima alla finestra Laser o in **Laser → Dispositivo → Dispositivi …**. Esistono modelli di dispositivo per molti laser diffusi (per esempio Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, Snapmaker, OMTech e Ruida); l’area di lavoro mostra sempre il piano del dispositivo selezionato.
 
 Se il produttore del tuo laser offre un file dispositivo LightBurn (`.lbdev` o un pacchetto `.lbzip`), importalo da **Laser → Dispositivo → Dispositivi … → Importa file dispositivo …**. KizamuBeam ne riprende nome, area di lavoro, controller, connessione, G-code iniziale e finale e macro; controlla le impostazioni prima del primo lavoro.
 
