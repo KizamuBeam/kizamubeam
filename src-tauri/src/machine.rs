@@ -86,6 +86,13 @@ pub async fn machine_ports() -> Vec<PortInfo> {
         })
         .collect();
     out.sort_by(|a, b| a.name.cmp(&b.name));
+    // pseudo terminals are not in the system's port list
+    if let Some(name) = crate::serial_transport::vm_port() {
+        out.push(PortInfo {
+            name,
+            description: "KizamuBeam Virtual Machine".into(),
+        });
+    }
     out
 }
 

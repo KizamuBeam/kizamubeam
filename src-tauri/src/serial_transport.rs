@@ -4,8 +4,42 @@ use std::time::Duration;
 pub const READ_TIMEOUT_MS: u64 = 10;
 pub const WRITE_ATTEMPT_MS: u64 = 50;
 
+/// Fixed name of the KizamuBeam Virtual Machine's virtual serial port (a link to a pseudo terminal)
+#[cfg(unix)]
+pub const VM_PORT: &str = "/tmp/kizamubeam-vm.serial";
+
+/// The virtual serial port of a running KizamuBeam Virtual Machine, if there is one
+#[cfg(unix)]
+pub fn vm_port() -> Option<String> {
+    // the link points to /dev/pts/N or /dev/ttysNNN; a stale link of a VM that was closed fails here
+    std::fs::metadata(VM_PORT).ok().map(|_| VM_PORT.to_string())
+}
+
+#[cfg(not(unix))]
+pub fn vm_port() -> Option<String> {
+    None
+}
+
+/// macOS cannot set a baud rate on a pseudo terminal (the ioctl fails with ENOTTY), so the
+/// virtual machine's port is opened without one
+#[cfg(target_os = "macos")]
+fn pty_baud(name: &str, baud: u32) -> u32 {
+    let is_pty = std::fs::canonicalize(name)
+        .is_ok_and(|p| p.to_string_lossy().starts_with("/dev/ttys"));
+    if is_pty {
+        0
+    } else {
+        baud
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn pty_baud(_name: &str, baud: u32) -> u32 {
+    baud
+}
+
 pub fn open(name: &str, baud: u32, dtr: Option<bool>) -> Result<Box<dyn serialport::SerialPort>, String> {
-    let builder = serialport::new(name, baud).timeout(Duration::from_millis(READ_TIMEOUT_MS));
+    let builder = serialport::new(name, pty_baud(name, baud)).timeout(Duration::from_millis(READ_TIMEOUT_MS));
     #[cfg(windows)]
     let mut port = {
         use std::os::windows::io::AsRawHandle;
