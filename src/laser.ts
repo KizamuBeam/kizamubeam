@@ -49,6 +49,8 @@ export function deviceChanged() {
 }
 /** Wird bei jedem Geräte- oder Einstellungswechsel aufgerufen; liefert eine Abmeldefunktion */
 export const onDeviceChange = (f: () => void) => (deviceListeners.add(f), () => deviceListeners.delete(f));
+// Ruida: the link needs the current "Start from" setting (user origin or not)
+onDeviceChange(() => machine.syncRuidaStart(device));
 /** Job-Overrides der Schnittreihenfolge (V3, #153): null = Geräte-Preset; sitzungsweit pro Job, nicht gespeichert */
 const jobOrder: OrderOverride = { innerFirst: null, travel: null, group: null, cornerStart: null };
 /** Effektive Schalter: Override oder Geräte-Preset — eine Stelle für Job, Prüfung (manualOrder) und Anzeige */

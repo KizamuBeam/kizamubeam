@@ -346,6 +346,14 @@ fn connected_name(id: u32) -> String {
     }
 }
 
+/// The device's "Start from" setting, as far as the Ruida link needs it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum StartFrom {
+    Absolute,
+    User,
+    Current,
+}
+
 /// Why a driven move ended without reaching its target.
 enum MoveEnd {
     /// Stopped, timed out or stalled; the message is for the user.
@@ -365,6 +373,8 @@ pub struct RuidaStreamer<T: RuidaTransport, E: Events> {
     mpos: [f64; 3],
     /// Benutzer-Ursprung (Work Coordinate Offset) in Bettkoordinaten
     wco: [f64; 3],
+    /// Device setting "Start from": decides whether the user origin applies (`RUIDA_START_FROM`).
+    start_from: StartFrom,
     /// Last head position read from the controller, in Ruida coordinates (mm).
     rpos: Option<[f64; 2]>,
     state_name: &'static str,
@@ -409,6 +419,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             card_id: detected_card,
             mpos: [0.0, 0.0, 0.0],
             wco: [0.0, 0.0, 0.0],
+            start_from: StartFrom::Absolute,
             rpos: None,
             state_name: "Idle",
         })
@@ -475,10 +486,21 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
         self.emit_status();
     }
 
+    /// The offset that work coordinates use. A Ruida job with absolute coordinates ignores the
+    /// user origin, so position, frame and moves must ignore it too.
+    fn origin(&self) -> [f64; 3] {
+        if self.start_from == StartFrom::Absolute {
+            [0.0, 0.0, 0.0]
+        } else {
+            self.wco
+        }
+    }
+
     fn emit_status(&self) {
-        let wx = self.mpos[0] - self.wco[0];
-        let wy = self.mpos[1] - self.wco[1];
-        let wz = self.mpos[2] - self.wco[2];
+        let o = self.origin();
+        let wx = self.mpos[0] - o[0];
+        let wy = self.mpos[1] - o[1];
+        let wz = self.mpos[2] - o[2];
         self.events.line(&format!(
             "<{}|MPos:{:.3},{:.3},{:.3}|WPos:{:.3},{:.3},{:.3}>",
             self.state_name, self.mpos[0], self.mpos[1], self.mpos[2], wx, wy, wz
@@ -531,7 +553,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
                     self.cfg.bed_w,
                     self.cfg.bed_h,
                     self.mpos,
-                    self.wco,
+                    self.origin(),
                 );
                 match targets {
                     // Laser-off frames: one move at a time, each waited for (as BurnCraft does on
@@ -550,6 +572,24 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             Cmd::RuidaJob(raw) => {
                 let file_magic = ruida::magic_for_file(&raw);
                 let plain = unswizzle(&raw, file_magic);
+                // "Start from user origin": the job is relative to where the head stands, so the
+                // head goes to the origin first. Uploads to the controller memory do not move.
+                if self.start_from == StartFrom::User && ruida::upload_filename(&plain).is_none() {
+                    let [x, y] = to_ruida_abs(&self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, self.wco[0], self.wco[1]);
+                    let target = FrameTarget { x, y, speed: DEFAULT_MOVE_SPEED };
+                    self.busy.store(true, Ordering::SeqCst);
+                    match self.drive(&[target], rx, false) {
+                        Ok(()) => {}
+                        Err(MoveEnd::Closed) => return false,
+                        Err(MoveEnd::Failed(msg)) => {
+                            self.busy.store(false, Ordering::SeqCst);
+                            self.state_name = "Idle";
+                            self.emit_status();
+                            self.events.done(false, &format!("Ursprung nicht erreicht: {msg}"));
+                            return true;
+                        }
+                    }
+                }
                 self.execute_ruida_plain(&plain, rx);
             }
         }
@@ -587,7 +627,22 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             self.wco[1] = self.mpos[1];
             let _ = self.transport.send_cmd(&[0xD8, 0x12], self.magic, QUERY_TIMEOUT);
             self.emit_status();
+            if self.start_from == StartFrom::Absolute {
+                self.events.line(
+                    "[Ruida] Ursprung gespeichert. Er gilt bei „Starten ab: Benutzer-Ursprung“; mit „Absolute Koordinaten“ läuft der Job dort, wo er auf der Arbeitsfläche liegt.",
+                );
+            }
             self.events.line("ok");
+            return;
+        }
+        if let Some(mode) = line.strip_prefix("RUIDA_START_FROM ") {
+            // Sent by the app on connect and before jobs; no "ok", nothing waits for it.
+            self.start_from = match mode.trim() {
+                "user" => StartFrom::User,
+                "current" => StartFrom::Current,
+                _ => StartFrom::Absolute,
+            };
+            self.emit_status();
             return;
         }
         if line == "G92.1" || line.starts_with("G10 L20 P1 X") {
@@ -632,8 +687,9 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
                 let [rdx, rdy] = to_ruida_rel(&self.cfg.origin, x.unwrap_or(0.0), y.unwrap_or(0.0));
                 move_cmd(true, rdx, rdy, speed)
             } else {
-                let tx = x.map(|v| v + self.wco[0]).unwrap_or(self.mpos[0]);
-                let ty = y.map(|v| v + self.wco[1]).unwrap_or(self.mpos[1]);
+                let o = self.origin();
+                let tx = x.map(|v| v + o[0]).unwrap_or(self.mpos[0]);
+                let ty = y.map(|v| v + o[1]).unwrap_or(self.mpos[1]);
                 let [rx, ry] = to_ruida_abs(&self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, tx, ty);
                 move_cmd(false, rx, ry, speed)
             };
@@ -664,9 +720,31 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
     fn run_moves(&mut self, targets: &[FrameTarget], rx: &Receiver<Cmd>) -> bool {
         let total = targets.len();
         self.busy.store(true, Ordering::SeqCst);
+        self.events.progress(0, 0, total, 0);
+        let result = self.drive(targets, rx, true);
+        match result {
+            Err(MoveEnd::Closed) => false,
+            Err(MoveEnd::Failed(msg)) => {
+                self.busy.store(false, Ordering::SeqCst);
+                self.state_name = "Idle";
+                self.emit_status();
+                self.events.done(false, &msg);
+                true
+            }
+            Ok(()) => {
+                self.busy.store(false, Ordering::SeqCst);
+                self.state_name = "Idle";
+                self.emit_status();
+                self.events.done(true, "");
+                true
+            }
+        }
+    }
+
+    /// Drives the head through `targets`, waiting for each. On failure or close the head is stopped.
+    fn drive(&mut self, targets: &[FrameTarget], rx: &Receiver<Cmd>, progress: bool) -> Result<(), MoveEnd> {
         self.state_name = "Run";
         self.emit_status();
-        self.events.progress(0, 0, total, 0);
         for (i, t) in targets.iter().enumerate() {
             let from = self.rpos;
             let result = self
@@ -680,28 +758,18 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
                     });
                     self.wait_until_at(t, move_time_limit(distance, t.speed), rx)
                 });
-            match result {
-                Ok(()) => self.events.progress(i + 1, i + 1, total, 0),
-                Err(MoveEnd::Closed) => {
-                    let _ = self.transport.send_cmd(&[0xD8, 0x01], self.magic, QUERY_TIMEOUT);
+            if let Err(e) = result {
+                let _ = self.transport.send_cmd(&[0xD8, 0x01], self.magic, QUERY_TIMEOUT);
+                if matches!(e, MoveEnd::Closed) {
                     self.busy.store(false, Ordering::SeqCst);
-                    return false;
                 }
-                Err(MoveEnd::Failed(msg)) => {
-                    let _ = self.transport.send_cmd(&[0xD8, 0x01], self.magic, QUERY_TIMEOUT);
-                    self.busy.store(false, Ordering::SeqCst);
-                    self.state_name = "Idle";
-                    self.emit_status();
-                    self.events.done(false, &msg);
-                    return true;
-                }
+                return Err(e);
+            }
+            if progress {
+                self.events.progress(i + 1, i + 1, targets.len(), 0);
             }
         }
-        self.busy.store(false, Ordering::SeqCst);
-        self.state_name = "Idle";
-        self.emit_status();
-        self.events.done(true, "");
-        true
+        Ok(())
     }
 
     /// Polls the head position until it is within [`REACHED_MM`] of `t`.
@@ -972,6 +1040,45 @@ mod tests {
         let out = log.0.lock().unwrap().clone();
         let tag = |l: &String| if l.starts_with("error") { "error" } else { "ok" };
         assert_eq!(out.iter().filter(|l| !l.starts_with('<')).map(tag).collect::<Vec<_>>(), ["ok", "ok", "error", "error", "error", "ok"]);
+    }
+
+    fn streamer_at(pos: [f64; 2]) -> (RuidaStreamer<FakeTransport, Lines>, Arc<Mutex<Vec<Vec<u8>>>>, Lines) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = Lines::default();
+        let cfg = RuidaConfig { origin: "bottom-left".into(), magic: Some(0x88), ..Default::default() };
+        let transport = FakeTransport { sent: sent.clone(), pos, stuck: false };
+        let mut st = RuidaStreamer::connect(transport, log.clone(), Arc::new(AtomicBool::new(false)), cfg).unwrap();
+        st.poll_status();
+        (st, sent, log)
+    }
+
+    #[test]
+    fn absolute_start_ignores_the_user_origin() {
+        let (mut st, _, log) = streamer_at([100.0, 50.0]);
+        st.handle_line("G92 X0 Y0");
+        let last = log.0.lock().unwrap().iter().rev().find(|l| l.starts_with('<')).cloned().unwrap();
+        assert!(last.contains("WPos:100.000,50.000"), "{last}");
+        st.handle_line("RUIDA_START_FROM user");
+        let last = log.0.lock().unwrap().iter().rev().find(|l| l.starts_with('<')).cloned().unwrap();
+        assert!(last.contains("WPos:0.000,0.000"), "{last}");
+    }
+
+    #[test]
+    fn user_origin_job_moves_to_the_origin_first() {
+        let (mut st, sent, _) = streamer_at([30.0, 40.0]);
+        st.handle_line("G92 X0 Y0");
+        st.handle_line("RUIDA_START_FROM user");
+        st.transport.pos = [200.0, 100.0];
+        st.poll_status();
+        sent.lock().unwrap().clear();
+        let (_tx, rx) = channel();
+        let job = swizzle(&[0xD8, 0x00], 0x88);
+        assert!(st.handle_cmd(Cmd::RuidaJob(job), &rx));
+        let sent = sent.lock().unwrap();
+        let mv = sent.iter().position(|c| c.windows(3).any(|w| w == [0xD9, 0x10, 0x00])).expect("move to origin");
+        assert_eq!(st.transport.pos, [30.0, 40.0]);
+        assert_eq!(mv, 0, "origin move comes first");
+        assert!(sent.len() > 1, "then the job is sent");
     }
 
     #[derive(Clone, Default)]

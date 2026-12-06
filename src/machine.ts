@@ -501,6 +501,7 @@ class Machine {
       this.connectedDevice = d.id;
       this.where = where;
       this.log(t('Verbunden mit {where}.', { where }));
+      this.syncRuidaStart(d);
       // Ohne Endschalter nie referenzieren, die Achsen würden bis zum Anschlag fahren
       if (home && d.limitSwitches !== 'no') await this.send(fw.home);
       // FluidNC: Konfiguration im Hintergrund lesen (Kühlmittel, Ausgänge, Dateiname)
@@ -555,6 +556,19 @@ class Machine {
   workOffset(): { x: number; y: number } | null {
     return this.connected && this.wco.known ? { x: this.wco.v[0], y: this.wco.v[1] } : null;
   }
+
+  private ruidaStart: string | null = null;
+  /** Ruida: tell the link the device's "Start from" setting. A job with absolute coordinates ignores the
+   *  user origin on a Ruida, so the link reports positions and drives frames without it; with
+   *  "user origin" it moves the head to the origin before a job. */
+  syncRuidaStart(d: Device) {
+    if (!this.connected || this.remote || d.fw !== 'ruida' || d.id !== this.connectedDevice) return;
+    if (this.ruidaStart === d.startFrom && this.ruidaStartGen === this.connectionGeneration) return;
+    this.ruidaStart = d.startFrom;
+    this.ruidaStartGen = this.connectionGeneration;
+    void this.send(`RUIDA_START_FROM ${d.startFrom}`, true);
+  }
+  private ruidaStartGen = -1;
 
   /** Eine Zeile senden (Konsole, Bewegen, Home …). Wird abgelehnt, solange ein Job läuft.
    * `fireMotion` kennzeichnet explizite Jog-Befehle aus dem Bewegen-Panel: nur sie
