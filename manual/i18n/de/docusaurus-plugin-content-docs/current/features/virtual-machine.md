@@ -28,6 +28,12 @@ Das Brandmodell ist auf einen 10-W-Diodenlaser abgestimmt (100 % bei 300 mm/min 
 
 Die Virtual Machine bildet den Empfangspuffer, den Bewegungsplaner mit Beschleunigung, Echtzeitbefehle (Halt, Weiter, Reset, Overrides, Air Assist), Referenzfahrt, Verfahren, Werkstück-Offsets und Alarme nach. Sie meldet, wenn ein Programm den Empfangspuffer überfüllt, und fährt der Kopf in den Rahmen, verliert sie ihre Position wie eine echte Maschine. **Aus/Ein** schaltet sie aus und wieder ein.
 
+## Wie ein bestimmtes Gerät
+
+Ab Version 0.6.0 lässt **Einstellungen → Steuerung → Maschinenprofil** die Virtual Machine wie ein bestimmtes Gerät antworten: Firmware (GRBL 1.1, Grbl_Esp32, grblHAL oder FluidNC), Arbeitsfläche, Puffer, Ports und seine Eigenheiten. Das Profil Snapmaker Ray zum Beispiel lauscht auf Telnet-Port 23 und nimmt nur eine Verbindung an, erwartet am seriellen Port 460800 Baud und vergisst den Werkstück-Nullpunkt, wenn die Motoren abschalten. **Gerätevorlage laden …** übernimmt eine Gerätevorlage von KizamuBeam (aus `presets/devices`), ein Profil je Variante. Die Profile beruhen auf Dokumentation und Quelltext, nicht auf Messungen; ein Test an der echten Maschine bleibt nötig.
+
+Unter macOS und Linux bietet die Virtual Machine außerdem einen **virtuellen seriellen Port**. Er erscheint in KizamuBeams Portliste als *KizamuBeam Virtual Machine* (`/tmp/kizamubeam-vm.serial`). Beim Öffnen startet die Steuerung neu wie ein echtes USB-Board. Unter Linux ergibt eine falsche Baudrate Zeichensalat wie an einer echten Maschine; macOS kann auf einem virtuellen Port keine Baudrate einstellen, dort wird sie nicht geprüft. Unter Windows gibt es keinen virtuellen seriellen Port.
+
 ## Virtuelle Kamera
 
 Die Virtual Machine rendert ein Kamerabild ihrer 3D-Szene, von oberhalb des Betts oder vom Laserkopf aus, und liefert es wie eine Netzwerkkamera (MJPEG-Stream unter `http://…:8282/stream`). Füge sie in KizamuBeam im Fenster [Kamera](camera.md) als Netzwerkkamera hinzu, um Kalibrierung, Werkstückerkennung und [Print and Cut](print-and-cut.md) ohne Hardware auszuprobieren.

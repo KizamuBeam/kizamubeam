@@ -28,6 +28,12 @@ Il modello di bruciatura è tarato su un laser a diodo da 10 W (100 % a 300 mm/m
 
 La Virtual Machine emula il buffer di ricezione, il pianificatore di movimento con accelerazione, i comandi in tempo reale (sospendi, riprendi, reset, override, air assist), azzeramento, movimento, offset di lavoro e allarmi. Ti avvisa quando un programma riempie troppo il buffer di ricezione, e se la testa urta il telaio perde la posizione come una macchina vera. **Power cycle** la spegne e la riaccende.
 
+## Come un dispositivo specifico
+
+Dalla versione 0.6.0, **Impostazioni → Controller → Profilo macchina** fa rispondere la macchina virtuale come un dispositivo specifico: firmware (GRBL 1.1, Grbl_Esp32, grblHAL o FluidNC), area di lavoro, buffer, porte e le sue particolarità. Il profilo Snapmaker Ray, per esempio, ascolta sulla porta Telnet 23 e accetta una sola connessione, si aspetta 460800 baud sulla porta seriale e dimentica l’origine di lavoro quando i motori si spengono. **Carica modello di dispositivo …** riprende un file di modello di dispositivo di KizamuBeam (da `presets/devices`), un profilo per variante. I profili si basano su documentazione e codice sorgente, non su misure, quindi serve comunque una prova sulla macchina vera.
+
+Su macOS e Linux la macchina virtuale offre anche una **porta seriale virtuale**. Compare nell’elenco delle porte di KizamuBeam come *KizamuBeam Virtual Machine* (`/tmp/kizamubeam-vm.serial`). All’apertura il controller si riavvia come una vera scheda USB. Su Linux un baud rate sbagliato produce caratteri illeggibili come su una macchina vera; macOS non può impostare un baud rate su una porta virtuale, quindi lì non viene controllato. Su Windows non esiste una porta seriale virtuale.
+
 ## Fotocamera virtuale
 
 La Virtual Machine genera un’immagine della fotocamera della sua scena 3D, da sopra il piano o dalla testa laser, e la fornisce come una fotocamera di rete (stream MJPEG su `http://…:8282/stream`). In KizamuBeam aggiungila come fotocamera di rete nella finestra [Fotocamera](camera.md) per provare calibrazione, riconoscimento dei pezzi e [Stampa e taglia](print-and-cut.md) senza hardware.
