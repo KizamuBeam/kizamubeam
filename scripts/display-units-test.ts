@@ -58,4 +58,22 @@ units.setDisplayUnit('mm');
 assert.deepEqual(seen, ['in']);
 assert.equal(store.get('kizamubeam.displayUnit'), 'mm');
 
+// Speed display conversion and persistence; canonical values stay in mm/min.
+assert.equal(units.displaySpeedUnit(), 'mm/min');
+assert.equal(units.speedToDisplay(1200), 1200);
+assert.equal(units.speedToDisplay(1234), 1234);
+assert.equal(units.speedFromDisplay(20, 'mm/s'), 1200);
+seen = [];
+const stopSpeed = units.onDisplaySpeedUnit((u) => seen.push(u));
+units.setDisplaySpeedUnit('mm/s');
+assert.equal(units.speedToDisplay(1200), 20);
+assert.equal(units.speedToDisplay(1234), 21);
+assert.equal(units.speedFromDisplay(20), 1200);
+assert.equal(units.displaySpeedUnit(), 'mm/s');
+assert.equal(store.get('kizamubeam.displaySpeedUnit'), 'mm/s');
+assert.deepEqual(seen, ['mm/s']);
+units.setDisplaySpeedUnit('mm/min');
+assert.equal(units.speedToDisplay(1200), 1200);
+stopSpeed();
+
 console.log('display units: ok');

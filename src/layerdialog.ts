@@ -2,9 +2,10 @@
 // Bearbeitet wird eine Kopie; „Übernehmen“ schreibt alles als einen Undo-Schritt zurück.
 // Sub-Layer bearbeiten dieselben Formen nach dem Layer (z. B. erst füllen, dann ausschneiden) und haben eigene Reiter.
 import type { Editor } from './editor';
-import { h, numInput } from './dom';
+import { h, numInput, speedInput } from './dom';
 import { cleanLayerType, CutSettings, cutSettings, cutsThrough, defaultSubLayer, FillOrder, FillStyle, isCutLayer, Layer, LAYER_TYPES, LayerMode, layerLabel, layerTypeName, PALETTE, SubLayer } from './model';
 import { t } from './i18n';
+import { displaySpeedUnit } from './units';
 import { resetSettings } from './layerCategories';
 import { lookEditor } from './view3d/lookui';
 import { guessLook, lookName, resolveLook } from './view3d/looks';
@@ -42,6 +43,7 @@ export function openLayerDialog(ed: Editor, i: number) {
     el.value = String(get());
     return el;
   };
+  const speed = (get: () => number, set: (v: number) => void) => speedInput('', get, set, t('Geschwindigkeit'));
   const check = (label: string, get: () => boolean, set: (v: boolean) => void, title?: string, after?: () => void) =>
     h('label', { class: 'check', title }, h('input', { type: 'checkbox', checked: get(), onchange: (e: Event) => (set((e.target as HTMLInputElement).checked), after?.()) }), label);
   const row = (label: string, el: HTMLElement, title?: string) => {
@@ -121,7 +123,7 @@ export function openLayerDialog(ed: Editor, i: number) {
         : row(t('Name'), h('input', { type: 'text', value: name, oninput: (ev: Event) => (name = (ev.target as HTMLInputElement).value) }))),
       ...(vecs ? row(t('Modus'), modeSel) : []),
       ...(vecs && !sub ? row(t('Art'), typeSel) : []),
-      ...row(t('Geschwindigkeit (mm/min)'), num(() => e.speed, (v) => ((e.speed = v), render()), 1, 100000)),
+      ...row(`${t('Geschwindigkeit')} (${displaySpeedUnit()})`, speed(() => e.speed, (v) => ((e.speed = v), render()))),
       ...row(t('Max. Leistung (%)'), num(() => e.power, (v) => (e.power = v), 0, 100)),
       ...row(t('Min. Leistung (%)'), num(() => e.minPower, (v) => (e.minPower = v), 0, 100, false, t('Leistung in Ecken (Leistungsrampe) und bei Bildern in Graustufen'))),
       ...row(t('Durchgänge'), num(() => e.passes, (v) => (e.passes = v), 1, 100, true)),
@@ -439,7 +441,7 @@ export function openLayerDialog(ed: Editor, i: number) {
     const extrasOn = C.tabs.enabled || C.dedup || C.perf.enabled || C.lead.leadIn || C.lead.leadOut || C.lead.overcut > 0 || C.ramp.enabled;
     imageCutBox.replaceChildren(
       h('span', { class: 'checks' }, check(t('Bildschnitt ausgeben'), () => C.output, (v) => (C.output = v), t('Bildschnitt beim Lasern ausgeben (ein Undo-Schritt).'), () => { imageCutGroup.open = C.output; })),
-      ...row(t('Geschwindigkeit (mm/min)'), num(() => C.speed, (v) => (C.speed = v), 1, 100000)),
+      ...row(`${t('Geschwindigkeit')} (${displaySpeedUnit()})`, speed(() => C.speed, (v) => (C.speed = v))),
       ...row(t('Max. Leistung (%)'), num(() => C.power, (v) => (C.power = v), 0, 100)),
       ...row(t('Min. Leistung (%)'), num(() => C.minPower, (v) => (C.minPower = v), 0, 100)),
       ...row(t('Durchgänge'), num(() => C.passes, (v) => (C.passes = v), 1, 100, true)),
