@@ -1,0 +1,48 @@
+{
+  "id": "snapmaker.ray",
+  "vendor": "Snapmaker",
+  "name": "Snapmaker Ray",
+  "fw": "grbl",
+  "bedW": 600,
+  "bedH": 400,
+  "laser": {
+    "type": "diode",
+    "wavelength": 455
+  },
+  "variants": [
+    {
+      "id": "20w",
+      "name": "20 W",
+      "laser": {
+        "power": 20
+      }
+    },
+    {
+      "id": "40w",
+      "name": "40 W",
+      "laser": {
+        "power": 40
+      }
+    },
+    {
+      "id": "ir-2w",
+      "name": "2 W IR",
+      "laser": {
+        "type": "ir",
+        "power": 2,
+        "wavelength": 1064
+      }
+    }
+  ],
+  "baud": 460800,
+  "tcpPort": 23,
+  "airCmd": "M8",
+  "limitSwitches": "yes",
+  "features": [
+    "air-assist",
+    "wifi"
+  ],
+  "source": "snapmaker.com: 600 × 400 mm, 20/40 W diode, 1064 nm IR module, Wi-Fi + USB; Grbl_Esp32 with USB 460800 baud and Telnet port 23 per tyeth/Luban issue 314; not yet tested on a machine",
+  "sourceUrl": "https://www.snapmaker.com/en-US/snapmaker-ray-20w-40w-laser-engraver-and-cutter-with-air-assist/specs",
+  "checked": "2026-12-06"
+}

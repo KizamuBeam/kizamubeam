@@ -49,7 +49,7 @@ With FluidNC, a job can be uploaded to the controller’s SD card or flash and r
 
 ## Several devices
 
-Each laser is stored as a device with its own work area, connection and settings. Switch between them at the top of the Laser window or under **Laser → Device → Devices …**. Device templates exist for many common lasers (for example Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, OMTech and Ruida); the workspace always shows the bed of the selected device.
+Each laser is stored as a device with its own work area, connection and settings. Switch between them at the top of the Laser window or under **Laser → Device → Devices …**. Device templates exist for many common lasers (for example Swiitol, Ortur, Atomstack, Sculpfun, xTool, Creality Falcon, Two Trees, Longer, Comgrow, Snapmaker, OMTech and Ruida); the workspace always shows the bed of the selected device.
 
 If your laser maker offers a LightBurn device file (`.lbdev`, or a `.lbzip` bundle), import it under **Laser → Device → Devices … → Import device file …**. KizamuBeam takes the name, work area, controller, connection, start and end G-code and macros from it; check the settings before the first job.
 
