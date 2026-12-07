@@ -142,7 +142,7 @@ export async function openOutlineDialog(ed: Editor): Promise<void> {
         toggleIsland(i);
       },
       move: p => {
-        const hover = planValid ? outlineHoleAt(session.plan, p.x, p.y) : -1;
+        const hover = planValid && mode.value !== 'outer' ? outlineHoleAt(session.plan, p.x, p.y) : -1;
         if (preview.hover !== hover) { preview.hover = hover; ed.redraw(); }
       },
       cancel: () => dlg.close(),
@@ -196,7 +196,7 @@ export async function openOutlineDialog(ed: Editor): Promise<void> {
       preview.problemPoints = planValid ? [
         ...(session.plan.network?.looseEnds ?? []), ...(session.plan.network?.ambiguousJoins ?? []),
       ].map(p => ({ x: p.X / SCALE, y: p.Y / SCALE })) : [];
-      preview.holes = planValid ? session.plan.holes.map(hole => hole.subs) : [];
+      preview.holes = planValid && mode.value !== 'outer' ? session.plan.holes.map(hole => hole.subs) : [];
       apply.disabled = !valid || !preview.subs.length;
       if (valid) info.textContent = [
         t('{outer} Außenkonturen · {chosen}/{total} Inseln', { outer:session.plan.outer.length,chosen: mode.value === 'outer' ? 0 : selected.size, total: session.plan.holes.length }),
@@ -219,7 +219,7 @@ export async function openOutlineDialog(ed: Editor): Promise<void> {
         boxes.push(box);
         const row = h('div', {
           class: `outline-island-row ${approximate ? 'outline-island-approximate' : bad ? 'outline-island-blocked' : ''}`,
-          'data-island-index': String(i), tabindex: 0,
+          'data-island-index': String(i),
           onpointerenter: () => inspect(i), onpointerleave: () => { if (!row.contains(document.activeElement)) inspect(-1); },
           onfocusin: () => inspect(i), onfocusout: (event: FocusEvent) => {
             if (!(event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) && !row.matches(':hover')) inspect(-1);
