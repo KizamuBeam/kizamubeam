@@ -6316,5 +6316,7 @@
   "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "O contorno alvo é válido isoladamente. A seleção não muda.",
   "Zielkontur einzeln prüfen": "Verificar contorno alvo separadamente",
   "Zielkontur abwählen": "Desmarcar contorno alvo",
-  "Die Korrektursuche ist fehlgeschlagen: {reason}": "A busca de correção falhou: {reason}"
+  "Die Korrektursuche ist fehlgeschlagen: {reason}": "A busca de correção falhou: {reason}",
+  "Korrektur wird gesucht: Variante {done} von {total}.": "Buscando correção: variante {done} de {total}.",
+  "Suche abbrechen": "Cancelar busca"
 }

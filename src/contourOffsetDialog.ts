@@ -385,30 +385,49 @@ export function openContourOffsetDialog(ed: Editor): void {
             return length + Math.hypot(a.x - prev.x, a.y - prev.y) + Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(n.x - b.x, n.y - b.y);
           }, 0) <= 1);
           if (short.length && short.length <= 8 && (!assessment.unsafe.length || assessment.unsafe.some(reason => reason === 'new-open-output' || reason === 'new-unjoined-output' || reason === 'open-output-with-kerf-or-fill'))) {
-            repairChoices.append(h('button', { type: 'button', class: 'btn', onclick: (event: Event) => {
-              (event.currentTarget as HTMLButtonElement).disabled = true;
-              // Bound the optional work and never remove protected or longer source geometry.
-              const trials = short.map(part => [part]);
-              if (short.length > 1 && short.length <= 3) trials.push(short);
-              let failure = '';
-              for (const parts of trials) {
-                const proposed = new Set([...removals, ...parts.map(part => part.key)]);
-                try {
-                  const trial = offsetResults(session.sources, session.plan, amounts, session.tolerance, proposed, exclusions, assemblyOwners);
-                  if (assessOffsetOutput(session.sources, trial.recipes, trial.preview, session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer))).unsafe.length) continue;
-                  const inspect = (show: boolean) => { preview.inspected = show ? parts.map(part => part.path) : []; ed.redraw(); };
-                  repairChoices.append(h('p', {}, t('Das Ergebnis besteht die Ausgabeprüfung ohne die markierten kurzen Reststücke.')),
-                    h('button', { type: 'button', class: 'btn', onpointerenter: () => inspect(true), onpointerleave: () => inspect(false),
-                      onfocus: () => inspect(true), onblur: () => inspect(false), onclick: () => { for (const part of parts) removals.add(part.key); refresh(); } }, t('Vorgeschlagene Reststücke zur Entfernung markieren')));
-                  inspect(true);
-                  return;
-                } catch (error) { failure = exclusionFailure(error); /* Rejected trial; leave the pending edits untouched. */ }
-              }
-              // A genuine trial error is not a definitive "nothing found" result.
-              repairChoices.append(h('p', {}, failure
-                ? t('Die Korrektursuche ist fehlgeschlagen: {reason}', { reason: failure })
-                : t('Keine geprüfte Korrektur mit kurzen Reststücken gefunden.')));
-            } }, t('Korrektur für kurze Reststücke suchen')));
+            // Chunked async search: yield between trials so real progress paints, cancel works
+            // and the UI thread never blocks.
+            let cancelled = false;
+            const progress = h('p', { class: 'note', role: 'status', hidden: true });
+            const cancelSearch = h('button', { type: 'button', class: 'btn', hidden: true }, t('Suche abbrechen'));
+            const stopProgress = () => { progress.hidden = true; cancelSearch.hidden = true; };
+            const searchButton = h('button', { type: 'button', class: 'btn', onclick: () => {
+              cancelled = false;
+              searchButton.disabled = true;
+              progress.hidden = false; cancelSearch.hidden = false;
+              void (async () => {
+                // Bound the optional work and never remove protected or longer source geometry.
+                const trials = short.map(part => [part]);
+                if (short.length > 1 && short.length <= 3) trials.push(short);
+                let failure = '';
+                for (let i = 0; i < trials.length; i++) {
+                  await new Promise<void>(resolve => setTimeout(resolve, 0));
+                  if (cancelled) { stopProgress(); searchButton.disabled = false; return; }
+                  if (disposed || !searchButton.isConnected) return;
+                  progress.textContent = t('Korrektur wird gesucht: Variante {done} von {total}.', { done: i + 1, total: trials.length });
+                  const parts = trials[i];
+                  const proposed = new Set([...removals, ...parts.map(part => part.key)]);
+                  try {
+                    const trial = offsetResults(session.sources, session.plan, amounts, session.tolerance, proposed, exclusions, assemblyOwners);
+                    if (assessOffsetOutput(session.sources, trial.recipes, trial.preview, session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer))).unsafe.length) continue;
+                    const inspect = (show: boolean) => { preview.inspected = show ? parts.map(part => part.path) : []; ed.redraw(); };
+                    repairChoices.append(h('p', {}, t('Das Ergebnis besteht die Ausgabeprüfung ohne die markierten kurzen Reststücke.')),
+                      h('button', { type: 'button', class: 'btn', onpointerenter: () => inspect(true), onpointerleave: () => inspect(false),
+                        onfocus: () => inspect(true), onblur: () => inspect(false), onclick: () => { for (const part of parts) removals.add(part.key); refresh(); } }, t('Vorgeschlagene Reststücke zur Entfernung markieren')));
+                    inspect(true);
+                    stopProgress();
+                    return;
+                  } catch (error) { failure = exclusionFailure(error); /* Rejected trial; leave the pending edits untouched. */ }
+                }
+                stopProgress();
+                if (cancelled) { searchButton.disabled = false; return; }
+                // A genuine trial error is not a definitive "nothing found" result.
+                if (failure) { searchButton.disabled = false; repairChoices.append(h('p', {}, t('Die Korrektursuche ist fehlgeschlagen: {reason}', { reason: failure }))); }
+                else repairChoices.append(h('p', {}, t('Keine geprüfte Korrektur mit kurzen Reststücken gefunden.')));
+              })();
+            } }, t('Korrektur für kurze Reststücke suchen'));
+            cancelSearch.onclick = () => { cancelled = true; };
+            repairChoices.append(searchButton, progress, cancelSearch);
           }
         }
         if (assessment.unsafe.length) throw new Error(t('Ergebnis gesperrt: Der Versatz erzeugt neue offene oder unverbundene Konturen oder eine ungeklärte Kerf-/Füllwirkung. Problematische Kontur abwählen oder Reststücke gezielt prüfen.'));

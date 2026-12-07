@@ -6221,5 +6221,7 @@
   "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "Il contorno di destinazione è valido da solo. La selezione non cambia.",
   "Zielkontur einzeln prüfen": "Verifica separatamente il contorno di destinazione",
   "Zielkontur abwählen": "Deseleziona contorno di destinazione",
-  "Die Korrektursuche ist fehlgeschlagen: {reason}": "La ricerca della correzione è fallita: {reason}"
+  "Die Korrektursuche ist fehlgeschlagen: {reason}": "La ricerca della correzione è fallita: {reason}",
+  "Korrektur wird gesucht: Variante {done} von {total}.": "Ricerca di una correzione: variante {done} di {total}.",
+  "Suche abbrechen": "Annulla ricerca"
 }

@@ -6316,5 +6316,7 @@
   "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "The target contour is valid on its own. The current selection is unchanged.",
   "Zielkontur einzeln prüfen": "Check target contour separately",
   "Zielkontur abwählen": "Deselect target contour",
-  "Die Korrektursuche ist fehlgeschlagen: {reason}": "The correction search failed: {reason}"
+  "Die Korrektursuche ist fehlgeschlagen: {reason}": "The correction search failed: {reason}",
+  "Korrektur wird gesucht: Variante {done} von {total}.": "Looking for a correction: variant {done} of {total}.",
+  "Suche abbrechen": "Cancel search"
 }

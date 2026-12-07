@@ -6221,5 +6221,7 @@
   "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "Le contour cible est valide seul. La sélection actuelle reste inchangée.",
   "Zielkontur einzeln prüfen": "Vérifier le contour cible séparément",
   "Zielkontur abwählen": "Désélectionner le contour cible",
-  "Die Korrektursuche ist fehlgeschlagen: {reason}": "La recherche de correction a échoué : {reason}"
+  "Die Korrektursuche ist fehlgeschlagen: {reason}": "La recherche de correction a échoué : {reason}",
+  "Korrektur wird gesucht: Variante {done} von {total}.": "Recherche d’une correction : variante {done} sur {total}.",
+  "Suche abbrechen": "Annuler la recherche"
 }
