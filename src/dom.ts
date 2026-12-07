@@ -230,7 +230,7 @@ export function speedInput(cls: string, get: () => number, onCommit: (mmPerMin: 
     el.setAttribute('aria-label', label);
     if (rowLabel) rowLabel.textContent = label;
   };
-  onDisplaySpeedUnit(refresh);
+  onDisplaySpeedUnit(() => refresh());
   refresh();
   return el;
 }
