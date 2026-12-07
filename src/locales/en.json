@@ -228,7 +228,6 @@
   "Außen – eingeschlossene Fläche vergrößern": "Outward – enlarge enclosed area",
   "Kontur {n} · Quellobjekte {ids}": "Contour {n} · source objects {ids}",
   "Abstand: 0,001 bis 20 mm; Verbindungstoleranz: 0 bis 0,5 mm.": "Distance: 0.001 to 20 mm; joining tolerance: 0 to 0.5 mm.",
-  "Konturen auf der Arbeitsfläche anklicken oder unten wählen. Grau: Quelle. Türkis gestrichelt: Versatz. Jede Teilkontur bleibt bei ihrem ursprünglichen Objekt und ihrer Gruppe.": "Click contours on the workspace or select them below. Grey: source. Dashed turquoise: offset. Each subpath stays with its original object and group.",
   "Dauerhaft festschreiben (destruktiv)": "Bake permanently (destructive)",
   "Abstand und Richtung gelten für alle gewählten Konturen. Toleranzänderungen verwerfen die noch nicht angewandte Auswahl. Layer-Kerf und seine bisherige Ausgabesemantik bleiben unverändert.": "Distance and direction apply to all selected contours. Changing tolerance discards the unapplied selection. Layer kerf and its existing output semantics remain unchanged.",
   "Alle lokalen Versätze entfernen": "Remove all local offsets",
@@ -6316,5 +6315,6 @@
   "Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.": "The target contour is blocked with these settings even on its own.",
   "Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.": "The target contour is valid on its own. The current selection is unchanged.",
   "Zielkontur einzeln prüfen": "Check target contour separately",
-  "Zielkontur abwählen": "Deselect target contour"
+  "Zielkontur abwählen": "Deselect target contour",
+  "Die Korrektursuche ist fehlgeschlagen: {reason}": "The correction search failed: {reason}"
 }

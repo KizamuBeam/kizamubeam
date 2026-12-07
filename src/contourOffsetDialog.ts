@@ -72,6 +72,26 @@ export function openContourOffsetDialog(ed: Editor): void {
       onclick: () => { arcIndex = 1 - arcIndex; showInterval(); } }, t('Anderen Bogen wählen'));
     const acceptInterval = h('button', { id: 'contour-offset-add-exclusion', class: 'btn', disabled: true,
       onclick: () => commitInterval() }, t('Roten Bereich übernehmen'));
+    const checkTarget = h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (!topologyValid || !editableTarget()) return;
+      const key = editingTarget;
+      const only = new Map([[key, amounts.get(key) ?? selectedAmount()]]);
+      try {
+        const r = offsetResults(session.sources, session.plan, only, session.tolerance, new Set(), exclusions, assemblyOwners);
+        const result = assessOffsetOutput(session.sources, r.recipes, r.preview, session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer)));
+        if (result.unsafe.length) throw new Error(result.findings.map(issue => issue.msg).join(' ') || t('Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.'));
+        individualFailures.delete(key);
+        info.textContent = t('Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.');
+      } catch (error) {
+        const reason = exclusionFailure(error);
+        individualFailures.set(key, reason);
+        info.textContent = reason;
+      }
+      list();
+    } }, t('Zielkontur einzeln prüfen'));
+    const deselectTarget = h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (amounts.delete(editingTarget)) { resetInterval(); refresh(); }
+    } }, t('Zielkontur abwählen'));
     const remainderChoices = h('div', { id: 'contour-offset-remainders', class: 'outline-choices' });
     const repairChoices = h('div', { class: 'note' });
     const info = h('p', { class: 'note', role: 'status', 'aria-live': 'polite' });
@@ -271,7 +291,9 @@ export function openContourOffsetDialog(ed: Editor): void {
           toggle(i);
         } });
         const ids = [...new Set(c.members.map(m => session.sources[m.owner].id))].join(', ');
-        const problem = c.blocked ?? individualFailures.get(c.key) ?? (!valid && amounts.size === 1 && amounts.has(c.key) ? requestError : '');
+        // requestError is global (input range, assembly, topology, whole-selection geometry) and no
+        // thrown error carries contour identity; rows must not look like the defective element.
+        const problem = c.blocked ?? individualFailures.get(c.key) ?? '';
         const pending = !valid && amounts.has(c.key) && !problem;
         const reveal = () => { preview.hover = i; preview.problemPoint = c.blockedAt; ed.redraw(); };
         const clear = (event: Event) => {
@@ -310,6 +332,8 @@ export function openContourOffsetDialog(ed: Editor): void {
       manufacturingWarnings = false;
       openSourceWarnings = false;
       listTargets();
+      checkTarget.disabled = !editableTarget();
+      deselectTarget.disabled = !amounts.has(editingTarget);
       targetSource.hidden = sourceLabel.hidden = advancedHint.hidden = mode.value !== 'endpoints';
       swapArc.hidden = acceptInterval.hidden = cancelEndpoint.hidden = mode.value !== 'endpoints';
       targetSection.hidden = sectionHint.hidden = sectionLabel.hidden = mode.value !== 'exclude';
@@ -366,6 +390,7 @@ export function openContourOffsetDialog(ed: Editor): void {
               // Bound the optional work and never remove protected or longer source geometry.
               const trials = short.map(part => [part]);
               if (short.length > 1 && short.length <= 3) trials.push(short);
+              let failure = '';
               for (const parts of trials) {
                 const proposed = new Set([...removals, ...parts.map(part => part.key)]);
                 try {
@@ -377,9 +402,12 @@ export function openContourOffsetDialog(ed: Editor): void {
                       onfocus: () => inspect(true), onblur: () => inspect(false), onclick: () => { for (const part of parts) removals.add(part.key); refresh(); } }, t('Vorgeschlagene Reststücke zur Entfernung markieren')));
                   inspect(true);
                   return;
-                } catch { /* Rejected trial; leave the pending edits untouched. */ }
+                } catch (error) { failure = exclusionFailure(error); /* Rejected trial; leave the pending edits untouched. */ }
               }
-              repairChoices.append(h('p', {}, t('Keine geprüfte Korrektur mit kurzen Reststücken gefunden.')));
+              // A genuine trial error is not a definitive "nothing found" result.
+              repairChoices.append(h('p', {}, failure
+                ? t('Die Korrektursuche ist fehlgeschlagen: {reason}', { reason: failure })
+                : t('Keine geprüfte Korrektur mit kurzen Reststücken gefunden.')));
             } }, t('Korrektur für kurze Reststücke suchen')));
           }
         }
@@ -440,7 +468,9 @@ export function openContourOffsetDialog(ed: Editor): void {
       } catch (error) {
         topologyValid = false; topologyError = error instanceof Error ? error.message : String(error);
         valid = false; apply.disabled = true;
-        requestError = topologyError;
+        // Announce the reason exactly once, via info below; requestStatus must not repeat it.
+        requestError = '';
+        checkTarget.disabled = true;
         outputFindings = []; preview.problem = []; individualFailures.clear();
         updateRequestStatus();
         list();
@@ -460,26 +490,7 @@ export function openContourOffsetDialog(ed: Editor): void {
       sectionHint,
       advancedHint,
       h('label', { for: targetContour.id }, t('Zielkontur für Ausnahme')), targetContour,
-      h('button', { type: 'button', class: 'btn', onclick: () => {
-        if (!topologyValid || !editableTarget()) return;
-        const key = editingTarget;
-        const only = new Map([[key, amounts.get(key) ?? selectedAmount()]]);
-        try {
-          const r = offsetResults(session.sources, session.plan, only, session.tolerance, new Set(), exclusions, assemblyOwners);
-          const result = assessOffsetOutput(session.sources, r.recipes, r.preview, session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer)));
-          if (result.unsafe.length) throw new Error(result.findings.map(issue => issue.msg).join(' ') || t('Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.'));
-          individualFailures.delete(key);
-          info.textContent = t('Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.');
-        } catch (error) {
-          const reason = exclusionFailure(error);
-          individualFailures.set(key, reason);
-          info.textContent = reason;
-        }
-        list();
-      } }, t('Zielkontur einzeln prüfen')),
-      h('button', { type: 'button', class: 'btn', onclick: () => {
-        if (amounts.delete(editingTarget)) { resetInterval(); refresh(); }
-      } }, t('Zielkontur abwählen')),
+      checkTarget, deselectTarget,
       assemblyControls,
       sourceLabel, targetSource,
       sectionLabel, targetSection,
