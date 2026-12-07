@@ -1,6 +1,6 @@
 // Kleine DOM-Helfer für die Oberfläche: Elemente bauen, Zahlenfelder mit Formeln.
 import { ICONS } from './icons';
-import { displayUnit, fmtLen, fromUnit, onDisplaySpeedUnit, onDisplayUnit, speedFromDisplay, speedToDisplay, speedUnitLabel, unitMm, withUnit } from './units';
+import { clampSpeed, displaySpeedUnit, displayUnit, fmtLen, fromUnit, onDisplaySpeedUnit, onDisplayUnit, speedFromDisplay, speedToDisplay, speedUnitLabel, unitMm, withUnit } from './units';
 
 /** Reine Positions-Math für Fenster-Ziehen (testbar ohne DOM): Startversatz + Cursor → im Viewport geklemmt. */
 export function cadWindowMove(base: { x: number; y: number }, from: { x: number; y: number }, to: { x: number; y: number }, view: { w: number; h: number }): { x: number; y: number } {
@@ -212,10 +212,18 @@ onDisplaySpeedUnit(() => {
 });
 
 export function speedInput(cls: string, get: () => number, onCommit: (mmPerMin: number) => void, title: string, rowLabel?: HTMLElement) {
-  const el = numInput(cls, onCommit, `${title} (${speedUnitLabel()})`, undefined, { speed: true });
+  let refresh = (_force = false) => {};
+  const commit = (v: number) => {
+    const bounded = clampSpeed(v, displaySpeedUnit());
+    if (bounded !== null) {
+      onCommit(bounded);
+      refresh(true);
+    }
+  };
+  const el = numInput(cls, commit, `${title} (${speedUnitLabel()})`, undefined, { speed: true });
   el.dataset.speedTitle = title;
-  const refresh = () => {
-    if (document.activeElement !== el) el.value = f2(speedToDisplay(get()));
+  refresh = (force = false) => {
+    if (force || document.activeElement !== el) el.value = String(speedToDisplay(get()));
     const label = `${title} (${speedUnitLabel()})`;
     el.title = label;
     el.dataset.title = label;

@@ -63,6 +63,13 @@ assert.equal(units.displaySpeedUnit(), 'mm/min');
 assert.equal(units.speedToDisplay(1200), 1200);
 assert.equal(units.speedToDisplay(1234), 1234);
 assert.equal(units.speedFromDisplay(20, 'mm/s'), 1200);
+for (const unit of ['mm/min', 'mm/s'] as const) {
+  const minMmPerMin = unit === 'mm/s' ? 60 : 1;
+  assert.equal(units.clampSpeed(units.speedFromDisplay(0, unit), unit), minMmPerMin, `${unit}: zero clamps to minimum`);
+  assert.equal(units.clampSpeed(units.speedFromDisplay(-2, unit), unit), minMmPerMin, `${unit}: negative clamps to minimum`);
+  assert.equal(units.clampSpeed(units.speedFromDisplay(Number.POSITIVE_INFINITY, unit), unit), null, `${unit}: positive infinity is rejected`);
+  assert.equal(units.clampSpeed(units.speedFromDisplay(Number.NEGATIVE_INFINITY, unit), unit), null, `${unit}: negative infinity is rejected`);
+}
 seen = [];
 const stopSpeed = units.onDisplaySpeedUnit((u) => seen.push(u));
 units.setDisplaySpeedUnit('mm/s');

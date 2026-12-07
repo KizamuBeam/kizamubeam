@@ -51,8 +51,17 @@ export function onDisplaySpeedUnit(f: (u: DisplaySpeedUnit) => void) {
 
 export const speedFromDisplay = (v: number, u: DisplaySpeedUnit = speedUnit) => u === 'mm/s' ? v * 60 : v;
 /** Display feed rate as a rounded whole number in the selected unit. */
-export const speedToDisplay = (v: number, u: DisplaySpeedUnit = speedUnit) => Math.round(u === 'mm/s' ? v / 60 : v);
+export const speedToDisplay = (v: number, u: DisplaySpeedUnit = speedUnit) => {
+  const shown = Math.round(u === 'mm/s' ? v / 60 : v);
+  return u === 'mm/s' && v > 0 ? Math.max(1, shown) : shown;
+};
 export const speedUnitLabel = (u: DisplaySpeedUnit = speedUnit) => u;
+
+/** Keep user-entered feed rates within the range accepted by layer and machine settings. */
+export function clampSpeed(mmPerMin: number, unit: DisplaySpeedUnit = speedUnit): number | null {
+  if (!Number.isFinite(mmPerMin)) return null;
+  return Math.max(speedFromDisplay(1, unit), Math.min(100000, mmPerMin));
+}
 
 /** Switch the display unit, remember it and tell every listener */
 export function setDisplayUnit(u: DisplayUnit) {

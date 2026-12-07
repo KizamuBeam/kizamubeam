@@ -14,8 +14,8 @@ import { onMeshReady } from './model3d/store';
 import { onImageResourceReady } from './plugins/imageResource';
 import { assetImage, displayCanvas, onImageReady } from './images';
 import { openFontManager } from './fontManager';
-import { $, evalExpr, h, numInput } from './dom';
-import { displayUnit, displaySpeedUnit, fmtLen, setDisplayUnit, toUnit, unitLabel, speedFromDisplay, speedToDisplay, onDisplaySpeedUnit } from './units';
+import { $, evalExpr, h, numInput, speedInput } from './dom';
+import { displayUnit, displaySpeedUnit, fmtLen, setDisplayUnit, toUnit, unitLabel, speedToDisplay, onDisplaySpeedUnit } from './units';
 import { isTauri } from './machine';
 import { openCircularArrayDialog, openGridArrayDialog } from './arrayDialogs';
 import { openNestDialog } from './nestDialog';
@@ -1260,16 +1260,12 @@ function buildLayers(ed: Editor) {
     const name = h('input', { type: 'text', value: L.name, onchange: (e: Event) => ed.updateLayer(a, { name: (e.target as HTMLInputElement).value }) });
     const head = [h('label', {}, h('span', { class: 'swatch', style: `background:${PALETTE[a]}` }, layerLabel(a)), ' ', t('Name')), name];
     const num = (key: 'speed' | 'power' | 'minPower' | 'passes' | 'interval', min: number, max: number, int = false) => {
+      if (key === 'speed') return speedInput('', () => ed.layer(a).speed, (v) => ed.updateLayer(a, { speed: v }), t('Geschwindigkeit'));
       const el = numInput('', (v) => {
         const c = Math.max(min, Math.min(max, int ? Math.round(v) : v));
-        ed.updateLayer(a, { [key]: key === 'speed' ? speedFromDisplay(c) : c } as Partial<Layer>);
+        ed.updateLayer(a, { [key]: c } as Partial<Layer>);
       });
-      el.value = key === 'speed' ? String(speedToDisplay(L.speed)) : String(L[key]);
-      if (key === 'speed') {
-        el.dataset.speedTitle = t('Geschwindigkeit');
-        el.title = `${t('Geschwindigkeit')} (${displaySpeedUnit()})`;
-        el.setAttribute('aria-label', el.title);
-      }
+      el.value = String(L[key]);
       return el;
     };
     root.append(
