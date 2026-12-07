@@ -6059,9 +6059,11 @@ input.jig-count {
 .outline-island-row:is(:hover, :focus-within) { background: var(--accent-soft); }
 .outline-case-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .86em; }
 .outline-case-legend span { border-inline-start: 3px solid; padding-inline-start: 5px; }
-.outline-island-approximate, .outline-case-legend .outline-island-approximate { border-inline-start-color: #b88aff; }
+/* Näherung zuletzt deklariert: eine angenäherte, gewählte Insel behält den lila Indikator
+   (Canvas: lila gestrichelte Näherung liegt über der gelben Auswahl). */
 .outline-island-blocked, .outline-case-legend .outline-island-blocked { border-inline-start-color: #ff5473; }
 .outline-island-selected, .outline-case-legend .outline-island-selected { border-inline-start-color: #ffdb59; }
+.outline-island-approximate, .outline-case-legend .outline-island-approximate { border-inline-start-color: #b88aff; }
 .outline-case-legend .outline-case-output { border-inline-start-color: #0d9488; }
 .outline-case-legend .outline-case-joins { border-inline-start-color: #c77414; }
 .outline-choices { max-height: 140px; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; }
