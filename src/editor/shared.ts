@@ -140,3 +140,4 @@ export const TOOL_HINTS: Record<Tool, string> = {
 
 /** Hinweis, solange das Objekt-Lasso per Drehrichtung (CCW) als Berührungs-Lasso läuft. */
 export const LASSO_TOUCH_HINT = t('Lasso (Berührung, gegen den Uhrzeigersinn): Berühren genügt zum Auswählen. Im Uhrzeigersinn kehrt zum Umschließen zurück. Shift ergänzt, Ctrl schaltet um, Shift+Ctrl entfernt. Esc bricht ab.');
+

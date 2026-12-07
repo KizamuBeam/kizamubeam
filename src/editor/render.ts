@@ -887,9 +887,9 @@ export class EditorRender {
       ctx.restore();
     }
 
-    // Verlängern: Vorschau bis zum Kandidaten grün, Zielpunkt markieren.
-    // Ohne Ziel: volle Reichweite gestrichelt/gedämpft; alle Kandidaten als
-    // Punkte, der aktive eingekreist — Tab-Optionen werden sichtbar.
+    // Verlängern: bei Ziel grüne Vorschau bis zum aktiven Kandidaten, alle
+    // Kandidaten als Punkte, der aktive mit größerem Kreis; ohne Ziel (path
+    // leer) wird nichts gezeichnet — den Zustand meldet der Hint.
     if (this.tool === 'extend' && this.extendHover && this.extendHover.path.length > 1) {
       const h = this.extendHover;
       const cand = h.cands[h.cand];

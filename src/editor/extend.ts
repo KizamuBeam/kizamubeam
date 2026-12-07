@@ -256,7 +256,7 @@ export class EditorExtend {
   }
 
   /** Modus umschalten (M): tangentialer Strahl oder Bogenfortsetzung */
-  toggleExtendMode(this: Editor, realOnly = false): boolean {
+  toggleExtendMode(this: Editor): boolean {
     if (this.tool !== 'extend') return false;
     this.extendMode = this.extendMode === 'tangent' ? 'arc' : 'tangent';
     const h = this.extendHover;
@@ -264,7 +264,7 @@ export class EditorExtend {
     if (h && sp && !sp.closed && sp.nodes.length >= 2) {
       h.mode = this.extendMode;
       const { pts, cum } = buildExt(sp, h.atStart, h.mode);
-      const cands = this.extendCands(h.obj, h.sub, h.atStart, pts, cum, { realOnly });
+      const cands = this.extendCands(h.obj, h.sub, h.atStart, pts, cum);
       h.cands = cands;
       h.cand = 0;
       h.path = cands.length ? cutPoly(pts, cum, cands[0].dist) : [];
