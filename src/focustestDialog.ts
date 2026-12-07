@@ -1,7 +1,7 @@
 // Dialog „Fokustest“: Rampe (schräges Material, für jeden Laser) oder Z-Reihe (motorische Z-Achse).
 // Vorschau, Rahmen, G-Code und Start laufen wie beim Materialtest über ein eigenes Testdokument.
 import type { Editor } from './editor';
-import { h, numInput } from './dom';
+import { h, numInput, speedInput } from './dom';
 import { device, frameJob, JobSource, openPreview, saveGCode, startJob } from './laser';
 import { machine } from './machine';
 import { FIRMWARES, rotaryOn } from './gcode';
@@ -10,6 +10,7 @@ import {
   buildFocusDoc, cleanFocusOptions, FocusOptions, MAX_Z_LINES, rampHeight, rampResult, rampTicks, signed, zMoveFor, zResult, zValues,
 } from './focustest';
 import { dec, t } from './i18n';
+import { displaySpeedUnit } from './units';
 
 const KEY = 'kizamubeam.focustest';
 
@@ -47,6 +48,7 @@ export function openFocusTestDialog(ed: Editor) {
     el.value = String(get());
     return el;
   };
+  const speed = (get: () => number, set: (v: number) => void) => speedInput('', get, set, t('Geschwindigkeit'));
   const row = (label: string, el: HTMLElement, title?: string) => [h('label', { title }, label), el];
   const check = (label: string, get: () => boolean, set: (v: boolean) => void, rerender = false) =>
     h('span', { class: 'checks' }, h('label', { class: 'check' },
@@ -69,7 +71,7 @@ export function openFocusTestDialog(ed: Editor) {
         h('option', { value: 'z', selected: o.method === 'z' }, t('Z-Reihe (motorische Z-Achse)')),
       )),
       h('div', { class: 'form-title sub' }, t('Laser')),
-      ...row(t('Geschwindigkeit (mm/min)'), num(() => o.speed, (v) => (o.speed = v), 1, 100000)),
+      ...row(`${t('Geschwindigkeit')} (${displaySpeedUnit()})`, speed(() => o.speed, (v) => (o.speed = v))),
       ...row(t('Leistung (%)'), num(() => o.power, (v) => (o.power = v), 0, 100, false, t('So wenig, dass die Linie gerade sichtbar markiert: Dann fällt der Unterschied zwischen scharf und unscharf am meisten auf.'))),
       check(t('Air Assist'), () => o.air, (v) => (o.air = v)),
       ...(o.method === 'ramp'
@@ -95,7 +97,7 @@ export function openFocusTestDialog(ed: Editor) {
       ...(o.labels
         ? [
             ...row(t('Schrifthöhe (mm)'), num(() => o.labelSize, (v) => (o.labelSize = v), 0.5, 50)),
-            ...row(t('Geschwindigkeit (mm/min)'), num(() => o.labelSpeed, (v) => (o.labelSpeed = v), 1, 100000)),
+            ...row(`${t('Geschwindigkeit')} (${displaySpeedUnit()})`, speed(() => o.labelSpeed, (v) => (o.labelSpeed = v))),
             ...row(t('Leistung (%)'), num(() => o.labelPower, (v) => (o.labelPower = v), 0, 100)),
           ]
         : []),

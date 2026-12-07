@@ -14,8 +14,8 @@ import { onMeshReady } from './model3d/store';
 import { onImageResourceReady } from './plugins/imageResource';
 import { assetImage, displayCanvas, onImageReady } from './images';
 import { openFontManager } from './fontManager';
-import { $, evalExpr, h, numInput } from './dom';
-import { displayUnit, fmtLen, setDisplayUnit, toUnit, unitLabel } from './units';
+import { $, evalExpr, h, numInput, speedInput } from './dom';
+import { displayUnit, displaySpeedUnit, fmtLen, setDisplayUnit, toUnit, unitLabel, speedToDisplay, onDisplaySpeedUnit } from './units';
 import { isTauri } from './machine';
 import { openCircularArrayDialog, openGridArrayDialog } from './arrayDialogs';
 import { openNestDialog } from './nestDialog';
@@ -1221,7 +1221,7 @@ function buildLayers(ed: Editor) {
           h('td', {}, h('span', { class: 'swatch', style: `background:${PALETTE[i]}` }, layerLabel(i))),
           h('td', {}, L.name),
           h('td', {}, mode),
-          h('td', {}, String(L.speed)),
+          h('td', {}, `${speedToDisplay(L.speed)} ${displaySpeedUnit()}`),
           h('td', {}, `${L.power}%`),
           h('td', {}, air),
           h('td', {}, out),
@@ -1260,6 +1260,7 @@ function buildLayers(ed: Editor) {
     const name = h('input', { type: 'text', value: L.name, onchange: (e: Event) => ed.updateLayer(a, { name: (e.target as HTMLInputElement).value }) });
     const head = [h('label', {}, h('span', { class: 'swatch', style: `background:${PALETTE[a]}` }, layerLabel(a)), ' ', t('Name')), name];
     const num = (key: 'speed' | 'power' | 'minPower' | 'passes' | 'interval', min: number, max: number, int = false) => {
+      if (key === 'speed') return speedInput('', () => ed.layer(a).speed, (v) => ed.updateLayer(a, { speed: v }), t('Geschwindigkeit'));
       const el = numInput('', (v) => {
         const c = Math.max(min, Math.min(max, int ? Math.round(v) : v));
         ed.updateLayer(a, { [key]: c } as Partial<Layer>);
@@ -1272,7 +1273,7 @@ function buildLayers(ed: Editor) {
         'div',
         { class: 'form' },
         ...head,
-        h('label', {}, t('Geschwindigkeit (mm/min)')), num('speed', 1, 100000),
+        h('label', {}, `${t('Geschwindigkeit')} (${displaySpeedUnit()})`), num('speed', 1, 100000),
         h('label', {}, t('Max. Leistung (%)')), num('power', 0, 100),
         h('label', {}, t('Min. Leistung (%)')), num('minPower', 0, 100),
         h('label', {}, t('Durchgänge')), num('passes', 1, 100, true),
@@ -1290,6 +1291,7 @@ function buildLayers(ed: Editor) {
     if (ap.img) root.append(h('div', { class: 'layer-tools' }, h('button', { onclick: () => openAdjustDialog(ed, a) }, t('Bild anpassen …'))));
     if (ap.vec) root.append(h('div', { class: 'note' }, layerSummary(L)));
   };
+  onDisplaySpeedUnit(() => schedule());
   ed.on((w) => (w === 'doc' || w === 'sel') && schedule());
   let pending = false;
   // Während eines Ziehvorgangs nicht bei jeder Bewegung neu aufbauen

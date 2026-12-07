@@ -27,7 +27,7 @@ import { openFontManager } from '../fontManager';
 import { agentLevels, agentSettings, configureAgent, openAgentDialog } from '../agentui';
 import { configureHost, hostSettings, openRemoteHostDialog } from '../remoteHost';
 import { registerSettingsSection } from './registry';
-import { displayUnit, type DisplayUnit, setDisplayUnit } from '../units';
+import { displayUnit, type DisplayUnit, displaySpeedUnit, type DisplaySpeedUnit, setDisplaySpeedUnit, setDisplayUnit } from '../units';
 import { shortcutEditor, type ShortcutCommand } from '../shortcutsSettings';
 import type { SvgDpi } from '../importers';
 import { typographySettingsFields } from './typography';
@@ -75,6 +75,13 @@ export function registerCoreSettings(ed: Editor, hooks: CoreSettingsHooks) {
         hint: t('Positionen, Größen, Lineale und Maße in Millimetern oder Zoll anzeigen. Projekte und Maschine rechnen weiter in Millimetern; Eingaben ohne Einheit gelten in der angezeigten Einheit.'),
         options: () => [['mm', t('Millimeter')], ['in', t('Zoll')]],
         get: () => displayUnit(), set: (v) => setDisplayUnit(v as DisplayUnit),
+      },
+      {
+        kind: 'select', id: 'general.displaySpeedUnit', label: t('Geschwindigkeitseinheit'), def: 'mm/min',
+        keywords: 'Geschwindigkeit Vorschub Feedrate mm/min mm/s Sekunden Minute',
+        hint: t('Geschwindigkeiten als Millimeter pro Minute oder Millimeter pro Sekunde anzeigen und eingeben. Gespeicherte Werte bleiben in mm/min.'),
+        options: () => [['mm/min', 'mm/min'], ['mm/s', 'mm/s']],
+        get: () => displaySpeedUnit(), set: (v) => setDisplaySpeedUnit(v as DisplaySpeedUnit),
       },
       {
         kind: 'toggle', id: 'general.spellEnabled', group: t('Rechtschreibprüfung'), label: t('Beim Tippen im Texteditor prüfen'), def: true,

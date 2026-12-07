@@ -1,6 +1,6 @@
 // Kleine DOM-Helfer für die Oberfläche: Elemente bauen, Zahlenfelder mit Formeln.
 import { ICONS } from './icons';
-import { displayUnit, fmtLen, fromUnit, onDisplayUnit, unitMm, withUnit } from './units';
+import { clampSpeed, displaySpeedUnit, displayUnit, fmtLen, fromUnit, onDisplaySpeedUnit, onDisplayUnit, speedFromDisplay, speedToDisplay, speedUnitLabel, unitMm, withUnit } from './units';
 
 /** Reine Positions-Math für Fenster-Ziehen (testbar ohne DOM): Startversatz + Cursor → im Viewport geklemmt. */
 export function cadWindowMove(base: { x: number; y: number }, from: { x: number; y: number }, to: { x: number; y: number }, view: { w: number; h: number }): { x: number; y: number } {
@@ -137,13 +137,17 @@ export const f2 = (v: number) => (Math.round(v * 1000) / 1000).toFixed(Math.abs(
  * opts.length: the field holds a length. Numbers without unit count in the display unit (mm or inch),
  * onCommit always gets mm, "mm" in the title follows the display unit; fill it with fmtLen().
  */
-export function numInput(cls: string, onCommit: (v: number) => void, title?: string, onFormula?: (src: string) => boolean, opts: { length?: boolean } = {}) {
+export function numInput(cls: string, onCommit: (v: number) => void, title?: string, onFormula?: (src: string) => boolean, opts: { length?: boolean; speed?: boolean } = {}) {
   const el = h('input', { type: 'text', class: cls, title: opts.length && title ? withUnit(title) : title }) as HTMLInputElement;
   if (opts.length) {
     el.dataset.len = '1';
     if (title) el.dataset.lenTitle = title;
   }
-  const parse = (src: string) => (opts.length ? evalExpr(src, unitMm()) : evalExpr(src));
+  const parse = (src: string) => {
+    const v = evalExpr(src);
+    if (v === null) return null;
+    return opts.length ? evalExpr(src, unitMm()) : opts.speed ? speedFromDisplay(v) : v;
+  };
   let before = '';
   el.addEventListener('focus', () => {
     before = el.value;
@@ -192,6 +196,44 @@ onDisplayUnit(() => {
     } else el.title = title;
   });
 });
+
+/** Refresh speed field labels when the displayed feed-rate unit changes. */
+onDisplaySpeedUnit(() => {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll<HTMLElement>('[data-speed-title]').forEach((el) => {
+    const base = el.dataset.speedTitle!;
+    const label = `${base} (${speedUnitLabel()})`;
+    if (el.dataset.title !== undefined) {
+      const extra = el.title.startsWith(el.dataset.title) ? el.title.slice(el.dataset.title.length) : '';
+      el.dataset.title = label;
+      el.title = label + extra;
+    } else el.title = label;
+  });
+});
+
+export function speedInput(cls: string, get: () => number, onCommit: (mmPerMin: number) => void, title: string, rowLabel?: HTMLElement) {
+  let refresh = (_force = false) => {};
+  const commit = (v: number) => {
+    const bounded = clampSpeed(v, displaySpeedUnit());
+    if (bounded !== null) {
+      onCommit(bounded);
+      refresh(true);
+    }
+  };
+  const el = numInput(cls, commit, `${title} (${speedUnitLabel()})`, undefined, { speed: true });
+  el.dataset.speedTitle = title;
+  refresh = (force = false) => {
+    if (force || document.activeElement !== el) el.value = String(speedToDisplay(get()));
+    const label = `${title} (${speedUnitLabel()})`;
+    el.title = label;
+    el.dataset.title = label;
+    el.setAttribute('aria-label', label);
+    if (rowLabel) rowLabel.textContent = label;
+  };
+  onDisplaySpeedUnit(() => refresh());
+  refresh();
+  return el;
+}
 
 export const setVal = (el: HTMLInputElement, v: string) => {
   if (document.activeElement !== el) el.value = v;

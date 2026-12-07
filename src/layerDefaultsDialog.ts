@@ -2,7 +2,7 @@
 // Fenster Schnitte / Layer und aus den Einstellungen. Bearbeitet wird eine Kopie; gespeichert wird nur, wenn sich etwas
 // geändert hat (ohne gespeicherte Vorgaben bleibt alles wie bisher, siehe layerCategories.ts).
 import type { Editor } from './editor';
-import { h, numInput, showDialog } from './dom';
+import { h, numInput, showDialog, speedInput } from './dom';
 import { t } from './i18n';
 import { defaultLayer, defaultSubLayer, Layer, LAYER_TYPES, LayerType, layerLabel, layerTypeName, normalizeLayer, PALETTE } from './model';
 import {
@@ -22,6 +22,7 @@ import {
   standardCategoryId,
 } from './layerCategories';
 import { entryLabel, library, settingsSummary } from './materials';
+import { displaySpeedUnit } from './units';
 
 type ModeChoice = 'line' | 'fill' | 'fill-line';
 
@@ -53,6 +54,7 @@ export function openLayerDefaultsDialog(ed: Editor) {
     if (label) el.setAttribute('aria-label', label);
     return el;
   };
+  const speed = (get: () => number, set: (v: number) => void, label: string) => speedInput('', get, (v) => { set(v); renderSummary(); }, label);
   const row = (label: string, el: HTMLElement) => {
     if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', label);
     return [h('label', {}, label), el];
@@ -219,7 +221,7 @@ export function openLayerDefaultsDialog(ed: Editor) {
       })),
       ...row(t('Art'), typeSel),
       ...row(t('Modus'), modeSel),
-      ...row(t('Geschwindigkeit (mm/min)'), num(() => s.speed, (v) => (s.speed = v), 1, 100000)),
+      ...row(`${t('Geschwindigkeit')} (${displaySpeedUnit()})`, speed(() => s.speed, (v) => (s.speed = v), t('Geschwindigkeit'))),
       ...row(t('Max. Leistung (%)'), num(() => s.power, (v) => (s.power = v), 0, 100)),
       ...row(t('Min. Leistung (%)'), num(() => s.minPower, (v) => (s.minPower = v), 0, 100)),
       ...row(t('Durchgänge'), num(() => s.passes, (v) => (s.passes = v), 1, 100, true)),
@@ -229,7 +231,7 @@ export function openLayerDefaultsDialog(ed: Editor) {
       ...(sub
         ? [
             h('div', { class: 'form-title' }, t('Linie (Sub-Layer)')),
-            ...row(t('Geschwindigkeit (mm/min)'), num(() => sub.speed, (v) => (sub.speed = v), 1, 100000, false, t('Linie: Geschwindigkeit (mm/min)'))),
+            ...row(`${t('Linie: Geschwindigkeit')} (${displaySpeedUnit()})`, speed(() => sub.speed, (v) => (sub.speed = v), t('Linie: Geschwindigkeit'))),
             ...row(t('Max. Leistung (%)'), num(() => sub.power, (v) => (sub.power = v), 0, 100, false, t('Linie: Max. Leistung (%)'))),
             ...row(t('Durchgänge'), num(() => sub.passes, (v) => (sub.passes = v), 1, 100, true, t('Linie: Durchgänge'))),
           ]

@@ -5405,7 +5405,6 @@
   "Aus der Bibliothek …": "Depuis la bibliothèque…",
   "Bibliothek ist leer": "La bibliothèque est vide",
   "Linie (Sub-Layer)": "Ligne (sous-calque)",
-  "Linie: Geschwindigkeit (mm/min)": "Ligne : vitesse (mm/min)",
   "Linie: Max. Leistung (%)": "Ligne : puissance max. (%)",
   "Linie: Durchgänge": "Ligne : passages",
   "Eingebaute Kategorie: lässt sich zurücksetzen, aber nicht löschen.": "Catégorie intégrée : elle peut être réinitialisée, mais pas supprimée.",
@@ -6206,5 +6205,9 @@
   "Platte hinzufügen": "Ajouter une plaque",
   "Keine weiteren geeigneten Objekte": "Aucun autre objet adapté",
   "Platte entfernen": "Retirer la plaque",
-  "Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.": "Les contrôleurs Ruida conservent eux-mêmes la puissance, les fins de course et les pas par mm. Ces valeurs se modifient sur le panneau de la machine ou avec le logiciel du fabricant ; ici, KizamuBeam lit seulement la zone de travail."
+  "Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.": "Les contrôleurs Ruida conservent eux-mêmes la puissance, les fins de course et les pas par mm. Ces valeurs se modifient sur le panneau de la machine ou avec le logiciel du fabricant ; ici, KizamuBeam lit seulement la zone de travail.",
+  "Geschwindigkeitseinheit": "Unité de vitesse",
+  "Geschwindigkeiten als Millimeter pro Minute oder Millimeter pro Sekunde anzeigen und eingeben. Gespeicherte Werte bleiben in mm/min.": "Afficher et saisir les vitesses en millimètres par minute ou par seconde. Les valeurs enregistrées restent en mm/min.",
+  "Geschwindigkeit": "Vitesse",
+  "Linie: Geschwindigkeit": "Vitesse de ligne"
 }

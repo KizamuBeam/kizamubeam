@@ -175,6 +175,7 @@ await test('Geräte schreiben: Verbindung und gewähltes Gerät bleiben', async 
 await test('Export und Import einer Datei', async () => {
   store.clear();
   store.setItem('kizamubeam.theme', 'dark');
+  store.setItem('kizamubeam.displaySpeedUnit', 'mm/s');
   store.setItem('kizamubeam.gen.gear', '{"teeth":20}');
   store.setItem('kizamubeam.autosave', '{"doc":1}');
   store.setItem('kizamubeam.layout', '{"v":1}');
@@ -183,10 +184,10 @@ await test('Export und Import einer Datei', async () => {
   store.setItem('kizamubeam.templates', JSON.stringify({ 'Schild.kzt': '{"x":1}' }));
   const text = await sync.exportBundle(['settings', 'materials', 'templates', 'ui']);
   const b = parseBundle(text);
-  assert.deepEqual(b.sections.settings, { 'kizamubeam.theme': 'dark', 'kizamubeam.gen.gear': '{"teeth":20}' });
+  assert.deepEqual(b.sections.settings, { 'kizamubeam.theme': 'dark', 'kizamubeam.displaySpeedUnit': 'mm/s', 'kizamubeam.gen.gear': '{"teeth":20}' });
   assert.equal('camera' in b.sections, false);
   assert.ok(!text.includes('autosave'));
-  assert.deepEqual(sync.bundleCounts(b), { settings: 2, materials: 1, templates: 1, ui: 1 });
+  assert.deepEqual(sync.bundleCounts(b), { settings: 3, materials: 1, templates: 1, ui: 1 });
 
   // Auf einem anderen Rechner: zusammenführen behält eigene Einträge
   store.clear();

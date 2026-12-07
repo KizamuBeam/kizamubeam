@@ -5405,7 +5405,6 @@
   "Aus der Bibliothek …": "From library …",
   "Bibliothek ist leer": "Library is empty",
   "Linie (Sub-Layer)": "Line (sub-layer)",
-  "Linie: Geschwindigkeit (mm/min)": "Line: speed (mm/min)",
   "Linie: Max. Leistung (%)": "Line: max. power (%)",
   "Linie: Durchgänge": "Line: passes",
   "Eingebaute Kategorie: lässt sich zurücksetzen, aber nicht löschen.": "Built-in category: it can be reset but not deleted.",
@@ -6301,5 +6300,9 @@
   "Platte hinzufügen": "Adicionar placa",
   "Keine weiteren geeigneten Objekte": "Nenhum outro objeto adequado",
   "Platte entfernen": "Remover placa",
-  "Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.": "Os controladores Ruida guardam sozinhos a potência, as chaves de fim de curso e os passos por mm. Esses valores são alterados no painel da máquina ou com o software do fabricante; aqui o KizamuBeam lê apenas a área de trabalho."
+  "Ruida-Steuerungen speichern Leistung, Endschalter und Schritte je mm selbst. Diese Werte änderst du am Bedienfeld der Maschine oder mit der Software des Herstellers; KizamuBeam liest hier nur den Arbeitsbereich.": "Os controladores Ruida guardam sozinhos a potência, as chaves de fim de curso e os passos por mm. Esses valores são alterados no painel da máquina ou com o software do fabricante; aqui o KizamuBeam lê apenas a área de trabalho.",
+  "Geschwindigkeitseinheit": "Unidade de velocidade",
+  "Geschwindigkeiten als Millimeter pro Minute oder Millimeter pro Sekunde anzeigen und eingeben. Gespeicherte Werte bleiben in mm/min.": "Exiba e informe velocidades em milímetros por minuto ou por segundo. Os valores armazenados continuam em mm/min.",
+  "Geschwindigkeit": "Velocidade",
+  "Linie: Geschwindigkeit": "Velocidade da linha"
 }

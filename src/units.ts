@@ -2,8 +2,10 @@
 // only what the user sees and types in the numeric toolbar, rulers, status bar and canvas labels follows this choice.
 
 export type DisplayUnit = 'mm' | 'in';
+export type DisplaySpeedUnit = 'mm/min' | 'mm/s';
 
 const KEY = 'kizamubeam.displayUnit';
+const SPEED_KEY = 'kizamubeam.displaySpeedUnit';
 const MM: Record<DisplayUnit, number> = { mm: 1, in: 25.4 };
 
 function load(): DisplayUnit {
@@ -15,9 +17,51 @@ function load(): DisplayUnit {
 }
 
 let unit: DisplayUnit = load();
+function loadSpeedUnit(): DisplaySpeedUnit {
+  try {
+    return globalThis.localStorage?.getItem(SPEED_KEY) === 'mm/s' ? 'mm/s' : 'mm/min';
+  } catch {
+    return 'mm/min';
+  }
+}
+let speedUnit: DisplaySpeedUnit = loadSpeedUnit();
 const listeners = new Set<(u: DisplayUnit) => void>();
+const speedListeners = new Set<(u: DisplaySpeedUnit) => void>();
 
 export const displayUnit = (): DisplayUnit => unit;
+export const displaySpeedUnit = (): DisplaySpeedUnit => speedUnit;
+
+/** Switch the displayed feed-rate unit; speeds remain stored in mm/min. */
+export function setDisplaySpeedUnit(u: DisplaySpeedUnit) {
+  if (u !== 'mm/min' && u !== 'mm/s') return;
+  if (u === speedUnit) return;
+  speedUnit = u;
+  try {
+    globalThis.localStorage?.setItem(SPEED_KEY, u);
+  } catch {
+    /* storage unavailable: keep for this session */
+  }
+  speedListeners.forEach((f) => f(u));
+}
+
+export function onDisplaySpeedUnit(f: (u: DisplaySpeedUnit) => void) {
+  speedListeners.add(f);
+  return () => void speedListeners.delete(f);
+}
+
+export const speedFromDisplay = (v: number, u: DisplaySpeedUnit = speedUnit) => u === 'mm/s' ? v * 60 : v;
+/** Display feed rate as a rounded whole number in the selected unit. */
+export const speedToDisplay = (v: number, u: DisplaySpeedUnit = speedUnit) => {
+  const shown = Math.round(u === 'mm/s' ? v / 60 : v);
+  return u === 'mm/s' && v > 0 ? Math.max(1, shown) : shown;
+};
+export const speedUnitLabel = (u: DisplaySpeedUnit = speedUnit) => u;
+
+/** Keep user-entered feed rates within the range accepted by layer and machine settings. */
+export function clampSpeed(mmPerMin: number, unit: DisplaySpeedUnit = speedUnit): number | null {
+  if (!Number.isFinite(mmPerMin)) return null;
+  return Math.max(speedFromDisplay(1, unit), Math.min(100000, mmPerMin));
+}
 
 /** Switch the display unit, remember it and tell every listener */
 export function setDisplayUnit(u: DisplayUnit) {
