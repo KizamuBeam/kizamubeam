@@ -288,16 +288,49 @@ await test('Drehrichtung umkehren spiegelt um den Startpunkt', () => {
 await test('Rahmen mit Drehachse fährt zum Start zurück', () => {
   const d = rotDev({ kind: 'chuck', axis: 'A', objectDiam: 360 / Math.PI, perRev: 360 });
   const job = { ...jobOf(new Moves(0, 0)), bounds: { x0: 10, y0: 0, x1: 20, y1: 5 } };
-  const g = frameGCode(job, d, false)!;
+  const start = { x: 5, y: 6 };
+  const g = frameGCode(job, d, false, start)!.lines;
   assert.deepEqual(g.slice(0, 3), ['G21', 'G90', 'G92 A0']);
   assert.ok(g.includes('G1 X20 A0 S0 F3000'), g.join('\n'));
   assert.ok(g.includes('G1 X20 A5'), g.join('\n'));
-  assert.equal(g[g.length - 2], 'G0 X0 A0');
-  // Ohne Drehachse wie bisher
-  const g0 = frameGCode(job, newDevice({ fw: 'fluidnc' }), false)!;
+  assert.deepEqual(g.slice(-2), ['M5', 'G0 X5 A0']);
+  const y = rotDev({ kind: 'chuck', axis: 'Y', objectDiam: 100 / Math.PI, perRev: 200 });
+  assert.deepEqual(frameGCode(job, y, false, start)!.lines.slice(-2), ['M5', 'G0 X5 Y6']);
+  // Ohne bekannte Kopfposition keine Fahrt zum geplanten Job-Start.
+  assert.equal(moveLines(frameGCode(job, d, false)!.lines).at(-1), 'G1 X10 A0');
+  const g0 = frameGCode(job, newDevice({ fw: 'fluidnc' }), false)!.lines;
   assert.deepEqual(g0, ['G21', 'G90', 'G0 X10 Y0', 'G1 X20 Y0 S0 F3000', 'G1 X20 Y5', 'G1 X10 Y5', 'G1 X10 Y0', 'M5']);
   // xTool only moves after a program end, so the frame keeps M2
-  assert.deepEqual(frameGCode(job, newDevice({ fw: 'xtool' }), false)!.slice(-2), ['M5', 'M2']);
+  assert.deepEqual(frameGCode(job, newDevice({ fw: 'xtool' }), false)!.lines.slice(-2), ['M5', 'M2']);
+});
+
+await test('Rechteck und Kontur kehren mit ausgeschaltetem Laser zur Werkstückposition zurück', () => {
+  const job = { ...jobOf(new Moves(0, 0)), hull: [{ x: 12, y: 2 }, { x: 18, y: 4 }, { x: 15, y: 8 }] };
+  const start = { x: 5, y: 6 };
+  for (const fw of ['fluidnc', 'marlin', 'smoothie'] as const) {
+    const d = newDevice({ fw, frameLaser: true, framePower: 1 });
+    for (const contour of [false, true]) {
+      const { lines: g, returnAt } = frameGCode(job, d, contour, start)!;
+      const last = g.indexOf('G0 X5 Y6');
+      assert.equal(returnAt, last, fw);
+      assert.equal(moveLines(g).at(-1), 'G0 X5 Y6', fw);
+      assert.equal(moveLines(g).at(-2), contour ? 'G1 X12 Y2' : 'G1 X10 Y0', fw);
+      if (fw === 'fluidnc') assert.equal(g[last - 1], 'M5', fw);
+      if (fw === 'marlin') assert.deepEqual(g.slice(-4), ['M5', 'M400', 'G0 X5 Y6', 'M400']);
+    }
+    assert.deepEqual(frameGCode(job, d, false, { x: NaN, y: 6 }), frameGCode(job, d, false));
+  }
+  const pointer = newDevice({ fw: 'fluidnc', pointerOffset: { x: 2, y: 1, enabled: true } });
+  const g = moveLines(frameGCode(job, pointer, true, start)!.lines);
+  assert.equal(g[0], 'G0 X10 Y1');
+  assert.equal(g.at(-1), 'G0 X5 Y6');
+  const ruidaLit = newDevice({ fw: 'ruida', frameLaser: true, framePower: 5 });
+  assert.equal(frameGCode(job, ruidaLit, false, start)!.returnAt, null);
+  const xtool = frameGCode(job, newDevice({ fw: 'xtool' }), false, start)!;
+  assert.equal(xtool.returnAt, null);
+  assert.equal(xtool.lines.at(-1), 'M2');
+  const ruida = frameGCode(job, newDevice({ fw: 'ruida' }), false)!;
+  assert.equal(ruida.lines[ruida.returnAt!], 'G0');
 });
 
 await test('Testfeuer: Befehle je Firmware, Leistung in %', () => {

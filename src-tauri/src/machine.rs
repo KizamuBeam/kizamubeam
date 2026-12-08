@@ -229,11 +229,15 @@ pub async fn machine_realtime(state: State<'_, Machine>, byte: u8) -> Result<(),
 }
 
 #[tauri::command]
-pub async fn machine_job(state: State<'_, Machine>, lines: Vec<String>) -> Result<(), String> {
+pub async fn machine_job(state: State<'_, Machine>, lines: Vec<String>, return_at: Option<usize>) -> Result<(), String> {
     if state.busy.load(Ordering::SeqCst) {
         return Err("Es läuft bereits ein Job.".into());
     }
-    state.send(Cmd::Job(lines))
+    match return_at {
+        Some(index) if lines.get(index).is_some_and(|line| line == "G0" || line.starts_with("G0 ")) => state.send(Cmd::Frame(lines, index)),
+        Some(_) => Err("Ungültige Rückfahrt.".into()),
+        None => state.send(Cmd::Job(lines)),
+    }
 }
 
 #[tauri::command]

@@ -3,12 +3,12 @@
 // pairing and roles and hands the requests to this window ("remote-request").
 import type { Editor } from './editor';
 import { h } from './dom';
-import { estimate, formatDuration, frameGCode, Job, prepareGCode } from './gcode';
+import { estimate, formatDuration, Job, prepareGCode } from './gcode';
 import { airProblem } from './fluidnc';
 import { loadGen } from './generators';
 import { locale, t, tBackend, tn } from './i18n';
 import { registerAsset } from './images';
-import { bedProblem, device, JobSource, laserNotify, makeJob, onDeviceChange, runBlocker, runGCode } from './laser';
+import { bedProblem, device, JobSource, laserNotify, makeJob, onDeviceChange, runBlocker, runFrame, runGCode } from './laser';
 import { fireLockMessage } from './fire';
 import { isTauri, machine, RemoteHostState } from './machine';
 import { allObjs, bumpIds, leaves, PALETTE } from './model';
@@ -207,15 +207,19 @@ async function startHostJob(ed: Editor, j: HostJob, sender: string | null): Prom
 async function frameRemote(ed: Editor, b: JobBundle, contour: boolean) {
   const why = machine.remote ? t('Dieser Rechner ist selbst nur Client eines anderen KizamuBeam.') : runBlocker();
   if (why) throw new Error(why);
+  const ticket = machine.frameTicket();
+  const framingDevice = device;
   const { doc, only, assets } = openBundle(b);
   for (const [id, url] of Object.entries(assets)) if (typeof url === 'string') registerAsset(id, url);
   const src: JobSource = { doc, layer: docLayer(doc), imgLayer: docImgLayer(doc), name: b.name, color: () => '#000', only };
   const job = await serial(() => withFonts(bundleFonts(b).files, () => makeJob(ed, false, src)));
-  const lines = frameGCode(job, device, contour);
-  if (!lines) throw new Error(t('Nichts zu lasern: Keine Objekte auf Layern mit Ausgabe.'));
+  if (!job.bounds) throw new Error(t('Nichts zu lasern: Keine Objekte auf Layern mit Ausgabe.'));
   const bed = bedProblem(ed, job);
   if (bed) throw new Error(bed.replace(/\n/g, ' '));
-  if (!(await machine.runJob(lines, null, true))) throw new Error(t('Der Auftrag konnte nicht gestartet werden. Details stehen in der Konsole des Hosts.'));
+  const blocker = runBlocker();
+  if (blocker) throw new Error(blocker);
+  if (ticket !== machine.frameTicket() || framingDevice !== device || !(await runFrame(job, contour)))
+    throw new Error(t('Der Auftrag konnte nicht gestartet werden. Details stehen in der Konsole des Hosts.'));
 }
 
 /** Host setting "confirm remote job starts": ask the person at the laser */
