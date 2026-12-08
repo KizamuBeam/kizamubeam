@@ -478,12 +478,13 @@ export class Editor {
       if (e.code === 'Space') this.space = false;
     });
     const loop = () => {
+      // Ein Fehler in einem Frame darf die nächsten Bedienaktionen nicht vom Zeichnen abschneiden.
+      requestAnimationFrame(loop);
       if (this.dirty) {
         this.dirty = false;
         this.syncTextLinks();
         this.render();
       }
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
