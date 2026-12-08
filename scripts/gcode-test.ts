@@ -184,14 +184,14 @@ for (const kerf of [0, 0.2, -0.2]) {
 
 // ---------- Konturfolgende Füllung ----------
 
-const offsetJob = (objs: Obj[], interval = 1, passes = 1) =>
+const offsetJob = (objs: Obj[], interval = 1, passes = 1, maxRings = 0) =>
   buildJob({
     doc: loadDoc({ bed: { w: 400, h: 400 }, objs, layers: {} }),
-    layer: (i: number) => ({ ...defaultLayer(i), mode: 'fill' as const, fillStyle: 'offset' as const, interval, passes }),
+    layer: (i: number) => ({ ...defaultLayer(i), mode: 'fill' as const, fillStyle: 'offset' as const, interval, passes, maxRings }),
     imgLayer: () => defaultImageLayer(),
     device: { ...newDevice({ fw: 'fluidnc' }), startFrom: 'absolute' as const, returnHome: false },
   });
-/** Geschlossene Ringe einer Bewegungsliste: Eilfahrt zum Start, dann Laserstrecken zurück zum Start */
+/** Zusammenhängende Laserstrecken zwischen Eilfahrten. */
 function ringsOf(mv: Moves) {
   const rings: { x: number[]; y: number[] }[] = [];
   for (let i = 0; i < mv.n; i++) {
@@ -199,6 +199,31 @@ function ringsOf(mv: Moves) {
     else (rings.at(-1)!.x.push(mv.x[i]), rings.at(-1)!.y.push(mv.y[i]));
   }
   return rings;
+}
+
+function engraveCrossings(mv: Moves, axis: 'x' | 'y', at: number, coordinates = (x: number, y: number) => ({ x, y })): number[] {
+  const across = axis === 'x' ? 'y' : 'x';
+  const hits: number[] = [];
+  for (let i = 1; i < mv.n; i++) {
+    if (mv.cls[i] !== MOVE_ENGRAVE) continue;
+    const a = coordinates(mv.x[i - 1], mv.y[i - 1]), b = coordinates(mv.x[i], mv.y[i]);
+    if ((a[axis] > at) === (b[axis] > at)) continue;
+    const t = (at - a[axis]) / (b[axis] - a[axis]);
+    hits.push(a[across] + t * (b[across] - a[across]));
+  }
+  return hits.sort((a, b) => a - b).map(x => +x.toFixed(3));
+}
+
+function offsetT(cap: number, rotation = 0): Obj {
+  const c = Math.cos(rotation), s = Math.sin(rotation);
+  return {
+    id: 1, m: [c, s, -s, c, 100, 100], layer: 1, shape: {
+      kind: 'path', subs: [{ closed: true, nodes: [
+        { x: 0, y: 0 }, { x: 24, y: 0 }, { x: 24, y: cap }, { x: 15, y: cap },
+        { x: 15, y: cap + 12 }, { x: 9, y: cap + 12 }, { x: 9, y: cap }, { x: 0, y: cap },
+      ] }],
+    },
+  };
 }
 
 await test('Kontur folgend: Quadrat in Ringen nach innen, erster Ring einen halben Abstand innerhalb', async () => {
@@ -225,13 +250,14 @@ await test('Kontur folgend: Löcher bleiben frei, Inseln nacheinander, Durchgän
     { id: 2, m: [1, 0, 0, 1, 105, 105], layer: 1, shape: { kind: 'rect', w: 10, h: 10, r: 0 } as never },
     { id: 3, m: [1, 0, 0, 1, 200, 100], layer: 1, shape: { kind: 'rect', w: 4, h: 4, r: 0 } as never },
   ];
-  const one = ringsOf((await offsetJob(objs)).moves);
-  // Rahmen 5 mm breit: Außen- und Lochring bei 0,5 und 1,5 mm; bei 2,5 mm bleiben nur die Ecken zwischen eckigem
-  // Außenrand und gerundetem Loch als ein Ring übrig. Dazu 2 Ringe im kleinen Quadrat.
+  const job = await offsetJob(objs);
+  const one = ringsOf(job.moves);
+  // Im 5-mm-Rahmen liegen die regulären Bahnen 0,5 und 1,5 mm von den Kanten weg.
+  // Wo die beiden Flanken der letzten Stufe zusammenfallen, wird der mittlere Steg nur einmal graviert.
   const frame = one.filter((r) => Math.max(...r.x) < 150),
     small = one.filter((r) => Math.min(...r.x) > 150);
   assert.equal(small.length, 2);
-  assert.equal(frame.length, 5);
+  assert.deepEqual(engraveCrossings(job.moves, 'x', 110).filter(y => y < 285), [280.5, 281.5, 282.5, 283.5, 284.5]);
   // Nichts im Loch (x 105…115, y 285…295 auf dem Bett mit y nach oben)
   for (const r of frame) for (let i = 0; i < r.x.length; i++) assert.ok(!(r.x[i] > 104.9 && r.x[i] < 115.1 && r.y[i] > 284.9 && r.y[i] < 295.1));
   // Erst eine Insel ganz, dann die andere
@@ -239,6 +265,99 @@ await test('Kontur folgend: Löcher bleiben frei, Inseln nacheinander, Durchgän
   assert.ok(/^a+b+$|^b+a+$/.test(side), side);
   const two = ringsOf((await offsetJob(objs, 1, 2)).moves);
   assert.equal(two.length, 2 * one.length);
+});
+
+await test('Kontur folgend: Max. Ringe beschränkt die Ring-Stufen je Insel', async () => {
+  const objs: Obj[] = [{ id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 10, h: 10, r: 0 } as never }];
+  const full = ringsOf((await offsetJob(objs)).moves);
+  assert.equal(full.length, 5);
+  const limited = ringsOf((await offsetJob(objs, 1, 1, 2)).moves);
+  assert.equal(limited.length, 2);
+  const w = limited.map((r) => Math.max(...r.x) - Math.min(...r.x));
+  assert.ok(Math.abs(w[0] - 9) < 0.01 && Math.abs(w[1] - 7) < 0.01, `Ringe bei 0,5/1,5 mm: ${w}`);
+  // Unbegrenzt (0) bleibt das bisherige Verhalten
+  assert.equal(ringsOf((await offsetJob(objs, 1, 1, 0)).moves).length, 5);
+  // Durchgänge wiederholen nur die begrenzten Ringe
+  const two = ringsOf((await offsetJob(objs, 1, 2, 2)).moves);
+  assert.equal(two.length, 4);
+});
+
+await test('Kontur folgend: Max. Ringe je Insel — Rahmen mit Loch', async () => {
+  // Rahmen 20×20 mit Loch 10×10 (gerade-ungerade)
+  const objs: Obj[] = [
+    { id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 20, h: 20, r: 0 } as never },
+    { id: 2, m: [1, 0, 0, 1, 105, 105], layer: 1, shape: { kind: 'rect', w: 10, h: 10, r: 0 } as never },
+  ];
+  const one = ringsOf((await offsetJob(objs, 1, 1, 1)).moves);
+  // 1 Ring je Insel-Seite: außen und Loch jeweils ein Ring bei 0,5 mm innerhalb
+  assert.equal(one.length, 2);
+  for (const r of one) for (let i = 0; i < r.x.length; i++) assert.ok(!(r.x[i] > 104.9 && r.x[i] < 115.1 && r.y[i] > 284.9 && r.y[i] < 295.1));
+});
+
+await test('Kontur folgend: Sliver-Stufe wird nicht doppelt gelasert', async () => {
+  // Rahmen 12×12 mit Loch 10×10 (1 mm Breite): die parallelen Strecken der letzten Stufe
+  // fallen zusammen und werden je nur einmal mit eingeschaltetem Laser abgefahren.
+  const objs: Obj[] = [
+    { id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 12, h: 12, r: 0 } as never },
+    { id: 2, m: [1, 0, 0, 1, 101, 101], layer: 1, shape: { kind: 'rect', w: 10, h: 10, r: 0 } as never },
+  ];
+  const { moves } = await offsetJob(objs);
+  assert.deepEqual(engraveCrossings(moves, 'x', 106), [288.5]);
+  assert.deepEqual(engraveCrossings(moves, 'y', 294), [100.5, 111.5]);
+});
+
+await test('Kontur folgend: Loch überdeckt die Insel — keine Ringe', async () => {
+  // Rahmen 10×10 mit Loch 9×9 (0,5 mm Breite): bei 0,5 mm Tiefe ist das Material verschwunden.
+  // Der Versatz schrumpft die Material-Schale auf Netto-Fläche ≤ 0,01 mm² — keine Ringe.
+  const objs: Obj[] = [
+    { id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 10, h: 10, r: 0 } as never },
+    { id: 2, m: [1, 0, 0, 1, 100.5, 100.5], layer: 1, shape: { kind: 'rect', w: 9, h: 9, r: 0 } as never },
+  ];
+  const rings = ringsOf((await offsetJob(objs)).moves);
+  assert.equal(rings.length, 0);
+});
+
+await test('Kontur folgend: enge Doppelspur im T-Querbalken wird zur offenen Mittellinie', async () => {
+  const { moves } = await offsetJob([offsetT(5.2)]);
+  const cap = [295.3, 296.35, 297.4, 298.45, 299.5];
+  assert.deepEqual(engraveCrossings(moves, 'x', 106), cap);
+  assert.deepEqual(engraveCrossings(moves, 'x', 118), cap);
+  assert.ok(!engraveCrossings(moves, 'x', 112).includes(297.4), 'keine gravierte Verbindung zwischen den zwei Mittellinien');
+  assert.deepEqual(engraveCrossings(moves, 'y', 290), [109.5, 110.5, 111.5, 112.5, 113.5, 114.5]);
+  // Zwei Stufen reichen nicht bis zur Engstelle und bleiben bei den vorgesehenen Abständen.
+  const limited = await offsetJob([offsetT(5.2)], 1, 1, 2);
+  assert.deepEqual(engraveCrossings(limited.moves, 'x', 106), [295.3, 296.3, 298.5, 299.5]);
+});
+
+await test('Kontur folgend: mäßige Engstelle staffelt innere Ringe nach außen, auch gedreht', async () => {
+  const rotation = Math.PI / 7;
+  const c = Math.cos(rotation), s = Math.sin(rotation);
+  const { moves } = await offsetJob([offsetT(5.8, rotation)]);
+  const local = (x: number, y: number) => ({ x: (x - 100) * c + (300 - y) * s, y: (300 - y) * c - (x - 100) * s });
+  assert.deepEqual(engraveCrossings(moves, 'x', 6, local), [0.5, 1.46, 2.42, 3.38, 4.34, 5.3]);
+  assert.deepEqual(engraveCrossings(moves, 'y', 10, local), [9.5, 10.5, 11.5, 12.5, 13.5, 14.5]);
+});
+
+await test('Kontur folgend: bei einem Ring entscheidet der halbe Sollabstand über die Mittellinie', async () => {
+  for (const [height, expected] of [[1.25, [299.375]], [1.5, [299.25]], [1.75, [298.75, 299.5]]] as const) {
+    const obj: Obj = { id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 12, h: height, r: 0 } as never };
+    const { moves } = await offsetJob([obj]);
+    assert.deepEqual(engraveCrossings(moves, 'x', 106), expected);
+  }
+});
+
+await test('Kontur folgend: keine Mikro-Eilfahrten an weichen Übergängen', async () => {
+  // Kosinus-Ausläufe und das Zusammenführen zur Mitte dürfen keine Eilfahrt-Fragmente
+  // unter 0,05 mm hinterlassen: weder Knicke in der gravierten Bahn noch Laser-an/aus-Stottern.
+  for (const objs of [[offsetT(5.2)], [offsetT(5.8)]]) {
+    const { moves } = await offsetJob(objs);
+    for (let i = 1; i < moves.n; i++) {
+      if (moves.cls[i] !== MOVE_TRAVEL) continue;
+      const ax = moves.x[i - 1], ay = moves.y[i - 1], bx = moves.x[i], by = moves.y[i];
+      if (![ax, bx].every((x) => x > 99 && x < 125) || ![ay, by].every((y) => y > 281 && y < 301)) continue;
+      assert.ok(Math.hypot(bx - ax, by - ay) >= 0.05, `Mikro-Eilfahrt ${(Math.hypot(bx - ax, by - ay)).toFixed(4)} mm bei ${ax},${ay}`);
+    }
+  }
 });
 
 // ---------- Drehachse ----------

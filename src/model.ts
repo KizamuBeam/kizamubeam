@@ -586,6 +586,8 @@ export interface CutSettings {
   floodFill: boolean;
   /** Füllen: Zeilenabstand in mm (bei 'offset' Abstand der Ringe) */
   interval: number;
+  /** Konturfolgende Füllung: höchstens so viele Ringe je Insel (0 = unbegrenzt) */
+  maxRings: number;
   /** Füllen: Scanwinkel in Grad (0 = waagerecht) */
   angle: number;
   /** Füllen: zweiter Durchgang um 90° gedreht */
@@ -676,7 +678,7 @@ export interface DwellSettings {
 export type SubLayer = Omit<CutSettings, 'air' | 'look' | 'sub' | 'layerType'> & { output: boolean; name: string };
 
 export const CUT_KEYS: (keyof CutSettings)[] = [
-  'mode', 'speed', 'power', 'minPower', 'passes', 'air', 'kerf', 'tabs', 'fillStyle', 'fillOrder', 'floodFill', 'interval', 'angle', 'crossHatch', 'bidirectional', 'overscan', 'overscanOn',
+  'mode', 'speed', 'power', 'minPower', 'passes', 'air', 'kerf', 'tabs', 'fillStyle', 'fillOrder', 'floodFill', 'interval', 'maxRings', 'angle', 'crossHatch', 'bidirectional', 'overscan', 'overscanOn',
   'perf', 'lead', 'ramp', 'dwell', 'dedup', 'dedupTol', 'zOffset', 'zStep', 'sub', 'look', 'layerType',
 ];
 
@@ -736,6 +738,7 @@ export function defaultCutSettings(mode: LayerMode = 'line'): CutSettings {
     fillOrder: 'all',
     floodFill: false,
     interval: 0.1,
+    maxRings: 0,
     angle: 0,
     crossHatch: false,
     bidirectional: true,
@@ -794,7 +797,7 @@ export const shapeCutsThrough = (o: Obj, L: Layer) => (o.shape.kind === 'gen' &&
 
 /** Ältere Dateien kennen nicht alle Einstellungen: fehlende mit Standardwerten auffüllen */
 export function normalizeLayer(L: Layer): Layer {
-  if (L.tabs && L.fillStyle !== undefined && L.fillOrder !== undefined && L.floodFill !== undefined && L.overscanOn !== undefined && L.ramp && (L.ramp as Partial<RampSettings>).inFill !== undefined && (L.ramp as Partial<RampSettings>).outerEdge !== undefined && L.dwell && L.dedup !== undefined && L.dedupTol !== undefined && L.zStep !== undefined && (!L.sub || L.sub.every((s) => s.ramp && (s.ramp as Partial<RampSettings>).inFill !== undefined && (s.ramp as Partial<RampSettings>).outerEdge !== undefined && s.dwell && s.dedup !== undefined && s.dedupTol !== undefined && s.output !== undefined && s.name !== undefined))) return L;
+  if (L.tabs && L.fillStyle !== undefined && L.fillOrder !== undefined && L.floodFill !== undefined && L.overscanOn !== undefined && L.maxRings !== undefined && L.ramp && (L.ramp as Partial<RampSettings>).inFill !== undefined && (L.ramp as Partial<RampSettings>).outerEdge !== undefined && L.dwell && L.dedup !== undefined && L.dedupTol !== undefined && L.zStep !== undefined && (!L.sub || L.sub.every((s) => s.ramp && (s.ramp as Partial<RampSettings>).inFill !== undefined && (s.ramp as Partial<RampSettings>).outerEdge !== undefined && s.dwell && s.dedup !== undefined && s.dedupTol !== undefined && s.maxRings !== undefined && s.output !== undefined && s.name !== undefined))) return L;
   return normalizeCut(L);
 }
 

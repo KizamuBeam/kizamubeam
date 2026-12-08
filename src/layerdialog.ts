@@ -314,9 +314,10 @@ export function openLayerDialog(ed: Editor, i: number) {
     };
     let body: string;
     if (c.fillStyle === 'offset') {
-      body = `<rect x="26" y="34" width="108" height="52" class="fp-row"/>` +
-        `<rect x="36" y="43" width="88" height="34" class="fp-row"/>` +
-        `<rect x="46" y="52" width="68" height="16" class="fp-row"/>`;
+      const k = Math.max(0, Math.round(c.maxRings));
+      const n = k > 0 ? Math.min(k, 5) : 3;
+      body = '';
+      for (let i = 0; i < n; i++) body += `<rect x="${26 + i * 10}" y="${34 + i * 9}" width="${108 - i * 20}" height="${52 - i * 18}" class="fp-row"/>`;
     } else if (c.fillOrder === 'shape' || c.floodFill) {
       body = rowsIn(14, 72) + rowsIn(88, 146) + (c.crossHatch ? hatchIn(14, 72) + hatchIn(88, 146) : '');
     } else {
@@ -327,8 +328,14 @@ export function openLayerDialog(ed: Editor, i: number) {
   };
 
   const fillSection = (c: Entry) => {
-    const interval = num(() => c.interval, (v) => ((c.interval = v), (lpi.value = String(Math.round(25.4 / v)))), 0.01, 5, false, t('Abstand der Füllzeilen in mm'));
-    const lpi = num(() => Math.round(25.4 / c.interval), (v) => ((c.interval = Math.round((25.4 / v) * 10000) / 10000), (interval.value = String(c.interval))), 5, 2540, false, t('Zeilen pro Zoll'));
+    const interval = num(() => c.interval, (v) => ((c.interval = v), (lpi.value = String(Math.round(25.4 / v))), render()), 0.01, 5, false, t('Abstand der Füllzeilen in mm'));
+    const lpi = num(() => Math.round(25.4 / c.interval), (v) => ((c.interval = Math.round((25.4 / v) * 10000) / 10000), (interval.value = String(c.interval)), render()), 5, 2540, false, t('Zeilen pro Zoll'));
+    const maxRingsNote = (): string => {
+      const k = Math.max(0, Math.round(c.maxRings));
+      if (!k) return t('Unbegrenzt — Ringe folgen der Kontur, bis die Insel verschwindet (kein festes Maß).');
+      const mm = String(Math.round((k - 0.5) * c.interval * 100) / 100);
+      return t('≈ {mm} mm ab der Kontur: {rings} Ringe à {interval} mm Abstand — nur Schaubild, nicht das Ergebnis.', { mm, rings: k, interval: c.interval });
+    };
     const style = h('select', {
       onchange: (e: Event) => {
         c.fillStyle = (e.target as HTMLSelectElement).value as FillStyle;
@@ -361,6 +368,12 @@ export function openLayerDialog(ed: Editor, i: number) {
         ...(isScan ? [h('span', { class: 'checks' }, check(t('Flutfüllung'), () => c.floodFill, (v) => ((c.floodFill = v), render()), t('Pfadplanung über leere Bereiche hinweg statt Zeile für Zeile (nur Zeilenfüllen, füllt immer Form für Form).')))]: []),
         ...row(t('Zeilenabstand (mm)'), interval),
         ...row(t('Zeilen pro Zoll'), lpi),
+        ...(c.fillStyle === 'offset'
+          ? [
+              ...row(t('Max. Ringe'), num(() => c.maxRings, (v) => ((c.maxRings = v), render()), 0, 20000, true, t('0 = unbegrenzt'))),
+              h('span', { class: 'sub note' }, maxRingsNote()),
+            ]
+          : []),
         ...(c.fillStyle === 'offset'
           ? []
           : [

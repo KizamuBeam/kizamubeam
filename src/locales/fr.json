@@ -6209,5 +6209,8 @@
   "Geschwindigkeitseinheit": "Unité de vitesse",
   "Geschwindigkeiten als Millimeter pro Minute oder Millimeter pro Sekunde anzeigen und eingeben. Gespeicherte Werte bleiben in mm/min.": "Afficher et saisir les vitesses en millimètres par minute ou par seconde. Les valeurs enregistrées restent en mm/min.",
   "Geschwindigkeit": "Vitesse",
-  "Linie: Geschwindigkeit": "Vitesse de ligne"
+  "Linie: Geschwindigkeit": "Vitesse de ligne",
+  "Max. Ringe": "Anneaux max.",
+  "Unbegrenzt — Ringe folgen der Kontur, bis die Insel verschwindet (kein festes Maß).": "Illimité — les anneaux suivent le contour jusqu'à disparition de l'îlot (sans mesure fixe).",
+  "≈ {mm} mm ab der Kontur: {rings} Ringe à {interval} mm Abstand — nur Schaubild, nicht das Ergebnis.": "≈ {mm} mm depuis le contour : {rings} anneaux espacés de {interval} mm — schéma uniquement, pas le résultat."
 }

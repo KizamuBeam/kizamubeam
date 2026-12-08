@@ -6209,5 +6209,8 @@
   "Geschwindigkeitseinheit": "Unidad de velocidad",
   "Geschwindigkeiten als Millimeter pro Minute oder Millimeter pro Sekunde anzeigen und eingeben. Gespeicherte Werte bleiben in mm/min.": "Mostrar e introducir velocidades en milímetros por minuto o por segundo. Los valores guardados se mantienen en mm/min.",
   "Geschwindigkeit": "Velocidad",
-  "Linie: Geschwindigkeit": "Velocidad de línea"
+  "Linie: Geschwindigkeit": "Velocidad de línea",
+  "Max. Ringe": "Anillos máx.",
+  "Unbegrenzt — Ringe folgen der Kontur, bis die Insel verschwindet (kein festes Maß).": "Ilimitado — los anillos siguen el contorno hasta que la isla desaparece (sin medida fija).",
+  "≈ {mm} mm ab der Kontur: {rings} Ringe à {interval} mm Abstand — nur Schaubild, nicht das Ergebnis.": "≈ {mm} mm desde el contorno: {rings} anillos con {interval} mm de separación — solo diagrama, no el resultado."
 }
