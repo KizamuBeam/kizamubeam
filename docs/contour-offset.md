@@ -292,9 +292,23 @@ Zugang: **Werkzeuge → Lokaler Konturversatz …**, getrennt vom bisherigen
 Offset-Kopierwerkzeug (Alt+O). Quellobjekte oder deren Gruppen zuvor auswählen.
 Das kleine verschiebbare Werkzeugfenster bleibt neben der Arbeitsfläche offen.
 Konturen per Klick oder Checkbox ein-/ausschalten; Abstand und Innen/Außen für
-die gewählten Konturen einstellen. Grau zeigt die Quelle, gestricheltes Türkis
-die neue Geometrie. Innen verkleinert die eingeschlossene Fläche, bei einem
-Loch also die Öffnung. 0,2 mm je Rand verkleinern eine Lochbreite um 0,4 mm.
+die gewählten Konturen einstellen. Gelb markiert die Auswahl, gestricheltes
+Türkis den Versatz, gestricheltes Pink einen Befund der Ausgabeprüfung. Innen
+verkleinert die eingeschlossene Fläche, bei einem Loch also die Öffnung.
+0,2 mm je Rand verkleinern eine Lochbreite um 0,4 mm.
+
+Das Werkzeugfenster bietet zusätzlich: „Quellstelle und Korrektur anzeigen“
+an gesperrten Konturen (markiert die problemhafte Quellstelle und nennt den
+Lösungsvorschlag) sowie „Zielkontur einzeln prüfen“ und „Zielkontur abwählen“
+für die Zielkontur der Ausnahmen; beide bleiben deaktiviert, solange die
+Zielkontur dafür nicht verfügbar ist. Bleibt die Ausgabeprüfung kurze
+Reststücke (≤ 1 mm) übrig, steht „Korrektur für kurze Reststücke suchen“
+bereit: Die Suche verarbeitet die kurzen Reststücke einzeln und — bei zwei
+bzw. drei Stücken — gemeinsam, asynchron mit sichtbarem Fortschritt und
+„Suche abbrechen“. Gefundene Korrekturen werden nur ausdrücklich per
+„Vorgeschlagene Reststücke zur Entfernung markieren“ markiert; entfernt werden
+sie erst nach Bestätigung beim Anwenden. Schlägt eine Prüfung fehl, meldet
+das Fenster den Fehler ausdrücklich, statt „nichts gefunden“ anzuzeigen.
 
 ## Nichtdestruktiv und dauerhaft
 

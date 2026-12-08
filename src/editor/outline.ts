@@ -17,9 +17,24 @@ export interface OutlinePreview {
   /** Optional per-group colors (parallel to holes order); renders each group distinctly. */
   subGroups?: { subs: SubPath[]; color: string; dim?: boolean }[];
   original?: SubPath[];
+  selected?: SubPath[];
+  approximate?: SubPath[];
+  problem?: SubPath[];
+  inspected?: SubPath[];
+  problemPoint?: Pt;
+  problemPoints?: Pt[];
   excluded?: SubPath[]; removed?: SubPath[]; markers?: Pt[];
   /** Ergebnis zusätzlich flächig füllen und durchgezogen umranden (geführte Formerstellung). */
   accentResult?: boolean;
+  area?: Pt[];
+  areaStyle?: 'enclose' | 'cross';
+  areaInput?: {
+    active(): boolean;
+    begin(point: Pt, id: number, mode: import('./shared').AreaSelectionMode): boolean;
+    move(point: Pt, id: number): void;
+    end(point: Pt, id: number): void;
+    stop(id?: number): void;
+  };
   pick: (point: Pt) => void; move: (point: Pt) => void; cancel: () => void;
 }
 
