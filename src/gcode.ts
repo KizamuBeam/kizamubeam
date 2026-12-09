@@ -3414,7 +3414,7 @@ export function packMoves(mv: Moves, t: Float64Array, params: string): Uint8Arra
 // ---------- Rahmen ----------
 
 /** Rahmenfahrt um den Job: Rechteck oder Kontur (konvexe Hülle), wahlweise mit schwachem Laser */
-export function frameGCode(job: Job, d: Device, contour: boolean): string[] | null {
+export function frameGCode(job: Job, d: Device, contour: boolean, start?: Pt | null): { lines: string[]; returnAt: number | null } | null {
   const b = job.bounds;
   if (!b) return null;
   let pts: Pt[] =
@@ -3431,12 +3431,9 @@ export function frameGCode(job: Job, d: Device, contour: boolean): string[] | nu
   pts = [...pts, pts[0]];
   const fw = FIRMWARES[d.fw];
   const s = d.frameLaser ? sValue(d.framePower / 100, d) : 0;
-  const rot = rotaryOn(d);
   const raw = new Moves(job.moves.x0, job.moves.y0);
   raw.push(pts[0].x, pts[0].y, 0, 0, 0);
   for (let i = 1; i < pts.length; i++) raw.push(pts[i].x, pts[i].y, d.frameSpeed, 0, 0);
-  // Mit Drehachse zurück zum Start, sonst beginnt der Job (oder der nächste Rahmen) an einer verdrehten Stelle
-  if (rot) raw.push(raw.x0, raw.y0, 0, 0, 0);
   const mv = rotaryMoves(raw, d, b).mv;
   const axis = outAxis(d);
   const out = ['G21', 'G90', ...rotaryZero(d), ...(d.frameLaser ? fw.frameOn : [])];
@@ -3452,8 +3449,22 @@ export function frameGCode(job: Job, d: Device, contour: boolean): string[] | nu
     first = false;
     cf = mv.f[i];
   }
-  out.push(...fw.footer.filter((l) => l !== 'M2' || fw.runsOnM2));
-  return out;
+  const footer = fw.footer.filter((l) => l !== 'M2' || fw.runsOnM2);
+  let returnAt: number | null = null;
+  // Ruida runs unlit frames as monitored moves. The powered binary path uses a
+  // different coordinate basis and cannot confirm the individual moves.
+  const nativeReturn = d.fw === 'ruida' && s === 0 && !separateAxis(d);
+  const workReturn = d.fw !== 'ruida' && d.fw !== 'xtool' && start && Number.isFinite(start.x) && Number.isFinite(start.y);
+  if (nativeReturn || workReturn) {
+    if (footer[0] === 'M5') out.push(footer.shift()!);
+    if (d.fw === 'marlin') out.push('M400');
+    // Work coordinates are already in controller units; G92 makes an independent rotary's start zero.
+    returnAt = out.length;
+    // Ruida uses the marker index, capturing its own native position before moving.
+    out.push(nativeReturn ? 'G0' : `G0 X${num(start!.x)} ${axis}${num(separateAxis(d) ? 0 : start!.y)}`);
+  }
+  out.push(...footer);
+  return { lines: out, returnAt };
 }
 
 /**

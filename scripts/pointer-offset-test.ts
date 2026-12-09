@@ -82,14 +82,14 @@ await test('Benutzer-Ursprung + Offset: Geometrie verschiebt sich um +Offset', a
 await test('Framing: Rotpunkt um −Offset, Werkzeug unverändert', () => {
   const job = { moves: new Moves(0, 0), bounds: { x0: 10, y0: 0, x1: 20, y1: 5 }, travel: null, hull: [], warnings: [], offset: { x: 0, y: 0 }, air: [] };
   const d = { ...newDevice({ fw: 'fluidnc' }), pointerOffset: { x: 2.5, y: -16.5, enabled: true } };
-  const pointer = frameGCode(job, d, false)!;
+  const pointer = frameGCode(job, d, false)!.lines;
   assert.ok(pointer.includes('G0 X7.5 Y16.5'), pointer.join('\n'));
   assert.ok(pointer.includes('G1 X17.5 Y16.5 S0 F3000'), pointer.join('\n'));
-  const tool = frameGCode(job, { ...d, frameView: 'tool' }, false)!;
+  const tool = frameGCode(job, { ...d, frameView: 'tool' }, false)!.lines;
   assert.ok(tool.includes('G0 X10 Y0'), tool.join('\n'));
   // Ohne Offset sind beide Modi identisch
-  const plain = frameGCode(job, newDevice({ fw: 'fluidnc' }), false)!;
-  assert.deepEqual(frameGCode(job, { ...newDevice({ fw: 'fluidnc' }), frameView: 'tool' }, false), plain);
+  const plain = frameGCode(job, newDevice({ fw: 'fluidnc' }), false)!.lines;
+  assert.deepEqual(frameGCode(job, { ...newDevice({ fw: 'fluidnc' }), frameView: 'tool' }, false)!.lines, plain);
 });
 
 await test('posShift: Werkzeug fährt direkt, Rotpunkt um −Offset', () => {

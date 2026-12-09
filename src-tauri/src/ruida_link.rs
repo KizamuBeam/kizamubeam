@@ -15,7 +15,7 @@ use kizamubeam_core::ruida::{
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -459,8 +459,14 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
     /// Reads state and position. Stops at the first unanswered read (e.g. while the controller
     /// homes), so a queued Stop is handled after one timeout instead of three.
     fn poll_status(&mut self) {
+        self.read_status();
+        self.emit_status();
+    }
+
+    fn read_status(&mut self) -> bool {
+        self.rpos = None;
         let Ok(st_bytes) = self.transport.read_mem(mem::STATUS, self.magic, QUERY_TIMEOUT) else {
-            return;
+            return false;
         };
         if let Some(bits) = u35(&st_bytes) {
             let bits = bits as u32;
@@ -471,6 +477,8 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             } else {
                 "Idle"
             };
+        } else {
+            return false;
         }
         let read_mm = |tr: &mut T, addr: u32, magic: u8| {
             tr.read_mem(addr, magic, QUERY_TIMEOUT).ok().and_then(|b| ruida::mm(&b))
@@ -483,7 +491,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
                 self.mpos[1] = by;
             }
         }
-        self.emit_status();
+        self.rpos.is_some()
     }
 
     /// The offset that work coordinates use. A Ruida job with absolute coordinates ignores the
@@ -497,6 +505,10 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
     }
 
     fn emit_status(&self) {
+        if self.rpos.is_none() {
+            self.events.line(&format!("<{}>", self.state_name));
+            return;
+        }
         let o = self.origin();
         let wx = self.mpos[0] - o[0];
         let wy = self.mpos[1] - o[1];
@@ -546,6 +558,19 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             Cmd::FireLine { .. } => {} // Fire is never supported on Ruida.
             Cmd::FireStop { reply, .. } => { let _ = reply.send(Err("Testfeuer nicht unterstützt".into())); }
             Cmd::FireClose { reply, .. } => { let _ = reply.send(Err("Testfeuer nicht unterstützt".into())); return false; }
+            Cmd::Frame(lines, return_at) => {
+                let start = if self.read_status() && self.state_name == "Idle" { self.rpos } else { None };
+                let Some(mut targets) = frame_targets(
+                    &lines[..return_at], &self.cfg.origin, self.cfg.bed_w, self.cfg.bed_h, self.mpos, self.origin(),
+                ) else {
+                    self.events.done(false, "Rückfahrt mit diesem Rahmen nicht möglich.");
+                    return true;
+                };
+                if let Some([x, y]) = start {
+                    targets.push(FrameTarget { x, y, speed: DEFAULT_MOVE_SPEED });
+                }
+                return self.run_moves(&targets, rx);
+            }
             Cmd::Job(lines) => {
                 let targets = frame_targets(
                     &lines,
@@ -747,10 +772,9 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
         self.emit_status();
         for (i, t) in targets.iter().enumerate() {
             let from = self.rpos;
-            let result = self
-                .transport
-                .send_cmd(&move_cmd(false, t.x, t.y, t.speed), self.magic, PACKET_TIMEOUT)
-                .map_err(MoveEnd::Failed)
+            let result = pending_move_stop(rx)
+                .and_then(|_| self.transport.send_cmd(&move_cmd(false, t.x, t.y, t.speed), self.magic, PACKET_TIMEOUT)
+                    .map_err(MoveEnd::Failed))
                 .and_then(|_| {
                     // Unknown start: assume the longest move on the bed.
                     let distance = from.map_or(self.cfg.bed_w.hypot(self.cfg.bed_h), |[x, y]| {
@@ -787,7 +811,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
             // A slow reply while the head moves is normal; only the overall limit counts then.
             if let Some(pos) = self.rpos {
                 if (pos[0] - t.x).abs() < REACHED_MM && (pos[1] - t.y).abs() < REACHED_MM {
-                    return Ok(());
+                    return pending_move_stop(rx);
                 }
                 match still {
                     Some((p, since)) if (p[0] - pos[0]).abs() < 0.01 && (p[1] - pos[1]).abs() < 0.01 => {
@@ -905,6 +929,18 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
         self.state_name = "Idle";
         self.emit_status();
         self.events.done(true, "");
+    }
+}
+
+/// Stop queued during a position poll must win over the next target, including the return.
+fn pending_move_stop(rx: &Receiver<Cmd>) -> Result<(), MoveEnd> {
+    loop {
+        match rx.try_recv() {
+            Ok(Cmd::Stop) | Ok(Cmd::Realtime(0x18)) => return Err(MoveEnd::Failed("Abgebrochen".into())),
+            Ok(Cmd::Close) | Err(TryRecvError::Disconnected) => return Err(MoveEnd::Closed),
+            Ok(_) => {}
+            Err(TryRecvError::Empty) => return Ok(()),
+        }
     }
 }
 
@@ -1139,10 +1175,14 @@ mod tests {
     }
 
     #[derive(Clone, Default)]
-    struct Log(Arc<Mutex<Vec<String>>>);
+    struct Log(Arc<Mutex<Vec<String>>>, Option<std::sync::mpsc::Sender<Cmd>>);
 
     impl Events for Log {
-        fn line(&self, _line: &str) {}
+        fn line(&self, line: &str) {
+            if line.contains("MPos:10.000,20.000,") {
+                if let Some(tx) = &self.1 { let _ = tx.send(Cmd::Stop); }
+            }
+        }
         fn progress(&self, _sent: usize, _acked: usize, _total: usize, _errors: usize) {}
         fn done(&self, ok: bool, message: &str) {
             self.0.lock().unwrap().push(format!("done {ok} {message}"));
@@ -1188,5 +1228,22 @@ mod tests {
         assert_eq!(log.len(), 1);
         assert!(log[0].starts_with("done false"), "{log:?}");
         assert_eq!(sent.last().unwrap(), &vec![0xD8, 0x01]);
+    }
+
+    #[test]
+    fn frame_returns_to_native_position_unless_stopped_during_final_poll() {
+        for cancel in [false, true] {
+            let (tx, rx) = channel();
+            let log = Log(Arc::default(), if cancel { Some(tx.clone()) } else { None });
+            let sent = Arc::new(Mutex::new(Vec::new()));
+            let transport = FakeTransport { sent: sent.clone(), pos: [5.0, 6.0], stuck: false };
+            let cfg = RuidaConfig { origin: "bottom-left".into(), magic: Some(0x88), ..Default::default() };
+            let mut streamer = RuidaStreamer::connect(transport, log.clone(), Arc::new(AtomicBool::new(false)), cfg).unwrap();
+            let lines = ["G90", "G0 X30 Y20", "G1 X10 Y20 S0", "G0"].map(String::from).to_vec();
+            streamer.handle_cmd(Cmd::Frame(lines, 3), &rx);
+            assert_eq!(streamer.rpos, Some(if cancel { [10.0, 20.0] } else { [5.0, 6.0] }));
+            assert_eq!(sent.lock().unwrap().iter().filter(|c| c.starts_with(&[0xC9, 0x02])).count(), if cancel { 2 } else { 3 });
+            assert_eq!(log.0.lock().unwrap()[0].starts_with("done true"), !cancel);
+        }
     }
 }

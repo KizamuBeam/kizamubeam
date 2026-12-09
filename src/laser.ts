@@ -453,16 +453,27 @@ export async function startJobAt(ed: Editor, preview: Moves, i: number, frac: nu
 async function frameOnce(ed: Editor, contour: boolean, src: JobSource | undefined, first: boolean): Promise<boolean> {
   if (!canRun()) return false;
   if (machine.remote) return remoteFrame(ed, src, device.cutSelected, contour, notify);
+  const ticket = machine.frameTicket();
+  const framingDevice = device;
   const job = await makeJob(ed, false, src);
-  const lines = frameGCode(job, device, contour);
-  if (!lines) return (nothingToDo(job), false);
+  if (!job.bounds) return (nothingToDo(job), false);
   if (first) {
     if (!boundsOk(ed, job)) return false;
   } else {
     const why = bedProblem(ed, job);
     if (why) return (notify(t('Rahmen wiederholen beendet: {why}', { why: why.split('\n')[0] }), true), false);
   }
-  return machine.runJob(lines, null, true);
+  if (ticket !== machine.frameTicket() || framingDevice !== device || !canRun()) return false;
+  return runFrame(job, contour);
+}
+
+/** Shared dispatch; capture on the machine host and only after any confirmation. */
+export async function runFrame(job: Job, contour: boolean, d = device): Promise<boolean> {
+  const ticket = machine.frameTicket();
+  const start = await machine.prepareFramePosition(d);
+  if (ticket !== machine.frameTicket() || d.id !== device.id || d.fw !== device.fw || runBlocker()) return false;
+  const frame = frameGCode(job, d, contour, start);
+  return frame ? machine.runFrame(frame.lines, frame.returnAt) : false;
 }
 
 /** Running continuous frame (#503); `end` asks it to stop after the current lap */
