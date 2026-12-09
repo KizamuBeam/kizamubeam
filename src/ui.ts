@@ -339,6 +339,7 @@ function buildMenu(ed: Editor) {
         [t('Ecken runden oder fasen …'), 'corners', () => openCornerDialog(ed)],
         'sep',
         [t('Formen trimmen'), 'tool:trim', () => ed.setTool('trim')],
+        [t('Formen verlängern'), 'tool:extend', () => ed.setTool('extend')],
         [t('Startpunkt setzen'), 'tool:start', () => ed.setTool('start')],
         'sep',
         [t('Mittelpunkte markieren'), '', () => ed.markCentersSel()],
@@ -727,6 +728,7 @@ function buildBars(ed: Editor) {
     tool('polygon', 'polygon', t('Polygon')),
     tool('text', 'text', t('Text')),
     tool('trim', 'trim', t('Formen trimmen: Abschnitte bis zum nächsten Schnittpunkt anklicken und entfernen')),
+    tool('extend', 'extend', t('Formen verlängern: offenes Ende anklicken und bis zur nächsten Kante verlängern (Tab: Kandidat, M: tangential/Bogen)')),
     tool('start', 'startpoint', t('Startpunkt setzen: Knoten oder Kante anklicken, wo der Schnitt beginnt (Shift: Richtung umkehren)')),
     tool('measure', 'measure', t('Messen: Abstand, Winkel, Radius und Durchmesser')),
     ...REL_MODES.map((m): Action => ({
@@ -813,7 +815,7 @@ function buildBars(ed: Editor) {
     { id: 'grp:gen', cat: W, label: t('Generatoren (Gruppe)'), items: GENERATORS.filter((g) => g.tile).map((g) => g.id), run: () => {} },
     { id: 'grp:array', cat: M, label: t('Arrays (Gruppe)'), items: ['gridarray', 'circarray'], run: () => {} },
     { id: 'grp:relate', cat: A, label: t('Beziehungen (Gruppe)'), items: REL_MODES.map((m) => `rel:${m}`), run: () => {} },
-    { id: 'grp:path', cat: M, label: t('Pfad-Werkzeuge (Gruppe)'), items: ['tool:trim', 'tool:start', 'closepath', 'join', 'breakapart', 'reverse', 'tool:fillet', 'vectorfit'], run: () => {} },
+    { id: 'grp:path', cat: M, label: t('Pfad-Werkzeuge (Gruppe)'), items: ['tool:trim', 'tool:extend', 'tool:start', 'closepath', 'join', 'breakapart', 'reverse', 'tool:fillet', 'vectorfit'], run: () => {} },
     { id: 'grp:contour', cat: M, label: t('Kontur (Gruppe)'), items: ['offset', 'outline', 'contouroffset'], run: () => {} },
   ];
   for (const a of list) a.shortcut = () => commandKey(a.id);
@@ -836,7 +838,7 @@ function buildBars(ed: Editor) {
       [['mirrorh', 'mirrorv', 'rotccw', 'rotcw'], 'grp:transform'],
       [['alignl', 'alignhc', 'alignr', 'alignt', 'alignvc', 'alignb', 'disth', 'distv'], 'grp:align'],
       [['union', 'subtract', 'intersect', 'boolopts'], 'grp:bool'],
-      [['tool:trim', 'tool:start'], 'grp:path'],
+      [['tool:trim', 'tool:extend', 'tool:start'], 'grp:path'],
       [['gridarray', 'circarray'], 'grp:array'],
     ],
   );
