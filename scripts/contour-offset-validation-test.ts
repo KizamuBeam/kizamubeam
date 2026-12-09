@@ -24,11 +24,20 @@ test('benign offset metrics and input immutability', () => {
   assert.equal(JSON.stringify([s, r]), before);
 });
 
+test('unchanged legacy two-point ring does not block a separate inset; new invalid rings still block', () => {
+  const legacy = { ...open([[30, 0], [30.07, 0]]), closed: true };
+  const s = source(364, [ring(0, 0, 20, 10), legacy]);
+  const inset = ring(.2, .2, 19.6, 9.6), layer = defaultLayer(0);
+  assert.deepEqual(assessOffsetOutput([s], [recipe(s, [inset, structuredClone(legacy)])], [inset], [layer]).unsafe, []);
+  assert.ok(assessOffsetOutput([s], [recipe(s, [inset, legacy, legacy])], [inset], [layer]).unsafe.includes('invalid-output'));
+});
+
 test('resource-like .07 mm retained gap is unsafe, not silently discarded', () => {
   const s = source(2, [ring(0, 0, 20, 10)]);
   const retained = open([[0, 0], [20, 0], [20, 10], [0, 10], [0, .07]]);
   const a = assessOffsetOutput([s], [recipe(s, [ring(1, 1, 18, 8), retained])], [ring(1, 1, 18, 8)], [defaultLayer(0)]);
   assert.ok(a.unsafe.includes('new-open-output'));
+  assert.deepEqual(a.findings[0].pts, [{x: 0, y: 0}, {x: 0, y: .07}]);
   assert.equal(retained.nodes.at(-1)!.y, .07);
 });
 

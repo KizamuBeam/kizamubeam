@@ -5,9 +5,9 @@
 // Anhalten und Stoppen gehen immer. Jede Maschinenaktion landet zusätzlich in einer Protokolldatei.
 import type { Editor } from './editor';
 import { h } from './dom';
-import { estimate, formatDuration, frameGCode, FIRMWARES, Job, prepareGCode, rotaryOn, writeGCode } from './gcode';
+import { estimate, formatDuration, FIRMWARES, Job, prepareGCode, rotaryOn, writeGCode } from './gcode';
 import { isTauri, machine } from './machine';
-import { bedCheck, bedProblem, device, laserNotify, makeJob, runBlocker, runGCode } from './laser';
+import { bedCheck, bedProblem, device, laserNotify, makeJob, runBlocker, runFrame, runGCode } from './laser';
 import { layerLabel, Pt } from './model';
 import { Args, Content, json, log, r3, Tier, ToolDef, ToolError } from './agentutil';
 import { locale, t } from './i18n';
@@ -442,11 +442,11 @@ export const MACHINE_TOOLS: ToolDef[] = [
       if (blocker) throw new ToolError(blocker);
       const contour = a.contour === true;
       const job = await buildJob(ed);
-      const lines = frameGCode(job, device, contour)!;
       const outside = outsideBed(ed, job);
       if (outside) throw new ToolError(outside);
       if (device.frameLaser && device.framePower > device.agentMaxPower)
         throw new ToolError(`Der Rahmen läuft mit ${device.framePower} % Laserleistung, für Agenten erlaubt sind höchstens ${device.agentMaxPower} %.`);
+      const frameDevice = structuredClone(device);
       const b = job.bounds!;
       const outline = contour && job.hull.length >= 3 ? job.hull : [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y0 }, { x: b.x1, y: b.y1 }, { x: b.x0, y: b.y1 }];
       const area = `X ${b.x0.toFixed(1)} … ${b.x1.toFixed(1)}, Y ${b.y0.toFixed(1)} … ${b.y1.toFixed(1)} mm`;
@@ -467,8 +467,8 @@ export const MACHINE_TOOLS: ToolDef[] = [
         action: async () => {
           const why = runBlocker();
           if (why) return why;
-          await machine.runJob(lines, null, true);
-          return machine.running ? null : t('Start fehlgeschlagen, Details in der Konsole.');
+          if (device.id !== frameDevice.id || device.fw !== frameDevice.fw) return t('Start fehlgeschlagen, Details in der Konsole.');
+          return await runFrame(job, contour, frameDevice) ? null : t('Start fehlgeschlagen, Details in der Konsole.');
         },
       });
       return waitFor(r, waitSeconds(a));

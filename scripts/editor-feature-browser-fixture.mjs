@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const feature = process.argv[2];
-if (!['nodes', 'refit', 'isolation'].includes(feature)) throw Error('Choose nodes, refit or isolation');
-const out = resolve(root, 'artifacts/feature-browser');
+if (!['nodes', 'refit', 'isolation', 'font-preview'].includes(feature)) throw Error('Choose nodes, refit, isolation or font-preview');
+const out = resolve(root, feature === 'font-preview' ? 'artifacts/font-preview-browser' : 'artifacts/feature-browser');
 await mkdir(out, { recursive: true });
 const result = await build({ absWorkingDir: root, stdin: { resolveDir: root, loader: 'ts', contents: `
 import { Editor } from './src/editor';
@@ -15,6 +15,11 @@ import { newDoc, newId, defaultLayer } from './src/model';
 import { History } from './src/history';
 import { shapeSubs } from './src/geom';
 ${feature === 'refit' ? "import { openVectorFitDialog } from './src/vectorDialog';" : ''}
+${feature === 'font-preview' ? `
+import { createFontPicker } from './src/fontPicker';
+import { loadFont } from './src/fonts';
+import { boundsOf } from './src/geom';
+` : ''}
 import './src/style.css';
 Editor.prototype.restore=function(){};Editor.prototype.scheduleSave=function(){};
 const ed=new Editor(document.querySelector('canvas'));window.editor=ed;
@@ -39,6 +44,83 @@ window.runFeatureChecks=async()=>{
  ed.doUndo();check(ed.state()===before,'Undo restores original geometry');
  openVectorFitDialog(ed);dlg=document.querySelector('dialog');dlg.querySelector('.dialog-buttons .btn:not(.primary)').click();await frame();await frame();
  check(!ed.vectorPreview&&ed.state()===before,'Cancel clears preview without edit');
+ ` : feature === 'font-preview' ? `
+ // Headless-Umgebungen melden teils '(hover: none)', obwohl ein Mauszeiger existiert;
+ // touchMode würde dann alle mouseenter-Handler deaktivieren. Der geprüfte Pfad ist
+ // Desktop-Verhalten, daher wird die Hover-Fähigkeit hier festgenagelt (nur
+ // Umgebungsdeterminismus im Fixture, keine Produktänderung).
+ const origMatchMedia=window.matchMedia.bind(window);
+ window.matchMedia=(query)=>query==='(hover: none)'
+  ?{matches:false,media:query,onchange:null,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){},dispatchEvent:()=>false}
+  :origMatchMedia(query);
+ Object.defineProperty(window,'devicePixelRatio',{configurable:true,value:1.75});
+ ed.resize(ed.canvas.getBoundingClientRect());
+ const text={...make(30),shape:{...ed.textDefaults,kind:'text',text:'Test Text',font:'Arial'}};
+ ed.doc.objs=[text,make(100)];ed.setSel([text]);ed.zoomBox({x:8,y:5,w:180,h:100});
+ await loadFont('Arial',false,false);
+ const fallback=await loadFont('Courier New',false,false);
+ const broken=await loadFont('Corrupt preview',true,false);
+ const original=broken.font.stringToGlyphs;
+ const pause=()=>new Promise(r=>setTimeout(r,350));
+ const picker=createFontPicker(ed,{initial:['Arial','Courier New','Corrupt preview','Slow preview'],
+   current:()=>text.shape.font,commit:font=>ed.updateTexts({font}),openManager:()=>{}});
+ document.body.append(picker.el);
+ const row=family=>document.querySelector('[data-family="'+family+'"]');
+ const hover=family=>row(family).dispatchEvent(new MouseEvent('mouseenter'));
+ const before=ed.history.position;
+ picker.el.click();hover('Courier New');
+ check(text.shape.font==='Arial','passing over a row does not change the document immediately');
+ await pause();
+ check(fallback.fallback&&text.shape.font==='Courier New'&&!!boundsOf([text]),'settled hover previews the loaded Roboto fallback');
+ ed.setSel([]);picker.close();
+ check(text.shape.font==='Arial'&&ed.history.position===before,'closing restores preview after selection changed');
+ ed.setSel([text]);picker.el.click();hover('Courier New');
+ document.querySelector('.fontpick-pop').dispatchEvent(new Event('scroll'));await pause();
+ check(text.shape.font==='Arial','scroll cancels the queued preview');picker.close();
+ picker.el.click();hover('Courier New');
+ document.querySelector('.font-search').dispatchEvent(new MouseEvent('mouseenter'));await pause();
+ check(text.shape.font==='Arial','moving to the search field cancels the queued preview');picker.close();
+ let finishLoad;
+ window.__TAURI_INTERNALS__={invoke:()=>new Promise(resolve=>{finishLoad=resolve;})};
+ try {
+   picker.el.click();hover('Slow preview');await pause();
+   hover('Courier New');await pause();
+   finishLoad?.(null);await pause();
+   check(!!finishLoad&&text.shape.font==='Courier New','late native font load cannot overwrite a newer preview');
+   document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));
+   check(!document.querySelector('.fontpick-pop')&&text.shape.font==='Arial','outside pointerdown closes and restores preview');
+ } finally { delete window.__TAURI_INTERNALS__;picker.close(); }
+ ed.setSel([text]);text.shape.bold=true;ed.touch(text.shape);
+ await loadFont('Arial',true,false);
+ broken.font.stringToGlyphs=()=>{throw Error('Unsupported glyph substitution fixture');};
+ try {
+   picker.el.click();hover('Corrupt preview');await pause();
+   check(text.shape.font==='Arial'&&!!boundsOf([text]),'unshapeable font never reaches the selected object');
+   row('Corrupt preview').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   await pause();
+   check(text.shape.font==='Arial'&&ed.history.position===before,'Enter cannot commit an unshapeable font');
+ } catch (e) { errors.push(String(e)); }
+ finally { broken.font.stringToGlyphs=original;picker.close(); }
+ picker.el.click();hover('Courier New');picker.close();await pause();
+ check(text.shape.font==='Arial','closing cancels pending hover');
+ picker.el.click();hover('Courier New');
+ row('Courier New').dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true}));await pause();
+ check(text.shape.font==='Courier New'&&ed.history.position===before+1,'Tab commits the focused font before its preview runs');
+ ed.doUndo();check(ed.doc.objs[0].shape.font==='Arial','undo restores committed Arial');
+ // Undo restores document selection by ID. Use the live object to verify a click after undo.
+ const restoredText=ed.doc.objs[0];ed.setSel([restoredText]);
+ picker.el.click();row('Courier New').click();await pause();
+ check(restoredText.shape.font==='Courier New','click still commits the selected family');
+ picker.el.remove();
+ const render=ed.render;
+ let recovered=false;
+ const injected=new Error('Synthetic one-frame render error');
+ const onError=e=>{if(e.error===injected)e.preventDefault();};
+ window.addEventListener('error',onError);
+ ed.render=()=>{throw injected;};ed.dirty=true;await frame();
+ ed.render=()=>{render.call(ed);recovered=true;};ed.dirty=true;await frame();
+ check(recovered&&ed.canvas.width>ed.canvas.clientWidth&&ed.view.zoom!==1,'HiDPI canvas redraw resumes after a throwing frame');
+ ed.render=render;window.removeEventListener('error',onError);
  ` : `
  ed.setSel([a]);const before=ed.state();check(ed.isolateSelection(),'enter isolation');await frame();ed.render();
  check(ed.hitTest({x:110,y:40})===null&&ed.hitTest({x:40,y:40})===a,'actual geometry hit tests exclude outsiders');
@@ -50,7 +132,7 @@ window.runFeatureChecks=async()=>{
  `}
  return {errors,passed};
 };` }, bundle: true, write: false, outfile: 'fixture.js', format: 'esm', metafile: true,
- loader: { '.woff': 'empty', '.woff2': 'empty' }, external: ['node:module'], logLevel: 'error',
+ loader: { '.woff': feature === 'font-preview' ? 'dataurl' : 'empty', '.woff2': 'empty' }, external: ['node:module'], logLevel: 'error',
  plugins: [{ name: 'deny-external-boundaries', setup(b) {
    b.onResolve({ filter: /(?:^|\/)files$/ }, () => ({ path: 'files', namespace: 'offline' }));
    b.onResolve({ filter: /(?:^|\/)native$/ }, () => ({ path: 'native', namespace: 'offline' }));

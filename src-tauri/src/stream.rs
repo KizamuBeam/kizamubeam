@@ -68,6 +68,7 @@ pub enum Cmd {
     /// Echtzeitbefehl, wird sofort und ohne Puffer gesendet (? ! ~ 0x18 0x85)
     Realtime(u8),
     Job(Vec<String>),
+    Frame(Vec<String>, usize),
     RuidaJob(Vec<u8>),
     Pause,
     Resume,
@@ -84,6 +85,9 @@ pub trait Events: Send {
 
 struct Job {
     lines: Vec<String>,
+    return_at: Option<usize>,
+    return_waiting_for_idle: bool,
+    return_idle: bool,
     next: usize,
     acked: usize,
     errors: usize,
@@ -229,10 +233,18 @@ impl<P: Read + Write, E: Events> Streamer<P, E> {
                 }
             }
             Cmd::Realtime(b) => self.write(&[b])?,
-            Cmd::Job(lines) => {
+            cmd @ (Cmd::Job(_) | Cmd::Frame(_, _)) => {
                 if self.job.is_none() {
+                    let (lines, return_at) = match cmd {
+                        Cmd::Job(lines) => (lines, None),
+                        Cmd::Frame(lines, index) => (lines, Some(index)),
+                        _ => unreachable!(),
+                    };
                     let total = lines.len();
-                    self.job = Some(Job { lines, next: 0, acked: 0, errors: 0, finishing: false, started: Instant::now() });
+                    self.job = Some(Job {
+                        lines, return_at, return_waiting_for_idle: false, return_idle: false,
+                        next: 0, acked: 0, errors: 0, finishing: false, started: Instant::now(),
+                    });
                     self.busy.store(true, Ordering::SeqCst);
                     self.paused = false;
                     self.events.progress(0, 0, total, 0);
@@ -446,9 +458,22 @@ impl<P: Read + Write, E: Events> Streamer<P, E> {
             return;
         }
         if line.starts_with('<') {
-            if lower.starts_with("<alarm") { self.cancel_fire(); }
             self.events.line(line);
+            if lower.starts_with("<alarm") {
+                self.cancel_fire();
+                if self.job.as_ref().is_some_and(|j| j.return_at.is_some()) {
+                    if let Some(j) = &mut self.job { j.errors = j.errors.max(1); }
+                    self.inflight.clear();
+                    self.inflight_bytes = 0;
+                    self.queue.clear();
+                    self.finish_job();
+                }
+                return;
+            }
             let idle = line.starts_with("<Idle");
+            if let Some(j) = &mut self.job {
+                if j.return_waiting_for_idle { j.return_idle = idle; }
+            }
             if idle && self.job.as_ref().is_some_and(|j| j.finishing) {
                 self.finish_job();
             }
@@ -515,6 +540,21 @@ impl<P: Read + Write, E: Events> Streamer<P, E> {
                     }
                 }
                 break;
+            }
+            // Do not queue the return until every frame command (including M5) was
+            // acknowledged. A rejected frame command must not release this move.
+            if j.return_at == Some(j.next) {
+                if !self.inflight.is_empty() {
+                    break;
+                }
+                if j.errors > 0 {
+                    j.next += 1;
+                    continue;
+                }
+                if live_status && !j.return_idle {
+                    j.return_waiting_for_idle = true;
+                    break;
+                }
             }
             let line = &j.lines[j.next];
             if is_comment(line) {
@@ -595,6 +635,36 @@ mod tests {
     fn sent_lines(f: &Fake) -> Vec<String> {
         let w = f.written.lock().unwrap();
         String::from_utf8_lossy(&w).replace('?', "").lines().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn frame_return_waits_for_laser_off_and_is_skipped_after_an_error_or_stop() {
+        for reply in ["ok\n", "error:20\n", "stop", "alarm"] {
+            let fake = Fake::default();
+            let mut s = Streamer::new(fake.clone(), Log::default(), Arc::new(AtomicBool::new(false)), Protocol::grbl(false));
+            s.handle(Cmd::Frame(vec!["G1 X10 S5".into(), "M5".into(), "G0 X5 Y6".into()], 2)).unwrap();
+            s.fill().unwrap();
+            assert_eq!(sent_lines(&fake), ["G1 X10 S5", "M5"]);
+            s.on_bytes(b"ok\n");
+            s.fill().unwrap();
+            assert_eq!(sent_lines(&fake), ["G1 X10 S5", "M5"]);
+            if reply == "stop" {
+                s.handle(Cmd::Stop).unwrap();
+            } else if reply == "alarm" {
+                s.on_bytes(b"<Alarm|MPos:10,0,0>\n");
+                assert!(s.job.is_none());
+            } else {
+                s.on_bytes(reply.as_bytes());
+            }
+            s.fill().unwrap();
+            assert!(!sent_lines(&fake).iter().any(|line| line == "G0 X5 Y6"));
+            s.on_bytes(b"<Run|MPos:9,0,0>\n");
+            s.fill().unwrap();
+            assert!(!sent_lines(&fake).iter().any(|line| line == "G0 X5 Y6"));
+            s.on_bytes(b"<Idle|MPos:10,0,0>\n");
+            s.fill().unwrap();
+            assert_eq!(sent_lines(&fake).iter().any(|line| line == "G0 X5 Y6"), reply == "ok\n");
+        }
     }
 
     #[test]

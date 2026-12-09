@@ -17,6 +17,10 @@ export interface OutlinePreview {
   /** Optional per-group colors (parallel to holes order); renders each group distinctly. */
   subGroups?: { subs: SubPath[]; color: string; dim?: boolean }[];
   original?: SubPath[];
+  selected?: SubPath[];
+  problem?: SubPath[];
+  inspected?: SubPath[];
+  problemPoint?: Pt;
   excluded?: SubPath[]; removed?: SubPath[]; markers?: Pt[];
   /** Ergebnis zusätzlich flächig füllen und durchgezogen umranden (geführte Formerstellung). */
   accentResult?: boolean;
