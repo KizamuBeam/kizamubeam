@@ -1,9 +1,9 @@
 // Continuous frame (#503): runFrameLoop in src/laser.ts repeats a lap until it is ended, stopped, fails or times out.
 import './core-fixtures-env';
 import assert from 'node:assert/strict';
-const { DEFAULT_DEVICE } = await import('../src/gcode');
-const { frameJob, frameLooping, runFrameLoop } = await import('../src/laser');
-const { machine } = await import('../src/machine');
+const { DEFAULT_DEVICE, Moves } = await import('../src/gcode');
+const { device, frameJob, frameLooping, runFrame, runFrameLoop } = await import('../src/laser');
+const { emptyStatus, machine } = await import('../src/machine');
 
 const m = machine as any;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +37,67 @@ const reset = () => {
 await test('defaults: off, 5 minutes', async () => {
   assert.equal(DEFAULT_DEVICE.frameRepeat, false);
   assert.equal(DEFAULT_DEVICE.frameRepeatMinutes, 5);
+});
+
+await test('dispatch uses the latest valid work position, never a cached or guessed origin', async () => {
+  reset();
+  m.connectedDevice = device.id;
+  m.fwId = device.fw;
+  m.status = emptyStatus();
+  const job = {
+    moves: new Moves(), bounds: { x0: 10, y0: 20, x1: 30, y1: 40 }, travel: null,
+    hull: [], warnings: [], offset: { x: 0, y: 0 }, air: [],
+  };
+  const run = m.runFrame;
+  const prepare = m.prepareFramePosition;
+  m.prepareFramePosition = async () => machine.framePosition(device);
+  const found: (string | null)[] = [];
+  m.runFrame = async (lines: string[], at: number | null) => (found.push(at === null ? null : lines[at]), true);
+  try {
+    for (const status of [
+      '<Idle|MPos:27,39,0>',
+      '<Idle|MPos:27,39,0|WCO:20,30,0>',
+      '<Idle|WPos:8,11,0>',
+      '<Idle|WPos:bad,11,0>',
+      '<Jog|WPos:10,11,0>',
+      '<Idle>',
+    ]) {
+      m.onLine(status);
+      assert.equal(await runFrame(job, false), true);
+    }
+    assert.deepEqual(found, [null, 'G0 X7 Y9', 'G0 X8 Y11', null, null, null]);
+  } finally {
+    m.runFrame = run;
+    m.prepareFramePosition = prepare;
+  }
+});
+
+await test('position capture discards pre-fence reports and converts GRBL inch reports', async () => {
+  reset();
+  m.connectedDevice = device.id;
+  m.fwId = device.fw;
+  m.status = emptyStatus();
+  m.framePositionDirty = true;
+  const query = m.query;
+  let release!: (lines: string[]) => void;
+  m.query = (commands: string[]) => {
+    assert.deepEqual(commands, ['$$']);
+    ++m.frameCommands;
+    return new Promise<string[]>((resolve) => { release = resolve; });
+  };
+  try {
+    const position = machine.prepareFramePosition(device);
+    m.onLine('<Idle|WPos:7,9,0>'); // an in-flight reply from before the origin change
+    release(['$13=1', 'ok']);
+    await Promise.resolve();
+    m.onLine('<Idle|MPos:27,39,0>'); // no confirmed work offset
+    m.onLine('<Idle|WPos:0.5,0.25,0>');
+    assert.deepEqual(await position, { x: 12.7, y: 6.35 });
+  } finally {
+    m.query = query;
+    m.frameReportScale = null;
+    m.framePositionDirty = true;
+  }
 });
 
 await test('repeats until Frame is clicked again, then finishes the current lap', async () => {

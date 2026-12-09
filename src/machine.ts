@@ -108,6 +108,12 @@ export interface WorkOffset {
   known: boolean;
 }
 
+function statusVector(s: string): [number, number, number] | null {
+  const [x, y, z] = s.split(',');
+  if (!x?.trim() || !y?.trim() || ![x, y, z ?? '0'].every((v) => Number.isFinite(Number(v)))) return null;
+  return [Number(x), Number(y), Number(z ?? 0)];
+}
+
 /** Statusbericht auswerten, z. B. <Idle|MPos:1.000,2.000,0.000|FS:0,0|WCO:0.000,0.000,0.000> */
 export function parseStatus(line: string, prev: MachineStatus, wco: WorkOffset): MachineStatus {
   const body = line.replace(/^<|>$/g, '').split('|');
@@ -115,19 +121,16 @@ export function parseStatus(line: string, prev: MachineStatus, wco: WorkOffset):
   // xTool reports `<MPos:x,y,z,a>` without a state word: keep the previous state and read every field
   const stateless = /^[MW]Pos:/.test(body[0]);
   const st: MachineStatus = { ...prev, state: stateless ? prev.state : body[0].split(':')[0], pins: '', acc: '', sd: null };
-  const vec = (s: string) => {
-    const v = s.split(',').map(Number);
-    return [v[0] || 0, v[1] || 0, v[2] || 0] as [number, number, number];
-  };
   let mpos: [number, number, number] | null = null,
     wpos: [number, number, number] | null = null;
   for (const f of stateless ? body : body.slice(1)) {
     const [k, v] = f.split(':');
-    if (k === 'MPos') mpos = vec(v);
-    else if (k === 'WPos') wpos = vec(v);
+    if (k === 'MPos') mpos = statusVector(v ?? '');
+    else if (k === 'WPos') wpos = statusVector(v ?? '');
     else if (k === 'WCO') {
-      wco.v = vec(v);
-      wco.known = true;
+      const offset = statusVector(v ?? '');
+      wco.known = offset !== null;
+      if (offset) wco.v = offset;
     } else if (k === 'FS' || k === 'F') {
       const p = v.split(',').map(Number);
       st.feed = p[0] || 0;
@@ -217,6 +220,10 @@ const REMOTE_METHOD: Record<string, string> = {
 
 class Machine {
   private connectionGeneration = 0;
+  private stopGeneration = 0;
+  frameTicket(): string {
+    return `${this.connectionGeneration}:${this.stopGeneration}`;
+  }
   private connectedDevice = '';
   private fireConnection = -1;
   private fireFirmware: Firmware = 'grbl';
@@ -285,6 +292,10 @@ class Machine {
   /** Beschreibung der Verbindung, z. B. „COM3“ oder „fluidnc.local:23“ */
   where = '';
   status: MachineStatus = emptyStatus();
+  private framePositionAt = -Infinity;
+  private frameReportScale: number | null = null;
+  private framePositionDirty = true;
+  private frameCommands = 0;
   progress: Progress | null = null;
   /** Geschätzte Zeiten je Zeile des laufenden Jobs */
   jobTimes: Float64Array | null = null;
@@ -417,6 +428,8 @@ class Machine {
       await listen<{ e: string; d: unknown }>('remote-event', (e) => this.onRemoteEvent(e.payload.e, e.payload.d)),
       await listen<string>('machine-closed', (e) => {
         ++this.connectionGeneration;
+        this.framePositionAt = -Infinity;
+        this.framePositionDirty = true;
         this.connected = false;
         if (this.fire.locked) void this.fire.stop();
         this.remote = null;
@@ -438,17 +451,25 @@ class Machine {
       const p: [number, number, number] = [+m114[1], +m114[2], +(m114[3] ?? 0)];
       // M114 meldet Werkstückkoordinaten; einen G92-Versatz verrät Marlin nicht (wco bleibt unbekannt)
       this.status = { ...this.status, mpos: p, wpos: p };
+      this.framePositionAt = Number.isFinite(p[0]) && Number.isFinite(p[1]) ? performance.now() : -Infinity;
       this.emit({ type: 'status' });
       return;
     }
     if (line.startsWith('<')) {
       this.status = parseStatus(line, this.status, this.wco);
+      const reported = (key: string) => statusVector(line.match(new RegExp(`(?:<|\\|)${key}:([^|>]+)`))?.[1] ?? '');
+      const hasPosition = reported('WPos') || (reported('MPos') && this.wco.known);
+      this.framePositionAt = this.status.state === 'Idle' && hasPosition ? performance.now() : -Infinity;
       // Jog-Fahrten während aktiven Feuers sind erlaubt (LightBurn-Verhalten);
       // jeder andere Weg aus Idle (Run, Alarm, …) oder ein unsicherer Override stoppt.
       const jogging = this.status.state === 'Jog';
       if (this.fire.locked && this.fire.state !== 'unknown' && ((!jogging && this.status.state !== 'Idle') || !this.fireOverrideSafe())) void this.fire.stop();
       // Alarm heißt Positionsverlust (auch nach $X-Entsperrung neu referenzieren)
-      if (this.status.state.startsWith('Alarm')) this.homed = false;
+      if (this.status.state.startsWith('Alarm')) {
+        this.homed = false;
+        this.wco.known = false;
+        this.framePositionDirty = true;
+      }
       this.trackStoredJob();
       this.emit({ type: 'status' });
       return;
@@ -456,7 +477,12 @@ class Machine {
     const isErr = /^(error|alarm)/i.test(line);
     if ((isErr || losesPosition(line)) && this.fire.locked && this.fire.state !== 'unknown') void this.fire.stop();
     // Alarm oder Controller-Neustart: Referenz ist verloren (wird beim nächsten Homing neu gesetzt)
-    if (losesPosition(line)) this.homed = false;
+    if (losesPosition(line)) {
+      this.homed = false;
+      this.wco.known = false;
+      this.framePositionAt = -Infinity;
+      this.framePositionDirty = true;
+    }
     if (this.capture) {
       const capture = this.capture;
       capture.fn(line);
@@ -475,6 +501,8 @@ class Machine {
     }
     if (this.connected || this.connecting) return;
     this.connecting = true;
+    this.framePositionAt = -Infinity;
+    this.framePositionDirty = true;
     this.wco = { v: [0, 0, 0], known: false };
     this.homed = false;
     this.emit({ type: 'connection' });
@@ -557,6 +585,53 @@ class Machine {
     return this.connected && this.wco.known ? { x: this.wco.v[0], y: this.wco.v[1] } : null;
   }
 
+  /** Recent idle work coordinates, never a guessed origin or a cached position after a move. */
+  framePosition(d: Device): { x: number; y: number } | null {
+    const pos = this.status.wpos;
+    const maxAge = this.fw.poll ? 1500 : 750;
+    if (!this.connected || this.remote || this.running || d.id !== this.connectedDevice ||
+        d.fw !== this.fwId || this.status.state !== 'Idle' || performance.now() - this.framePositionAt > maxAge || !pos) return null;
+    const scale = this.frameReportScale ?? 1;
+    return { x: pos[0] * scale, y: pos[1] * scale };
+  }
+
+  /** Fence console commands before trusting position reports; controller report units can differ from G21. */
+  async prepareFramePosition(d: Device): Promise<{ x: number; y: number } | null> {
+    // xTool has no reliable work-position or completion report. Ruida reads its own position in the link.
+    if (d.fw === 'xtool' || d.fw === 'ruida') return null;
+    const ticket = this.frameTicket();
+    if (this.framePositionDirty) {
+      const commands = this.frameCommands;
+      const grbl = d.fw === 'grbl' || d.fw === 'grblhal' || d.fw === 'fluidnc';
+      const lines = await this.query([grbl ? '$$' : 'M400'], 2500, true);
+      if (ticket !== this.frameTicket() || this.frameCommands !== commands + 1 ||
+          !lines.some((line) => /^ok\b/i.test(line))) return null;
+      const units = lines.map((line) => /^\s*\$(?:13|\/?report\/inches)\s*=\s*(0|1|false|true)(?:\s|$)/i.exec(line)?.[1]).find(Boolean);
+      this.frameReportScale = !grbl ? 1 : units === undefined ? null : /^(1|true)$/i.test(units) ? 25.4 : 1;
+      if (this.frameReportScale === null) return null;
+      this.wco.known = false;
+      this.framePositionAt = -Infinity;
+      this.framePositionDirty = false;
+    }
+    const position = this.framePosition(d);
+    if (position) return position;
+    return new Promise((resolve) => {
+      const done = (position: { x: number; y: number } | null) => {
+        off();
+        clearTimeout(timeout);
+        resolve(position);
+      };
+      const off = this.on((event) => {
+        if (ticket !== this.frameTicket() || this.framePositionDirty) done(null);
+        else if (event.type === 'status') {
+          const position = this.framePosition(d);
+          if (position) done(position);
+        }
+      });
+      const timeout = setTimeout(() => done(null), 3000);
+    });
+  }
+
   private ruidaStart: string | null = null;
   /** Ruida: tell the link the device's "Start from" setting. A job with absolute coordinates ignores the
    *  user origin on a Ruida, so the link reports positions and drives frames without it; with
@@ -575,6 +650,9 @@ class Machine {
    * bleiben während aktiven Testfeuers erlaubt (der Laser bleibt dabei an). */
   async send(line: string, quiet = false, opts: { fireMotion?: boolean } = {}) {
     if (!this.connected) return this.log(t('Nicht verbunden.'), 'error');
+    this.framePositionAt = -Infinity;
+    this.framePositionDirty = true;
+    ++this.frameCommands;
     if (!quiet) this.log(line, 'out');
     // Nullpunkt oder Koordinatensystem ändert sich: bis zur nächsten Meldung der Steuerung gilt er als unbekannt
     if (/G\s*(10|92|5[4-9])\b/i.test(line)) this.wco.known = false;
@@ -698,6 +776,10 @@ class Machine {
 
   /** Echtzeitbefehl: ? Status, ! Halt, ~ Weiter, 0x18 Reset, 0x85 Jog abbrechen, 0x90 … Overrides */
   async realtime(byte: number) {
+    if (byte !== 0x3f) {
+      this.framePositionAt = -Infinity;
+      this.framePositionDirty = true;
+    }
     if (!this.connected) return;
     try {
       await this.call('machine_realtime', { byte });
@@ -707,8 +789,11 @@ class Machine {
   }
 
   /** Auftrag senden: fertige Zeilen oder G-Code, den der Rust-Kern schon vorbereitet hat (prepareGCode) */
-  async runJob(lines: string[], times: Float64Array | null, frame = false) {
-    return this.startJob(lines.length, times, frame, { cmd: 'machine_job', args: { lines } });
+  async runJob(lines: string[], times: Float64Array | null) {
+    return this.startJob(lines.length, times, false, { cmd: 'machine_job', args: { lines } });
+  }
+  async runFrame(lines: string[], returnAt: number | null) {
+    return this.startJob(lines.length, null, true, { cmd: 'machine_job', args: { lines, returnAt } });
   }
   async runPrepared(g: PreparedGCode) {
     if (g.lines) return this.runJob(g.lines, g.times);
@@ -720,9 +805,16 @@ class Machine {
     if (!this.connected) return this.log(t('Nicht verbunden.'), 'error'), false;
     if (this.busy) return this.log(t('Es läuft bereits ein Auftrag.'), 'error'), false;
     if (this.remote) return this.log(t('Über einen anderen KizamuBeam laufen nur Aufträge, die der Host selbst berechnet (Start, Rahmen, Material- und Fokustest).'), 'error'), false;
+    const ticket = this.frameTicket();
     const { invoke } = await import('@tauri-apps/api/core');
+    if (frame && (ticket !== this.frameTicket() || !this.connected || this.running)) return false;
     this.jobTimes = times;
     if (this.fire.locked) return this.log(fireLockMessage(), 'error'), false;
+    this.framePositionAt = -Infinity;
+    if (!frame) {
+      this.framePositionDirty = true;
+      this.wco.known = false;
+    }
     this.jobIsFrame = frame;
     this.jobStarted = performance.now();
     this.progress = { sent: 0, acked: 0, total, errors: 0 };
@@ -749,6 +841,9 @@ class Machine {
     await this.call('machine_resume').catch((e) => this.log(tBackend(String(e)), 'error'));
   }
   async stop() {
+    ++this.stopGeneration;
+    this.framePositionAt = -Infinity;
+    this.framePositionDirty = true;
     this.emit({ type: 'stop' });
     if (this.fire.locked) { await this.fire.stop(); return; }
     if (!this.connected) return;

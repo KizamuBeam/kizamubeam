@@ -3388,6 +3388,7 @@
   "Eigene Schriften": "I miei font",
   "„{font}“ wird für neue Texte verwendet.": "“{font}” verrà utilizzato per i nuovi testi.",
   "Schrift der gewählten Texte: {font}": "Font del testo selezionato: {font}",
+  "Schrift „{font}“ konnte für diesen Text nicht verwendet werden.": "Impossibile usare il font «{font}» per questo testo.",
   "Aus Favoriten entfernen": "Rimuovi dai preferiti",
   "Zu Favoriten": "Aggiungi ai preferiti",
   "fett": "grassetto",

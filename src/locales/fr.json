@@ -3656,6 +3656,7 @@
   "Eigene Schriften": "Mes polices",
   "„{font}“ wird für neue Texte verwendet.": "« {font} » sera utilisée pour les nouveaux textes.",
   "Schrift der gewählten Texte: {font}": "Police du texte sélectionné : {font}",
+  "Schrift „{font}“ konnte für diesen Text nicht verwendet werden.": "Impossible d’utiliser la police « {font} » pour ce texte.",
   "Aus Favoriten entfernen": "Retirer des favoris",
   "Zu Favoriten": "Ajouter aux favoris",
   "fett": "gras",
