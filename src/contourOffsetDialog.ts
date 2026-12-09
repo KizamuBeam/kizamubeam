@@ -72,13 +72,36 @@ export function openContourOffsetDialog(ed: Editor): void {
       onclick: () => { arcIndex = 1 - arcIndex; showInterval(); } }, t('Anderen Bogen wählen'));
     const acceptInterval = h('button', { id: 'contour-offset-add-exclusion', class: 'btn', disabled: true,
       onclick: () => commitInterval() }, t('Roten Bereich übernehmen'));
+    const checkTarget = h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (!topologyValid || !editableTarget()) return;
+      const key = editingTarget;
+      const only = new Map([[key, amounts.get(key) ?? selectedAmount()]]);
+      try {
+        const r = offsetResults(session.sources, session.plan, only, session.tolerance, new Set(), exclusions, assemblyOwners);
+        const result = assessOffsetOutput(session.sources, r.recipes, r.preview, session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer)));
+        if (result.unsafe.length) throw new Error(result.findings.map(issue => issue.msg).join(' ') || t('Die Zielkontur ist auch einzeln mit diesen Einstellungen gesperrt.'));
+        individualFailures.delete(key);
+        info.textContent = t('Die Zielkontur ist einzeln gültig. Die aktuelle Auswahl bleibt unverändert.');
+      } catch (error) {
+        const reason = exclusionFailure(error);
+        individualFailures.set(key, reason);
+        info.textContent = reason;
+      }
+      list();
+    } }, t('Zielkontur einzeln prüfen'));
+    const deselectTarget = h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (amounts.delete(editingTarget)) { resetInterval(); refresh(); }
+    } }, t('Zielkontur abwählen'));
     const remainderChoices = h('div', { id: 'contour-offset-remainders', class: 'outline-choices' });
+    const repairChoices = h('div', { class: 'note' });
     const info = h('p', { class: 'note', role: 'status', 'aria-live': 'polite' });
-    const requestStatus = h('p', { id: 'contour-offset-request-status', class: 'note', role: 'status', 'aria-live': 'polite' });
+    const requestStatus = h('div', { id: 'contour-offset-request-status', class: 'note', role: 'status', 'aria-live': 'polite' });
     const cancelEndpoint = h('button', { id: 'contour-offset-cancel-endpoint', class: 'btn', disabled: true,
       onclick: () => { resetInterval(); refresh(); } }, t('Bereichsauswahl neu beginnen'));
     const apply = h('button', { class: 'btn primary' }, t('Anwenden'));
     let manufacturingWarnings = false;
+    let outputFindings: string[] = [];
+    const individualFailures = new Map<string, string>();
     let openSourceWarnings = false;
     let valid = true, topologyValid = true, topologyError = '', applying = false, disposed = false;
     const selectedAmount = () => magnitude.valueAsNumber * Number(direction.value);
@@ -158,6 +181,19 @@ export function openContourOffsetDialog(ed: Editor): void {
       resetInterval(); refresh();
     };
     const faces = () => session.plan.contours.map(c => ({ layer: 0, subs: [{ closed: true, nodes: c.points }] }));
+    const inspectBlocked = (index: number) => {
+      const contour = session.plan.contours[index];
+      preview.problemPoint = contour.blockedAt;
+      preview.hover = index;
+      info.textContent = contour.touchingAtBlock
+        ? t('Lösungsvorschlag: An der markierten Engstelle treffen sich zwei Teilflächen. Die Lochgrenzen in der Quellform zu zwei getrennten, geschlossenen Konturen mit Abstand korrigieren. Danach den Versatz erneut öffnen.')
+        : t('Lösungsvorschlag: Die markierte Quellstelle auf Lücken oder überlagerte Kanten prüfen. Nur die beabsichtigte Lochgrenze schließen beziehungsweise die doppelte Kante entfernen. Danach den Versatz erneut öffnen.');
+      if (contour.blockedAt) {
+        const { x, y } = contour.blockedAt;
+        ed.zoomBox({ x: x - 5, y: y - 5, w: 10, h: 10 });
+      }
+      ed.redraw();
+    };
     const showSection = (section?: OffsetSection) => {
       hoveredSection = section;
       preview.excluded = offsetExcludedPaths(session.sources, activeOffsetExclusions(session.sources, session.plan, amounts, exclusions));
@@ -213,7 +249,11 @@ export function openContourOffsetDialog(ed: Editor): void {
           showInterval(); return;
         }
         const i = locate(p.x, p.y); if (i < 0) return;
-        if (session.plan.contours[i].blocked) { info.textContent = session.plan.contours[i].blocked!; return; }
+        if (session.plan.contours[i].blocked) {
+          preview.problemPoint = session.plan.contours[i].blockedAt;
+          info.textContent = session.plan.contours[i].blocked!;
+          ed.redraw(); return;
+        }
         toggle(i);
       },
       move: p => {
@@ -243,40 +283,64 @@ export function openContourOffsetDialog(ed: Editor): void {
       resetInterval(); refresh();
     };
     const list = () => {
+      const focused = [...choices.children].findIndex(row => row.contains(document.activeElement));
+      const scroll = choices.scrollTop;
       choices.replaceChildren();
       session.plan.contours.forEach((c, i) => {
         const checkbox = h('input', { type: 'checkbox', checked: amounts.has(c.key), disabled: !!c.blocked, title: c.blocked ?? '', onchange: () => {
           toggle(i);
         } });
         const ids = [...new Set(c.members.map(m => session.sources[m.owner].id))].join(', ');
-        choices.append(h('label', { class: 'check', title: c.blocked ?? '' }, checkbox, t('Kontur {n} · Quellobjekte {ids}', { n: i + 1, ids: ids || '—' }),
-          c.blocked ? ` — ${c.blocked}` : c.legacy ? ` — ${t('Bestehender Versatz')}` : '',
-          !valid && amounts.has(c.key) ? ` — ${t('Angefordert; Gesamtprüfung ausstehend')}` : ''));
+        // requestError is global (input range, assembly, topology, whole-selection geometry) and no
+        // thrown error carries contour identity; rows must not look like the defective element.
+        const problem = c.blocked ?? individualFailures.get(c.key) ?? '';
+        const pending = !valid && amounts.has(c.key) && !problem;
+        const reveal = () => { preview.hover = i; preview.problemPoint = c.blockedAt; ed.redraw(); };
+        const clear = (event: Event) => {
+          if (event instanceof FocusEvent && event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return;
+          if (preview.hover === i) { preview.hover = -1; ed.redraw(); }
+        };
+        choices.append(h('div', { class: `contour-offset-choice${problem ? ' contour-offset-problem' : pending ? ' contour-offset-pending' : ''}`,
+          title: problem || (pending ? t('Angefordert; Gesamtprüfung ausstehend') : ''), tabindex: c.blocked ? 0 : undefined,
+          onpointerenter: reveal, onpointerleave: clear, onfocusin: reveal, onfocusout: clear }, h('label', { class: 'check' }, checkbox,
+          t('Kontur {n} · Quellobjekte {ids}', { n: i + 1, ids: ids || '—' }),
+          problem ? ` — ${problem}` : pending ? ` — ${t('Angefordert; Gesamtprüfung ausstehend')}` : c.legacy ? ` — ${t('Bestehender Versatz')}` : ''),
+          c.blockedAt ? h('button', { type: 'button', class: 'btn', onclick: () => inspectBlocked(i) }, t('Quellstelle und Korrektur anzeigen')) : null));
       });
+      choices.scrollTop = scroll;
+      if (focused >= 0) {
+        const row = choices.children[focused] as HTMLElement | undefined;
+        (row?.querySelector<HTMLInputElement>('input:not(:disabled)') ?? row)?.focus({ preventScroll: true });
+      }
     };
     const updateRequestStatus = () => {
       requestStatus.textContent = valid ? openSourceWarnings ? t('Achtung: Verbleibende Quellreste werden offene Linien. Darauf wirkt kein Layer-Kerf; die gemeinsame Ergebniskontur bleibt geschlossen. Diese Änderung muss bestätigt werden.') : '' : hasValidPreview ?
         t('Anforderung ausstehend. Türkis: letzte gültige Vorschau, nicht die aktuelle Anforderung. Rot: angeforderte Ausschlüsse. Anwenden ist gesperrt; Abschnitte bearbeiten oder Konturen abwählen.') :
         t('Anforderung ausstehend; noch keine gültige Vorschau. Rot: angeforderte Ausschlüsse. Anwenden ist gesperrt; Abschnitte bearbeiten oder Konturen abwählen.');
       if (!valid && requestError) requestStatus.textContent = requestError + ' ' + requestStatus.textContent;
-      choices.querySelectorAll<HTMLInputElement>('input').forEach((box, index) => {
-        const contour = session.plan.contours[index];
-        box.checked = amounts.has(contour.key);
-        box.title = !valid && box.checked ? t('Angefordert; Gesamtprüfung ausstehend') : contour.blocked ?? '';
-      });
+      if (outputFindings.length) requestStatus.append(h('ul', {}, ...outputFindings.map(message => h('li', {}, message))));
     };
     const refresh = () => {
+      individualFailures.clear();
+      preview.hover = -1;
+      preview.problemPoint = undefined;
       valid = true;
       requestError = '';
+      outputFindings = [];
+      repairChoices.replaceChildren();
       let resultAvailable = false;
       manufacturingWarnings = false;
       openSourceWarnings = false;
       listTargets();
+      checkTarget.disabled = !editableTarget();
+      deselectTarget.disabled = !amounts.has(editingTarget);
       targetSource.hidden = sourceLabel.hidden = advancedHint.hidden = mode.value !== 'endpoints';
       swapArc.hidden = acceptInterval.hidden = cancelEndpoint.hidden = mode.value !== 'endpoints';
       targetSection.hidden = sectionHint.hidden = sectionLabel.hidden = mode.value !== 'exclude';
       preview.holes = faces().map(face => face.subs);
-      preview.original = faces().filter((_face, i) => amounts.has(session.plan.contours[i].key)).flatMap(face => face.subs);
+      preview.selected = preview.holes.filter((_face, i) => amounts.has(session.plan.contours[i].key)).flat();
+      preview.problem = [];
+      preview.inspected = [];
       preview.excluded = offsetExcludedPaths(session.sources, activeOffsetExclusions(session.sources, session.plan, amounts, exclusions));
       excludedChoices.replaceChildren();
       for (const [id, spans] of exclusions) spans.forEach((span, index) => {
@@ -295,6 +359,8 @@ export function openContourOffsetDialog(ed: Editor): void {
         resultAvailable = true;
         const assessment = assessOffsetOutput(session.sources, r.recipes, r.preview,
           session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer)));
+        preview.problem = assessment.findings.flatMap(issue => issue.lines.map(nodes => ({ closed: false, nodes })));
+        outputFindings = [...new Set(assessment.findings.map(issue => issue.msg))].slice(0, 5);
         openSourceWarnings = assessment.warnings.includes('open-source-remainders');
         if (!assessment.unsafe.length) {
           preview.subs = r.recipes.flatMap((recipe, i) => recipe ? recipe.result.map(path => offsetWorldPath(session.sources[i], path)) : []);
@@ -305,13 +371,66 @@ export function openContourOffsetDialog(ed: Editor): void {
         for (const part of r.remainders) {
           const box = h('input', { type: 'checkbox', checked: removals.has(part.key), disabled: part.protected,
             onchange: () => { if (box.checked) removals.add(part.key); else removals.delete(part.key); refresh(); } });
-          remainderChoices.append(h('label', { class: 'check' }, box,
+          const inspect = (show: boolean) => { preview.inspected = show ? [part.path] : []; ed.redraw(); };
+          remainderChoices.append(h('label', { class: 'check', tabindex: 0,
+            onpointerenter: () => inspect(true), onpointerleave: () => inspect(false),
+            onfocusin: () => inspect(true), onfocusout: () => inspect(false) }, box,
             t('Reststück · Objekt {id}, Teilpfad {sub}', { id: session.sources[part.owner].id, sub: part.sub + 1 }),
             part.protected ? ` — ${t('Geschützt')}` : ''));
         }
+        {
+          const short = r.remainders.filter(part => !part.protected && !removals.has(part.key) && part.path.nodes.reduce((length, n, i, nodes) => {
+            if (!i) return length;
+            const prev = nodes[i - 1], a = prev.cout ?? prev, b = n.cin ?? n;
+            return length + Math.hypot(a.x - prev.x, a.y - prev.y) + Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(n.x - b.x, n.y - b.y);
+          }, 0) <= 1);
+          if (short.length && short.length <= 8 && (!assessment.unsafe.length || assessment.unsafe.some(reason => reason === 'new-open-output' || reason === 'new-unjoined-output' || reason === 'open-output-with-kerf-or-fill'))) {
+            // Chunked async search: yield between trials so real progress paints, cancel works
+            // and the UI thread never blocks.
+            let cancelled = false;
+            const progress = h('p', { class: 'note', role: 'status', hidden: true });
+            const cancelSearch = h('button', { type: 'button', class: 'btn', hidden: true }, t('Suche abbrechen'));
+            const stopProgress = () => { progress.hidden = true; cancelSearch.hidden = true; };
+            const searchButton = h('button', { type: 'button', class: 'btn', onclick: () => {
+              cancelled = false;
+              searchButton.disabled = true;
+              progress.hidden = false; cancelSearch.hidden = false;
+              void (async () => {
+                // Bound the optional work and never remove protected or longer source geometry.
+                const trials = short.map(part => [part]);
+                if (short.length > 1 && short.length <= 3) trials.push(short);
+                let failure = '';
+                for (let i = 0; i < trials.length; i++) {
+                  await new Promise<void>(resolve => setTimeout(resolve, 0));
+                  if (cancelled) { stopProgress(); searchButton.disabled = false; return; }
+                  if (disposed || !searchButton.isConnected) return;
+                  progress.textContent = t('Korrektur wird gesucht: Variante {done} von {total}.', { done: i + 1, total: trials.length });
+                  const parts = trials[i];
+                  const proposed = new Set([...removals, ...parts.map(part => part.key)]);
+                  try {
+                    const trial = offsetResults(session.sources, session.plan, amounts, session.tolerance, proposed, exclusions, assemblyOwners);
+                    if (assessOffsetOutput(session.sources, trial.recipes, trial.preview, session.leaves.map(o => ed.doc.layers[o.layer] ?? defaultLayer(o.layer))).unsafe.length) continue;
+                    const inspect = (show: boolean) => { preview.inspected = show ? parts.map(part => part.path) : []; ed.redraw(); };
+                    repairChoices.append(h('p', {}, t('Das Ergebnis besteht die Ausgabeprüfung ohne die markierten kurzen Reststücke.')),
+                      h('button', { type: 'button', class: 'btn', onpointerenter: () => inspect(true), onpointerleave: () => inspect(false),
+                        onfocus: () => inspect(true), onblur: () => inspect(false), onclick: () => { for (const part of parts) removals.add(part.key); refresh(); } }, t('Vorgeschlagene Reststücke zur Entfernung markieren')));
+                    inspect(true);
+                    stopProgress();
+                    return;
+                  } catch (error) { failure = exclusionFailure(error); /* Rejected trial; leave the pending edits untouched. */ }
+                }
+                stopProgress();
+                if (cancelled) { searchButton.disabled = false; return; }
+                // A genuine trial error is not a definitive "nothing found" result.
+                if (failure) { searchButton.disabled = false; repairChoices.append(h('p', {}, t('Die Korrektursuche ist fehlgeschlagen: {reason}', { reason: failure }))); }
+                else repairChoices.append(h('p', {}, t('Keine geprüfte Korrektur mit kurzen Reststücken gefunden.')));
+              })();
+            } }, t('Korrektur für kurze Reststücke suchen'));
+            cancelSearch.onclick = () => { cancelled = true; };
+            repairChoices.append(searchButton, progress, cancelSearch);
+          }
+        }
         if (assessment.unsafe.length) throw new Error(t('Ergebnis gesperrt: Der Versatz erzeugt neue offene oder unverbundene Konturen oder eine ungeklärte Kerf-/Füllwirkung. Problematische Kontur abwählen oder Reststücke gezielt prüfen.'));
-        preview.original = faces().filter((_face, i) => amounts.has(session.plan.contours[i].key)).flatMap(face => face.subs);
-        preview.holes = faces().map(face => face.subs);
         info.textContent = t('{chosen} von {total} Konturen versetzt; {unused} freie Linienenden. Erkennung wie beim Außenkontur-Werkzeug.',
           { chosen: amounts.size, total: session.plan.contours.length, unused: session.plan.unused });
         manufacturingWarnings = assessment.warnings.some(w => w === 'small-area' || w === 'narrow-span');
@@ -325,13 +444,14 @@ export function openContourOffsetDialog(ed: Editor): void {
         valid = false;
         const reason = exclusionFailure(error);
         requestError = reason;
-        info.textContent = preview.subs.length ? t('{reason} Letzte gültige Vorschau bleibt sichtbar; Anwenden ist gesperrt.', { reason }) : reason;
+        info.textContent = '';
       }
       if (!resultAvailable) {
         preview.removed = [];
         remainderChoices.querySelectorAll<HTMLInputElement>('input').forEach(box => { box.disabled = true; });
       }
       updateRequestStatus();
+      list();
       apply.disabled = !valid || !!endpoint || (!amounts.size && !session.sources.some(s => s.edits.length));
       if (endpoint) showInterval();
       ed.redraw();
@@ -363,18 +483,22 @@ export function openContourOffsetDialog(ed: Editor): void {
           if (edit.outputOwner !== undefined && session.plan.contours.some(c => c.key === edit.token)) assemblyOwners.set(edit.token, edit.outputOwner);
         editingTarget = amounts.keys().next().value ?? '';
         removals.clear(); resetInterval();
-        preview.hover = -1; list(); refresh();
+        preview.hover = -1; refresh();
       } catch (error) {
         topologyValid = false; topologyError = error instanceof Error ? error.message : String(error);
         valid = false; apply.disabled = true;
-        requestError = topologyError;
+        // Announce the reason exactly once, via info below; requestStatus must not repeat it.
+        requestError = '';
+        checkTarget.disabled = true;
+        outputFindings = []; preview.problem = []; individualFailures.clear();
         updateRequestStatus();
+        list();
         const reason = error instanceof Error ? error.message : String(error);
         info.textContent = preview.subs.length ? t('{reason} Letzte gültige Vorschau bleibt sichtbar; Anwenden ist gesperrt.', { reason }) : reason; ed.redraw();
       }
     });
     dlg.append(title,
-      h('p', { class: 'note' }, t('Konturen auf der Arbeitsfläche anklicken oder unten wählen. Grau: Quelle. Türkis gestrichelt: Versatz. Jede Teilkontur bleibt bei ihrem ursprünglichen Objekt und ihrer Gruppe.')),
+      h('p', { class: 'note' }, t('Konturen anklicken oder unten wählen. Gelb: Auswahl. Türkis gestrichelt: Versatz. Pink gestrichelt: Befund der Ausgabeprüfung.')),
       h('div', { class: 'form' },
         h('label', { for: magnitude.id }, t('Abstand (mm)')), magnitude,
         h('label', { for: direction.id }, t('Richtung')), direction,
@@ -385,11 +509,12 @@ export function openContourOffsetDialog(ed: Editor): void {
       sectionHint,
       advancedHint,
       h('label', { for: targetContour.id }, t('Zielkontur für Ausnahme')), targetContour,
+      checkTarget, deselectTarget,
       assemblyControls,
       sourceLabel, targetSource,
       sectionLabel, targetSection,
        swapArc, acceptInterval, cancelEndpoint, info, requestStatus, choices, excludedChoices,
-      h('h4', {}, t('Reststücke gezielt entfernen')), remainderChoices,
+      h('h4', {}, t('Reststücke gezielt entfernen')), repairChoices, remainderChoices,
       h('p', { class: 'note' }, t('Markierte Reststücke werden orange gestrichelt dargestellt und erst nach Bestätigung entfernt. Geschützte Abschnitte bleiben erhalten.')),
       h('button', { class: 'btn', onclick: () => { amounts.clear(); resetInterval(); refresh(); } }, t('Alle lokalen Versätze entfernen')),
       h('p', { class: 'note' }, t('Standard: Originalform und Versatzrezept bleiben gespeichert. Dauerhaftes Festschreiben ersetzt nur die Geometrie im jeweiligen Quellobjekt. Knotenbearbeitung oder Zusammenführen ist dafür nicht nötig.')),
@@ -435,6 +560,6 @@ export function openContourOffsetDialog(ed: Editor): void {
     dlg.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); dlg.close(); } });
     document.body.append(dlg); dlg.show(); ed.outlinePreview = preview;
     ed.on(changed); ed.canvas.addEventListener('pointerleave', leave);
-    disposeWindow = movableToolWindow(dlg, title, () => {}); list(); refresh();
+    disposeWindow = movableToolWindow(dlg, title, () => {}); refresh();
   } catch (error) { open.delete(ed); ed.hint = error instanceof Error ? error.message : String(error); ed.emit('tool'); }
 }

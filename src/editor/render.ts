@@ -723,8 +723,20 @@ export class EditorRender {
         ctx.setLineDash([2 * px, 3 * px]); ctx.stroke(subsToPath2D(preview.original));
       }
       if (preview.hover >= 0 && preview.holes[preview.hover]) {
+        const hovered = subsToPath2D(preview.holes[preview.hover]);
         ctx.fillStyle = 'rgba(255,150,35,0.3)';
-        ctx.fill(subsToPath2D(preview.holes[preview.hover]), 'evenodd');
+        ctx.fill(hovered, 'evenodd');
+        if (preview.selected) {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#ffab53'; ctx.lineWidth = 3 * px; ctx.stroke(hovered);
+        }
+      }
+      if (preview.selected?.length) {
+        const selected = subsToPath2D(preview.selected);
+        ctx.fillStyle = 'rgba(255,215,85,0.18)'; ctx.fill(selected, 'evenodd');
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#22222a'; ctx.lineWidth = 6 * px; ctx.stroke(selected);
+        ctx.strokeStyle = '#ffdb59'; ctx.lineWidth = 3 * px; ctx.stroke(selected);
       }
       if (preview.subGroups?.length) {
         preview.subGroups.forEach((g, i) => {
@@ -757,6 +769,23 @@ export class EditorRender {
         ctx.setLineDash([]);
         ctx.stroke(subsToPath2D(preview.subs));
         ctx.restore();
+      }
+      if (preview.problem?.length) {
+        ctx.strokeStyle = '#ff5473'; ctx.lineWidth = 3 * px;
+        ctx.setLineDash([2 * px, 3 * px]); ctx.stroke(subsToPath2D(preview.problem));
+      }
+      if (preview.inspected?.length) {
+        const path = subsToPath2D(preview.inspected);
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#22222a'; ctx.lineWidth = 6 * px; ctx.stroke(path);
+        ctx.strokeStyle = '#ffa657'; ctx.lineWidth = 3 * px; ctx.stroke(path);
+      }
+      const problemPoint = preview.problemPoint;
+      if (problemPoint) {
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(problemPoint.x, problemPoint.y, 7 * px, 0, Math.PI * 2);
+        ctx.strokeStyle = '#22222a'; ctx.lineWidth = 6 * px; ctx.stroke();
+        ctx.strokeStyle = '#ff5473'; ctx.lineWidth = 3 * px; ctx.stroke();
       }
       if (preview.removed?.length) {
         ctx.strokeStyle = '#c77414'; ctx.lineWidth = 3 * px;
