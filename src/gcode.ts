@@ -18,6 +18,7 @@ import { addPt, boxesOf, buildContainment, containsStrict, emptyBox } from './po
 import { ruidaParamsForJob, sanitizeRuidaFilename, writeRuida } from './ruida';
 import { normalizeMacroVars, normalizeMacros, type Macro } from './macros';
 import { checkCustomGcode, compileJobGraph, nodeLabel, pauseSupported, stepDeviations, type JobPart, type JobStep, type OpStep, type OrderPreset, type StepOverride } from './jobGraph';
+import { spaceOffsetRings, type OffsetRing } from './offsetSpacing';
 export { sanitizeRuidaFilename };
 
 // ---------- Geräte und Firmware ----------
@@ -1340,6 +1341,9 @@ function keepStarts(src: Poly[], res: Poly[]): Poly[] {
 /** Höchstzahl der Ringe je Insel, falls Abstand und Fläche nicht zusammenpassen */
 const MAX_RINGS = 20000;
 
+/** Ringe mit weniger als dieser Netto-Fläche sind Verschleißspuren, keine Gravur */
+const MIN_RING_AREA = 0.01; // mm²
+
 /**
  * Vereinigung aller geschlossenen Polys (Gerade-Ungerade) als Inseln: je Insel Außenkontur plus Löcher
  * (Clipper-Koordinaten). Inseln in Löchern sind eigene Inseln. Geteilt von Offset- und Zeilenfüllung.
@@ -1403,29 +1407,46 @@ function fillRegions(polys: Poly[], order: FillOrder): Poly[][] {
  * behält. Jede zusammenhängende Fläche (Insel samt Löchern) wird vollständig von außen nach innen gefüllt,
  * bevor es zur nächstgelegenen weitergeht; jeder Ring beginnt am Punkt, der dem vorigen Ende am nächsten liegt.
  */
-function offsetFillRings(polys: Poly[], step: number, from: Pt): Poly[] {
+function offsetFillRings(polys: Poly[], step: number, from: Pt, maxRings = 0): Poly[] {
   const closed = polys.filter((p) => p.closed);
   if (!closed.length || !(step > 0)) return [];
   const { Clipper, ClipperOffset, JoinType, EndType } = ClipperLib;
   // Inseln: Außenkontur mit ihren Löchern; Inseln in Löchern sind eigene Inseln
   const islands = unionIslands(polys);
+  const limit = maxRings > 0 ? Math.min(Math.round(maxRings), MAX_RINGS) : MAX_RINGS;
+  const signedAreaK = (p: ClipperLib.Path): number => {
+    let a = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j].X * p[i].Y - p[i].X * p[j].Y);
+    return a / 2;
+  };
+  // Ring j = Material-Umriss in Tiefe (j + 0.5) * step: Außenkante und Lochkanten in einem
+  // gemeinsamen Versatz von der Original-Insel aus, damit keine Fehlerkumulation entsteht.
+  // Der zusammengeführte Ergebnis-Ring ist das tatsächliche Material nach der Versetzung.
   const ringsOf = (island: ClipperLib.Paths): Poly[] => {
-    // Ring für Ring vom vorigen aus versetzen; Aufräumen hält die Punktzahl an runden Ecken klein
-    const out: Poly[] = [];
-    let area = island;
-    for (let k = 0; k < MAX_RINGS && area.length; k++) {
+    const outer = island[0];
+    const holes = island.slice(1);
+    const out: OffsetRing[] = [];
+    for (let k = 0; k < limit; k++) {
+      const d = (k + 0.5) * step;
       const co = new ClipperOffset(2, FLATTEN_TOL * KSCALE);
-      co.AddPaths(area, JoinType.jtRound, EndType.etClosedPolygon);
+      co.AddPaths([outer, ...holes], JoinType.jtRound, EndType.etClosedPolygon);
       const next: ClipperLib.Paths = [];
-      co.Execute(next, -(k ? step : step / 2) * KSCALE);
-      area = Clipper.CleanPolygons(next, FLATTEN_TOL * KSCALE).filter((p) => p.length > 2);
-      for (const p of area) out.push({ pts: p.map((q) => ({ x: q.X / KSCALE, y: q.Y / KSCALE })), closed: true });
+      co.Execute(next, -d * KSCALE);
+      const paths = Clipper.CleanPolygons(next, FLATTEN_TOL * KSCALE).filter((p) => p.length > 2);
+      const net = paths.reduce((s, p) => s + signedAreaK(p), 0) / (KSCALE * KSCALE);
+      // Material ist aufgebraucht oder das Loch hat es überdeckt: keine Ringe mehr ausgeben
+      if (net <= MIN_RING_AREA) break;
+      for (const p of paths) out.push({ pts: p.map((q) => ({ x: q.X / KSCALE, y: q.Y / KSCALE })), stage: k });
     }
-    return out;
+    return spaceOffsetRings(out, step, islandPolys(island).map(p => p.pts));
   };
   const groups = islands.map(ringsOf).filter((g) => g.length);
   const dist2 = (a: Pt, b: Pt) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
   const nearest = (p: Poly, cur: Pt) => {
+    if (!p.closed) {
+      const last = p.pts.length - 1;
+      return dist2(p.pts[0], cur) <= dist2(p.pts[last], cur) ? 0 : last;
+    }
     let best = 0;
     for (let j = 1; j < p.pts.length; j++) if (dist2(p.pts[j], cur) < dist2(p.pts[best], cur)) best = j;
     return best;
@@ -1444,9 +1465,10 @@ function offsetFillRings(polys: Poly[], step: number, from: Pt): Poly[] {
     }
     done[gi] = 1;
     for (const r of groups[gi]) {
-      const q = startAt(r, nearest(r, cur));
+      const k = nearest(r, cur);
+      const q = r.closed ? startAt(r, k) : k ? { ...r, pts: r.pts.slice().reverse() } : r;
       out.push(q);
-      cur = q.pts[0];
+      cur = q.closed ? q.pts[0] : q.pts.at(-1)!;
     }
   }
   return out;
@@ -1948,13 +1970,13 @@ function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number
   const s = e.power / 100;
   const passes = Math.max(1, e.passes);
   if (e.mode === 'fill' && e.fillStyle === 'offset') {
-    const rings = offsetFillRings(polys, Math.max(0.01, e.interval), { x: mv.lastX(), y: mv.lastY() });
+    const rings = offsetFillRings(polys, Math.max(0.01, e.interval), { x: mv.lastX(), y: mv.lastY() }, e.maxRings);
     for (let p = 0; p < passes; p++) {
       pass(p);
       for (const r of rings) {
         mv.push(r.pts[0].x, r.pts[0].y, 0, 0, li, MOVE_TRAVEL, si);
         for (let i = 1; i < r.pts.length; i++) mv.push(r.pts[i].x, r.pts[i].y, e.speed, s, li, s > 0 ? MOVE_ENGRAVE : MOVE_TRAVEL, si);
-        mv.push(r.pts[0].x, r.pts[0].y, e.speed, s, li, s > 0 ? MOVE_ENGRAVE : MOVE_TRAVEL, si);
+        if (r.closed) mv.push(r.pts[0].x, r.pts[0].y, e.speed, s, li, s > 0 ? MOVE_ENGRAVE : MOVE_TRAVEL, si);
       }
     }
     return;
