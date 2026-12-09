@@ -108,6 +108,7 @@
     "test:focus": "node scripts/run-ts.mjs scripts/focustest-test.ts",
     "test:vecformats": "node scripts/run-ts.mjs scripts/vecformats-test.ts",
     "test:printcut": "node scripts/run-ts.mjs scripts/printcut-test.ts",
+    "test:print": "node scripts/run-ts.mjs scripts/print-test.ts",
     "test:jig": "node scripts/run-ts.mjs scripts/jig-test.ts",
     "test:arcs": "node scripts/run-ts.mjs scripts/arcs-test.ts",
     "test:sync": "node scripts/run-ts.mjs scripts/sync-test.ts",

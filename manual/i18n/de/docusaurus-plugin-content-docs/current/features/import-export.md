@@ -89,6 +89,21 @@ PDF- und Illustrator-Export öffnen zuerst einen Dialog. Er merkt sich die letzt
 
 Das MCP-Werkzeug `save_document` nimmt dieselben Optionen im Feld `pdf`.
 
+## Drucken 1:1
+
+**Datei → Drucken …** (Strg+P, auf dem Mac Cmd+P) druckt das Design in echter Größe auf Papier, damit du Maße, Passung und Lage vor dem Lasern prüfen kannst.
+
+- **Umfang:** aktuelle Seite, nur die Auswahl oder alle Seiten. Gedruckt werden nur sichtbare Layer mit Ausgabe.
+- **Papier** A5, A4, A3, US Letter oder US Legal; **Ausrichtung** Hoch-, Querformat oder automatisch (die mit weniger Blättern).
+- **Rand:** Abstand zum Papierrand; die meisten Drucker drucken die äußeren 3–6 mm nicht.
+- **Überlappung:** Ist das Design größer als ein Blatt, wird es auf mehrere Blätter verteilt, beschriftet mit A1, A2 … B1. Jedes Blatt wiederholt so viel vom Nachbarblatt; dünne Linien und Pfeile zeigen, wo das nächste Blatt anfängt, damit du sie zusammenkleben kannst.
+- **Farben** alles schwarz oder nach Layer, **Füllungen** als Kontur (Standard) oder wie im Layer, **Bilder** wahlweise.
+- **Arbeitsbereich mitdrucken** zeichnet den Rahmen des Betts und behält die Lage des Designs auf dem Bett.
+
+Die Vorschau zeigt, wie die Blätter über dem Design liegen. Jedes Blatt hat unten und rechts ein Lineal (bis 100 mm) und den Hinweis, mit 100 % zu drucken.
+
+**Drucken …** erzeugt ein PDF und öffnet es in deinem PDF-Programm (Vorschau, Acrobat, Browser). Drucke von dort mit **Tatsächliche Größe** bzw. Skalierung **100 %**, nie mit „An Seite anpassen“. Miss danach die Lineale nach: Sind 100 mm auf dem Lineal auch 100 mm auf dem Papier, stimmt der Maßstab. **Als PDF speichern …** legt dieselbe Datei stattdessen ab.
+
 ## G-Code
 
 **Laser → G-Code speichern …** schreibt den Job der aktuellen Seite für das gewählte Gerät, genau so, wie er an den Laser ginge, einschließlich der G-Code-Skripte des Geräts. So lassen sich Jobs von einer SD-Karte oder mit einem anderen Programm ausführen.

@@ -89,6 +89,21 @@ PDF and Illustrator export open a dialog first. It remembers the last settings; 
 
 The MCP tool `save_document` takes the same options as the field `pdf`.
 
+## Printing at 1:1
+
+**File → Print …** (Ctrl+P, Cmd+P on macOS) prints the design on paper at its real size, so you can check dimensions, fit and placement before lasering.
+
+- **Scope:** the current page, only the selection, or all pages. Only visible layers with output are printed.
+- **Paper** A5, A4, A3, US Letter or US Legal; **orientation** portrait, landscape or automatic (the one that needs fewer sheets).
+- **Margin:** distance to the paper edge; most printers cannot print the outer 3–6 mm.
+- **Overlap:** a design larger than one sheet is split over several sheets, labelled A1, A2 … B1. Every sheet repeats this much of its neighbour; thin lines and arrows show where the next sheet starts, so you can glue them together.
+- **Colours** all black or by layer, **fills** as outlines (default) or as the layer says, **images** optional.
+- **Print the work area** adds the bed frame and keeps the design where it sits on the bed.
+
+The preview shows how the sheets lie over the design. Every sheet has a ruler along the bottom and the right edge (up to 100 mm) and the reminder to print at 100 %.
+
+**Print …** creates a PDF and opens it in your PDF program (Preview, Acrobat, the browser). Print from there with **Actual size** or scale **100 %**, never “Fit to page”. Then measure the rulers: if 100 mm on the ruler is 100 mm on the paper, the print is true to scale. **Save as PDF …** stores the same file instead.
+
 ## G-code
 
 **Laser → Save GCode …** writes the job of the current page for the selected device, exactly as it would be sent to the laser, including custom G-code scripts of the device. Use this to run jobs from an SD card or another sender.

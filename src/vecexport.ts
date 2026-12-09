@@ -74,6 +74,12 @@ export type ExportItem = ExportPath | ExportImage | ExportText | ExportNote;
 export interface ExportPage {
   name: string;
   items: ExportItem[];
+  /** Fixed page size and position of the world origin on it (overrides pageSize; printing on tiles) */
+  frame?: { w: number; h: number; dx: number; dy: number };
+  /** Draw the items only inside this rectangle (page mm from the top left) */
+  clip?: { x: number; y: number; w: number; h: number };
+  /** Items drawn after the clipped content and outside the clip (print sheet: rulers, marks, labels) */
+  overlay?: ExportItem[];
 }
 
 export interface LayerInfo {
@@ -587,7 +593,7 @@ export function buildPdf(pages: ExportPage[], o: PdfOptions): Uint8Array {
     info = alloc();
 
   // ----- Ebenen: Layer, die irgendwo vorkommen, und Zusatzgruppen -----
-  const allItems = pages.flatMap((p) => p.items);
+  const allItems = pages.flatMap((p) => [...p.items, ...(p.overlay ?? [])]);
   const usedLayers = [...new Set(allItems.filter((it) => !it.group).map((it) => it.layer))].sort((a, b) => a - b);
   const groups = (o.groups ?? []).filter((g) => allItems.some((it) => it.group === g.id) || o.artboards?.group === g.id);
   const props: string[] = [];
@@ -779,7 +785,7 @@ export function buildPdf(pages: ExportPage[], o: PdfOptions): Uint8Array {
   };
 
   // ----- Seiten -----
-  const frames = pages.map((p) => pageFrame(p.items, o));
+  const frames = pages.map((p) => p.frame ?? pageFrame(p.items, o));
   const kids: number[] = [];
   const resources = (xobj: string[]) => {
     const cs = cutCs ? ` /ColorSpace << /CutContour ${cutCs} 0 R >>` : '';
@@ -811,7 +817,13 @@ export function buildPdf(pages: ExportPage[], o: PdfOptions): Uint8Array {
       const fr = frames[i];
       const F: Mat = [PT, 0, 0, -PT, PT * fr.dx, PT * (fr.h - fr.dy)];
       const xobj: string[] = [];
-      const c = head(lwMm) + drawItems(p.items, F, { left: 0, top: fr.h * PT }, xobj);
+      const at = { left: 0, top: fr.h * PT };
+      let c = head(lwMm);
+      if (p.clip) {
+        const k = p.clip;
+        c += `q ${num(k.x * PT)} ${num((fr.h - k.y - k.h) * PT)} ${num(k.w * PT)} ${num(k.h * PT)} re W n\n${drawItems(p.items, F, at, xobj)}Q\n`;
+      } else c += drawItems(p.items, F, at, xobj);
+      if (p.overlay?.length) c += drawItems(p.overlay, F, at, xobj);
       pending.push({ pageN: alloc(), W: fr.w * PT, H: fr.h * PT, content: c, xobj });
     });
   for (const pg of pending) {

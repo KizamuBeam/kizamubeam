@@ -7168,3 +7168,17 @@ div.jg-warn, div.jg-error { background: color-mix(in srgb, currentColor 9%, tran
   align-items: center;
   margin-top: 4px;
 }
+
+/* Print dialog (File → Print, src/printDialog.ts): sheet preview */
+.print-dialog .print-preview {
+  display: block;
+  width: 100%;
+  height: 260px;
+  margin: 6px 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.print-dialog .print-info {
+  font-weight: 600;
+  margin: 4px 0;
+}

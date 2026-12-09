@@ -558,6 +558,31 @@ async fn save_binary_file(
     Ok(Some(path.display().to_string()))
 }
 
+/// File → Print: writes the print PDF into a temporary folder and opens it in the system's PDF program, where it is
+/// printed at 100 % ("Actual size"). Returns the path of the file.
+#[tauri::command]
+async fn print_open_pdf(name: String, base64: String) -> Result<String, String> {
+    let data = decode_base64(&base64).ok_or("Ungültige Daten")?;
+    let dir = std::env::temp_dir().join("KizamuBeam-print");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
+        .take(80)
+        .collect();
+    let stem = if safe.trim().is_empty() { "print".to_string() } else { safe.trim().to_string() };
+    let path = dir.join(format!("{stem}.pdf"));
+    std::fs::write(&path, data).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let cmd = "open";
+    #[cfg(target_os = "windows")]
+    let cmd = "explorer";
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let cmd = "xdg-open";
+    std::process::Command::new(cmd).arg(&path).spawn().map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
 #[derive(serde::Deserialize)]
 struct ExportFileEntry {
     name: String,
@@ -699,6 +724,7 @@ pub fn run() {
             pick_files,
             read_file,
             save_binary_file,
+            print_open_pdf,
             save_files_to_folder,
             plugin_net::plugin_fetch,
             fonts::list_fonts,

@@ -89,6 +89,21 @@ L'esportazione PDF e Illustrator apre prima una finestra. Ricorda le ultime impo
 
 Lo strumento MCP `save_document` accetta le stesse opzioni nel campo `pdf`.
 
+## Stampare in scala 1:1
+
+**File → Stampa …** (Ctrl+P, Cmd+P su macOS) stampa il design su carta in grandezza reale, per controllare misure, incastri e posizione prima dell’incisione.
+
+- **Ambito:** la pagina corrente, solo la selezione o tutte le pagine. Vengono stampati solo i livelli visibili con uscita.
+- **Carta** A5, A4, A3, US Letter o US Legal; **orientamento** verticale, orizzontale o automatico (quello che richiede meno fogli).
+- **Margine:** distanza dal bordo del foglio; la maggior parte delle stampanti non stampa i 3–6 mm esterni.
+- **Sovrapposizione:** un design più grande di un foglio viene diviso su più fogli, etichettati A1, A2 … B1. Ogni foglio ripete questa parte del foglio vicino; linee sottili e frecce indicano dove inizia il foglio successivo, così puoi incollarli insieme.
+- **Colori** tutto nero o per livello, **riempimenti** come contorno (predefinito) o come il livello, **immagini** a scelta.
+- **Stampa l’area di lavoro** aggiunge la cornice del piano e mantiene la posizione del design sul piano.
+
+L’anteprima mostra come i fogli coprono il design. Ogni foglio ha un righello in basso e a destra (fino a 100 mm) e il promemoria di stampare al 100 %.
+
+**Stampa …** crea un PDF e lo apre nel tuo programma PDF (Anteprima, Acrobat, il browser). Stampa da lì con **Dimensioni effettive** o scala **100 %**, mai “Adatta alla pagina”. Poi misura i righelli: se 100 mm sul righello sono 100 mm sulla carta, la stampa è in scala. **Salva come PDF …** salva invece lo stesso file.
+
 ## G-code
 
 **Laser → Salva GCode …** scrive il lavoro della pagina corrente per il dispositivo selezionato, esattamente come verrebbe inviato al laser, compresi gli script G-code del dispositivo. Serve per eseguire lavori da una scheda SD o con un altro programma.

@@ -73,6 +73,9 @@ jobs:
       - name: Vector format tests (DXF, PDF/AI export and import)
         run: npm run test:vecformats
 
+      - name: Print tests (1:1 sheets, rulers)
+        run: npm run test:print
+
       - name: 3D view tests (assemblies, multi-layer plates)
         run: npm run test:3d
 
