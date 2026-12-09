@@ -4,19 +4,15 @@
 // permanent (mit Undo-Snapshot). Die Vorschau erzeugt keinen Verlaufseintrag und kein Autosave — sie schreibt
 // direkt auf Formen/textDefaults und löst nur emit('sel') aus (reicht für Neuzeichnen, siehe onFontLoaded).
 //
-// BEKANNTE EINSCHRÄNKUNG (Stand 2026-11-13, Entscheidung: Prototyp behalten):
-// Im Browser funktioniert die Vorschau von Systemschriften NICHT sauber. Der Canvas zeichnet Glyphen-Outlines
-// aus Opentype-Binaries; loadFont löst Systemschriften mangels Local-Fonts-Permission immer auf den
-// Roboto-Fallback auf. Beim Erst-Hover sieht man daher kurz die echte Systemschrift (Interim-fillText),
-// danach den Roboto-Redraw — wirkt wie „Zucken und Zurückkehren". Das ist eine vorbestehende
-// Plattform-Limitation (keine Prototyp-Regression: das alte Dropdown nutzt denselben Render-Pfad);
-// in der Desktop-App (echte Font-Binaries via Tauri) arbeitet die Vorschau korrekt.
+// Die Vorschau wartet auf die Konturschrift. Ist die Systemschrift nicht lesbar,
+// wird direkt der Roboto-Ersatz gezeigt, ohne Zwischenbild mit der Browserschrift.
 import { h } from './dom';
 import type { Editor } from './editor';
 import { t } from './i18n';
 import { fontFavorites } from './fontCatalog';
 import { linkGoogleCss } from './fontManager';
 import { loadFont } from './fonts';
+import { textLayout, textOutline } from './geom';
 import type { TextShape } from './model';
 import { closeEditorMenu } from './contextMenu';
 
@@ -72,7 +68,7 @@ export function createFontPicker(
   let rows: HTMLButtonElement[] = [];
   let io: IntersectionObserver | null = null;
   /** Modell-Stand bei Popup-Öffnung (zum Zurücknehmen der Vorschau) */
-  let pre: { fonts: Map<number, string>; defaultsFont: string } | null = null;
+  let pre: { fonts: Map<TextShape, string>; defaultsFont: string } | null = null;
   let previewed: string | null = null;
   let committedAtOpen = '';
   let disposers: (() => void)[] = [];
@@ -83,45 +79,68 @@ export function createFontPicker(
   let listEl: HTMLDivElement | null = null;
   /** Fehlende Modell-Schrift bei Öffnung (wird ggf. als erste Zeile gezeigt) */
   let missingHeld: string | null = null;
-  // Vorschau-Drossel: schnelles Scrollen feuert Dutzende Hover-Events pro Sekunde, jedes mit
-  // loadFont + emit('sel') + Canvas-Redraw (Flackern bis Freeze). Daher: Erste Zeile nach Ruhe
-  // (>300 ms) sofort, danach höchstens alle 120 ms Ruhe die zuletzt berührte Zeile (trailing).
+  // Erst nach einer kurzen Ruhepause laden, damit Scrollen keine Vorschauen auslöst.
   const PREVIEW_IDLE_MS = 120;
-  const PREVIEW_GAP_MS = 300;
-  let lastApplyAt = 0;
   let hoverTimer: ReturnType<typeof setTimeout> | null = null;
-  let pendingFamily: string | null = null;
+  let previewRequest = 0;
+  let committing = false;
   /** Läuft gerade eine Berechtigungs-Rückfrage? Der Browser nimmt dafür den Fensterfokus, das darf das Popup nicht schließen. */
   let permPending = false;
   const cancelPreview = () => {
+    previewRequest++;
+    committing = false;
     if (hoverTimer !== null) {
       clearTimeout(hoverTimer);
       hoverTimer = null;
     }
-    pendingFamily = null;
   };
+  const cancelHover = () => { if (!committing) cancelPreview(); };
 
   const selTexts = () => ed.selTexts();
-  const flags = () => {
-    const s = selTexts()[0]?.shape;
-    return s?.kind === 'text' ? { bold: !!s.bold, italic: !!s.italic } : { bold: false, italic: false };
-  };
 
   const setDisplay = (font: string) => {
     label.textContent = font;
     label.style.fontFamily = `"${font}", sans-serif`;
   };
 
-  /** Vorschau auf die Modell-Objekte schreiben (transient, ohne Snapshot) */
-  const applyPreview = (family: string) => {
-    if (previewed === family) return;
+  /** Vorschau und Übernahme prüfen, bevor die Schrift auf Modell-Objekte geschrieben wird. */
+  const applyFont = async (family: string, request: number, commit = false) => {
+    const original = pre?.fonts;
+    if (!original || (!commit && previewed === family)) return;
+    const texts = selTexts().map((o) => o.shape as TextShape);
+    if (texts.length !== original.size || texts.some((text) => !original.has(text))) return;
+    try {
+      const styles = texts.length ? texts : [ed.textDefaults];
+      await Promise.all(styles.map(({ bold, italic }) => loadFont(family, bold, italic)));
+      if (request !== previewRequest) return;
+      const selected = selTexts();
+      if (selected.length !== texts.length || selected.some((o, i) => o.shape !== texts[i])) return;
+      // Auch korrekt geladene Fonts können beim Formen einzelner Texte scheitern.
+      // Erst an Kopien prüfen, damit die Zeichenroutine nie die kaputte Vorschau sieht.
+      for (const text of texts) {
+        const candidate = { ...text, font: family };
+        if (!textOutline(candidate)) return;
+        textLayout(candidate);
+      }
+    } catch (error) {
+      if (request === previewRequest) {
+        console.warn('Schriftprüfung fehlgeschlagen:', family, error);
+        if (commit) {
+          ed.hint = t('Schrift „{font}“ konnte für diesen Text nicht verwendet werden.', { font: family });
+          ed.emit('tool');
+        }
+      }
+      return;
+    }
+    if (commit) {
+      close();
+      opts.commit(family);
+      return;
+    }
     previewed = family;
-    const { bold, italic } = flags();
-    void loadFont(family, bold, italic).catch(() => undefined); // Fertigstellung zeichnet onFontLoaded neu
-    const ts = selTexts();
-    if (ts.length) for (const o of ts) {
-      (o.shape as TextShape).font = family;
-      ed.touch(o.shape);
+    if (texts.length) for (const text of texts) {
+      text.font = family;
+      ed.touch(text);
     }
     else ed.textDefaults.font = family;
     ed.emit('sel');
@@ -132,12 +151,9 @@ export function createFontPicker(
   const restore = () => {
     if (!pre || previewed === null) return;
     previewed = null;
-    for (const o of selTexts()) {
-      const f = pre.fonts.get(o.id);
-      if (f !== undefined && o.shape.kind === 'text') {
-        o.shape.font = f;
-        ed.touch(o.shape);
-      }
+    for (const [text, font] of pre.fonts) {
+      text.font = font;
+      ed.touch(text);
     }
     ed.textDefaults.font = pre.defaultsFont;
     ed.emit('sel');
@@ -169,45 +185,32 @@ export function createFontPicker(
   };
 
   /** Permanent übernehmen: erst Vorschau zurücknehmen (Undo-Basis!), dann committen */
-  const commitAndClose = (family: string) => {
-    const keep = pop !== null;
-    restore();
-    dispose();
-    pre = null;
-    if (keep) opts.commit(family);
-    if (btn.isConnected) btn.focus({ preventScroll: true });
+  const commitAndClose = async (family: string) => {
+    if (!pop) return;
+    cancelPreview();
+    const request = previewRequest;
+    committing = true;
+    await applyFont(family, request, true);
+    if (request === previewRequest) close();
   };
 
   const markActive = (row: HTMLButtonElement | null) => {
     rows.forEach((r) => r.classList.toggle('active', r === row));
   };
 
-  /** Vorschau anfordern: gedrosselt (leading nach Ruhe, sonst trailing letzte Zeile) */
+  /** Nur die zuletzt angesteuerte Zeile darf die Vorschau anwenden. */
   const requestPreview = (family: string) => {
-    if (hoverTimer !== null) {
-      clearTimeout(hoverTimer);
+    if (committing) return;
+    cancelPreview();
+    const request = previewRequest;
+    hoverTimer = setTimeout(() => {
       hoverTimer = null;
-    }
-    const now = Date.now();
-    pendingFamily = family;
-    if (now - lastApplyAt >= PREVIEW_GAP_MS) {
-      pendingFamily = null;
-      lastApplyAt = now;
-      applyPreview(family);
-    } else {
-      hoverTimer = setTimeout(() => {
-        hoverTimer = null;
-        const f = pendingFamily;
-        pendingFamily = null;
-        if (f !== null && pop) {
-          lastApplyAt = Date.now();
-          applyPreview(f);
-        }
-      }, PREVIEW_IDLE_MS);
-    }
+      void applyFont(family, request);
+    }, PREVIEW_IDLE_MS);
   };
 
   const onRowEnter = (family: string) => {
+    if (committing) return;
     const row = rows.find((r) => r.dataset.family === family) ?? null;
     markActive(row);
     row?.focus({ preventScroll: true });
@@ -236,7 +239,7 @@ export function createFontPicker(
             opts.openManager();
             return;
           }
-          commitAndClose(family);
+          void commitAndClose(family);
         },
       }, h('span', {}, family)) as HTMLButtonElement;
       if (miss) b.dataset.missing = '1';
@@ -285,7 +288,7 @@ export function createFontPicker(
       e.preventDefault();
       const fam = (document.activeElement === search ? firstFontRow() : null)?.dataset.family
         ?? rows.find((r) => r.classList.contains('active'))?.dataset.family;
-      if (fam && fam !== MANAGE) commitAndClose(fam);
+      if (fam && fam !== MANAGE) void commitAndClose(fam);
       else if (fam === MANAGE) onRowEnter(MANAGE);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -299,6 +302,14 @@ export function createFontPicker(
     // Tastatur gehört dem Popup, solange es offen ist (wie im Editor-Kontextmenü).
     e.stopImmediatePropagation();
     if (!pop) return;
+    if (e.key === 'Tab') {
+      // Die fokussierte Zeile ist maßgeblich, auch wenn ihre Vorschau noch lädt.
+      e.preventDefault();
+      const family = rows.find((row) => row === document.activeElement)?.dataset.family;
+      if (family && family !== MANAGE) void commitAndClose(family);
+      else close();
+      return;
+    }
     if (e.target === search) {
       searchKey(e);
       return;
@@ -320,12 +331,7 @@ export function createFontPicker(
         dispose();
         pre = null;
         opts.openManager();
-      } else if (fam) commitAndClose(fam);
-    } else if (e.key === 'Tab') {
-      // Verlassen übernimmt die aktive Vorschau, sonst ohne Änderung schließen.
-      e.preventDefault();
-      if (previewed !== null) commitAndClose(previewed);
-      else close();
+      } else if (fam) void commitAndClose(fam);
     } else if (e.key.length === 1) {
       // Anfangsbuchstaben-Sprung wie im nativen Dropdown.
       const hit = rows.find((r) => (r.dataset.family ?? '').toLowerCase().startsWith(e.key.toLowerCase()));
@@ -341,12 +347,16 @@ export function createFontPicker(
     closeEditorMenu();
     committedAtOpen = opts.current();
     pre = {
-      fonts: new Map(selTexts().map((o) => [o.id, (o.shape as TextShape).font])),
+      fonts: new Map(selTexts().map((o) => {
+        const text = o.shape as TextShape;
+        return [text, text.font];
+      })),
       defaultsFont: ed.textDefaults.font,
     };
     previewed = null;
     rows = [];
-    pop = h('div', { class: 'fontpick-pop', role: 'listbox' });
+    pop = h('div', { class: 'fontpick-pop', role: 'listbox',
+      onscroll: cancelHover, onmouseleave: cancelHover });
     io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -362,7 +372,7 @@ export function createFontPicker(
     missingHeld = committedAtOpen && !lower.has(committedAtOpen.toLowerCase()) ? committedAtOpen : null;
     search = h('input', {
       type: 'search', class: 'font-search', placeholder: t('Schrift suchen …'),
-      role: 'searchbox', 'aria-label': t('Schrift suchen …'),
+      role: 'searchbox', 'aria-label': t('Schrift suchen …'), onmouseenter: cancelHover,
     }) as HTMLInputElement;
     listEl = h('div', { class: 'fontpick-list' }) as HTMLDivElement;
     pop.append(search, listEl);
@@ -377,19 +387,19 @@ export function createFontPicker(
       pop.style.top = `${Math.max(4, r.top - 4 - pop.offsetHeight)}px`;
     btn.setAttribute('aria-expanded', 'true');
     touchMode = matchMedia('(hover: none)').matches;
-    const outside = (e: MouseEvent) => {
+    const outside = (e: PointerEvent) => {
       if (!pop || pop.contains(e.target as Node) || btn.contains(e.target as Node)) return;
       close();
     };
     const onResize = () => close();
     // Die Berechtigungs-Rückfrage des Browsers nimmt den Fokus, ohne dass der Nutzer den Editor verlässt.
     const onBlur = () => { if (!permPending) close(); };
-    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', keydown, true);
     window.addEventListener('resize', onResize);
     window.addEventListener('blur', onBlur);
     disposers = [
-      () => document.removeEventListener('mousedown', outside, true),
+      () => document.removeEventListener('pointerdown', outside, true),
       () => document.removeEventListener('keydown', keydown, true),
       () => window.removeEventListener('resize', onResize),
       () => window.removeEventListener('blur', onBlur),

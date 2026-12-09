@@ -9,6 +9,7 @@ import { mergedRanges } from './contourOffsetNetwork';
 
 export interface OffsetOutputAssessment {
   unsafe: string[];
+  findings: CheckIssue[];
   warnings: string[];
   metrics: { areaMm2: number; minSpanMm: number; kerfMm: number }[];
 }
@@ -19,7 +20,8 @@ export interface OffsetOutputAssessment {
 export function assessOffsetOutput(sources: OffsetSource[], recipes: (ContourOffsetRecipe | null)[], preview: SubPath[], layers: Layer[]): OffsetOutputAssessment {
   const unsafe = new Set<string>(), warnings = new Set<string>();
   const metrics: OffsetOutputAssessment['metrics'] = [];
-  const finish = () => ({ unsafe: [...unsafe], warnings: [...warnings], metrics });
+  const findings: CheckIssue[] = [];
+  const finish = () => ({ unsafe: [...unsafe], warnings: [...warnings], metrics, findings });
   if (sources.length !== recipes.length || sources.length !== layers.length) {
     unsafe.add('invalid-output'); return finish();
   }
@@ -35,12 +37,13 @@ export function assessOffsetOutput(sources: OffsetSource[], recipes: (ContourOff
   // the largest absolute layer kerf among all changed owners, not the first one.
   const kerfMm = Math.max(0, ...layers.filter((_, i) => recipes[i] !== null).map(kerf));
   let pointCount = 0;
-  const mesh = (path: SubPath) => {
+  const mesh = (path: SubPath, unchanged = false) => {
     if (path.nodes.length < 2 || path.nodes.some(n => [n, n.cin, n.cout].some(p => p && (!Number.isFinite(p.x) || !Number.isFinite(p.y))))) throw Error('invalid');
     const points = flattenExcludedOffset(path);
     pointCount += points.length;
-    if (pointCount > 100000 || points.length < (path.closed ? 3 : 2) || points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) throw Error('invalid');
-    if (path.closed) {
+    if (pointCount > 100000 || points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y)) ||
+      !unchanged && points.length < (path.closed ? 3 : 2)) throw Error('invalid');
+    if (path.closed && !unchanged) {
       const origin = points[0];
       const twiceArea = points.reduce((a, p, i) => {
         const q = points[(i + 1) % points.length];
@@ -77,26 +80,41 @@ export function assessOffsetOutput(sources: OffsetSource[], recipes: (ContourOff
     }
     const objects = (result: boolean): Obj[] => sources.map((s, i) => {
       const subs = result && recipes[i] ? recipes[i]!.result : s.base;
-      // Validate before the design checker (including open retained fragments).
-      for (const path of subs) mesh(world(path, i));
+      // Do not attribute a pre-existing malformed ring to an independent edit.
+      // Count matches rather than using a Set: an added copy is not unchanged.
+      const original = new Map<string, number>();
+      if (result && recipes[i]) for (const path of s.base) {
+        const key = JSON.stringify(path);
+        original.set(key, (original.get(key) ?? 0) + 1);
+      }
+      for (const path of subs) {
+        const key = JSON.stringify(path), count = original.get(key) ?? 0;
+        if (count) original.set(key, count - 1);
+        mesh(world(path, i), !result || !recipes[i] || count > 0);
+      }
       return { id: s.id, layer: i, m: [...s.m], shape: { kind: 'path', subs } };
     });
     const issues = (objs: Obj[]) => checkDesign({ objs, layer: i => layers[i], bed: { w: 1, h: 1 }, skipBed: true,
       settings: { ...DEFAULT_CHECK, engraveLayers: [] } });
     const counts = (list: CheckIssue[]) => {
-      const out = new Map<string, { kind: 'open' | 'unjoined'; count: number }>();
+      const out = new Map<string, CheckIssue[]>();
       for (const issue of list) {
         if ((issue.kind !== 'open' && issue.kind !== 'unjoined') || !issue.objs.some(o => changed.has(o.id))) continue;
         // Checker keys contain subpath indices, which change when retained
         // fragments split. Compare multiplicity per kind + involved source IDs.
         const key = `${issue.kind}:${[...new Set(issue.objs.map(o => o.id))].sort((a, b) => a - b).join(',')}`;
-        const old = out.get(key);
-        out.set(key, { kind: issue.kind, count: (old?.count ?? 0) + 1 });
+        const group = out.get(key) ?? [];
+        group.push(issue);
+        out.set(key, group);
       }
       return out;
     };
     const baseline = counts(issues(objects(false))), result = counts(issues(objects(true)));
-    for (const [key, value] of result) if (value.count > (baseline.get(key)?.count ?? 0)) unsafe.add(`new-${value.kind}-output`);
+    for (const [key, group] of result) if (group.length > (baseline.get(key)?.length ?? 0)) {
+      unsafe.add(`new-${group[0].kind}-output`);
+      // The comparison is by multiplicity, not subpath identity. Show all sites in the affected group.
+      findings.push(...group);
+    }
     const tokenOwners = new Map<string, Set<number>>();
     const tokenHosts = new Map<string, Set<number | undefined>>();
     recipes.forEach((recipe, owner) => recipe?.edits.forEach(edit => {
