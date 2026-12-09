@@ -200,6 +200,7 @@ export const ICONS: Record<string, string> = {
   // S5 Z.21: Gesichter für bisherige Kurz-Text-Buttons (24er-Raster, currentColor, 1.7)
   dxf: svg('<path d="M6 3h8l4 4v14H6z"/><path d="M9.5 10v5M14.5 10v5M9.5 12.5h5M9.5 10L8 8.5M9.5 10l1.5-1.5M14.5 10L13 8.5M14.5 10l1.5-1.5M9.5 15l-1.5 1.5M9.5 15l1.5 1.5M14.5 15L13 16.5M14.5 15l1.5 1.5"/>'),
   pdf: svg('<path d="M6 3h7l5 5v13H6z"/><path d="M13 3v5h5"/><path d="M9 13h6M9 16h6"/>'),
+  print: svg('<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/><path d="M9 17h6"/>'),
   ai: svg('<path d="M6 18L15 5l3 3-9 13z"/><circle cx="14.8" cy="9.2" r="1.5"/><path d="M10.5 13.5l2 2"/>'),
   duplicate: svg('<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V4h12"/>'),
   selectall: svg('<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 2"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
