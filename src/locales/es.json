@@ -1406,6 +1406,7 @@
   "Eigene Schriften": "Mis fuentes",
   "„{font}“ wird für neue Texte verwendet.": "«{font}» se usará para textos nuevos.",
   "Schrift der gewählten Texte: {font}": "Fuente de los textos seleccionados: {font}",
+  "Schrift „{font}“ konnte für diesen Text nicht verwendet werden.": "No se pudo usar la fuente «{font}» para este texto.",
   "Aus Favoriten entfernen": "Quitar de favoritos",
   "Zu Favoriten": "Añadir a favoritos",
   "fett": "negrita",

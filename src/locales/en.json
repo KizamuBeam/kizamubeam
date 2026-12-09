@@ -3657,6 +3657,7 @@
   "Eigene Schriften": "My fonts",
   "„{font}“ wird für neue Texte verwendet.": "“{font}” will be used for new text.",
   "Schrift der gewählten Texte: {font}": "Font of the selected text: {font}",
+  "Schrift „{font}“ konnte für diesen Text nicht verwendet werden.": "The font “{font}” could not be used for this text.",
   "Aus Favoriten entfernen": "Remove from favorites",
   "Zu Favoriten": "Add to favorites",
   "fett": "bold",
