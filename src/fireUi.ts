@@ -236,7 +236,7 @@ export function fireControls(getDevice: () => Device, openSettings: () => void) 
     error);
   const root = h('section', { class: 'move-fire', 'aria-labelledby': `${id}-title` },
     h('h4', { id: `${id}-title` }, t('Testfeuer')), controls, status, hint, h('div', { class: 'note' }, warning()),
-    h('div', { class: 'note' }, t('Verfahren (Jog) bleibt während des Testfeuers möglich – der Laser bleibt dabei an.')));
+    h('div', { class: 'note' }, t('Verfahren (Jog) und Laser zur Klickposition bleiben während des Testfeuers möglich – der Laser bleibt dabei an.')));
   if (typeof IntersectionObserver !== 'undefined') {
     inlineAction = action;
     inlineVisible = false;
@@ -327,6 +327,7 @@ export function fireSettings(d: Device) {
   const error = h('div', { role: 'status', 'aria-live': 'polite', class: 'note wide' });
   const power = h('input', { id: `${id}-power`, type: 'text', inputmode: 'decimal', value: String(d.fireMaxPower) }) as HTMLInputElement;
   const seconds = h('input', { id: `${id}-seconds`, type: 'text', inputmode: 'decimal', value: String(d.fireMaxSeconds) }) as HTMLInputElement;
+  const skipConfirm = h('input', { id: `${id}-skip-confirm`, type: 'checkbox', checked: d.fireSkipOffConfirm === true }) as HTMLInputElement;
   const validate = () => {
     const badPower = !inRange(readDecimal(power), 100);
     const badSeconds = !inRange(readDecimal(seconds), 600);
@@ -345,12 +346,16 @@ export function fireSettings(d: Device) {
       h('div', { class: 'note wide' }, t('Nur vor Ort mit unterstützter Firmware; standardmäßig aus. Keine Fernsteuerung und kein KI-Agent. Software-Zeitlimit ist keine unabhängige Abschaltgarantie.')),
       h('label', { for: `${id}-enabled` }, t('Testfeuer aktivieren')), enabled,
       h('label', { for: `${id}-power` }, t('Maximale Leistung (%)')), power,
-      h('label', { for: `${id}-seconds` }, t('Maximale Laufzeit (s)')), seconds, error],
+      h('label', { for: `${id}-seconds` }, t('Maximale Laufzeit (s)')), seconds,
+      h('label', { for: `${id}-skip-confirm` }, t('Sicherheitsabfrage überspringen (auf eigene Gefahr)')), skipConfirm,
+      h('div', { class: 'note wide fire-override-warning' }, t('Nach einem erfolgreichen Software-Stopp wird nicht mehr bestätigt, dass der Laser am Gerät aus ist. Ein Stopp-Befehl ist keine Abschaltgarantie: Bleibt der Laser an, merkt die App das nicht. Nur aktivieren, wenn du den Laser beim Testfeuer immer selbst im Blick hast. Schlägt der Stopp fehl, wird weiterhin gefragt.')),
+      error],
     save: (showError: () => void = () => {}) => {
       if (machine.fire.locked) { error.textContent = uncertainty(); return false; }
       if (!validate()) { showError(); (power.getAttribute('aria-invalid') === 'true' ? power : seconds).focus(); return false; }
       d.fireMaxPower = readDecimal(power);
       d.fireMaxSeconds = readDecimal(seconds);
+      d.fireSkipOffConfirm = skipConfirm.checked === true;
       return true;
     },
   };

@@ -10,7 +10,6 @@
   "Testfeuer": "Prova di accensione",
   "Testfeuer ungeklärt. Laser am Gerät prüfen und Abschaltung bestätigen.": "Stato del laser incerto. Controllare il laser sul dispositivo e confermare che sia spento.",
   "Nur vor Ort am Laser verwenden. Software versucht nach Ablauf zu stoppen; keine unabhängige Abschaltgarantie. Bei Störung am Gerät abschalten.": "Usare solo in presenza presso il laser. Il software tenta di arrestare allo scadere del tempo; nessuna garanzia di spegnimento indipendente. In caso di guasto, spegnere sul dispositivo.",
-  "Verfahren (Jog) bleibt während des Testfeuers möglich – der Laser bleibt dabei an.": "Il jogging resta possibile durante il test di fuoco – il laser rimane acceso durante lo spostamento.",
   "Testfeuer läuft oder startet · noch höchstens {s} s (Software-Zeit)": "Prova in avvio o in corso · al massimo {s} s rimanenti (tempo software)",
   "Testfeuer stoppen": "Arresta prova di accensione",
   "Testfeuer starten": "Avvia prova di accensione",
@@ -6274,5 +6273,8 @@
   "Druck-PDF mit {n} Blättern gespeichert.": "PDF di stampa con {n} fogli salvato.",
   "Fehler: {msg}": "Errore: {msg}",
   "Drucken (Maßstab 1:1)": "Stampa (scala 1:1)",
-  "Alle Einstellungen auf die Standardwerte setzen": "Ripristina tutte le impostazioni ai valori predefiniti"
+  "Alle Einstellungen auf die Standardwerte setzen": "Ripristina tutte le impostazioni ai valori predefiniti",
+  "Verfahren (Jog) und Laser zur Klickposition bleiben während des Testfeuers möglich – der Laser bleibt dabei an.": "Il jogging e Sposta laser al clic restano possibili durante il test di fuoco – il laser rimane acceso durante lo spostamento.",
+  "Sicherheitsabfrage überspringen (auf eigene Gefahr)": "Salta la conferma di sicurezza (a tuo rischio)",
+  "Nach einem erfolgreichen Software-Stopp wird nicht mehr bestätigt, dass der Laser am Gerät aus ist. Ein Stopp-Befehl ist keine Abschaltgarantie: Bleibt der Laser an, merkt die App das nicht. Nur aktivieren, wenn du den Laser beim Testfeuer immer selbst im Blick hast. Schlägt der Stopp fehl, wird weiterhin gefragt.": "Dopo un arresto software riuscito non viene più chiesto di confermare che il laser sia spento sulla macchina. Un comando di arresto non garantisce lo spegnimento: se il laser resta acceso, l’app non se ne accorge. Attivalo solo se tieni sempre d’occhio il laser durante il test di fuoco. Se l’arresto fallisce, la conferma viene ancora richiesta."
 }

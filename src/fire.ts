@@ -9,6 +9,8 @@ export interface FireRequest {
   lines: string[];
   seconds: number;
   deviceId: string;
+  /** Safety override (#541): a confirmed software stop returns to idle without the physical-off acknowledgement. */
+  skipOffConfirm: boolean;
 }
 
 /** Fail closed, including legacy unlimited-duration settings. No silent input clamping. */
@@ -19,7 +21,7 @@ export function fireRequest(d: Device, power: number, seconds: number): FireRequ
       !positive(d.fireMaxPower, 100) || !positive(d.fireMaxSeconds, 600) ||
       !positive(power, d.fireMaxPower) || !positive(seconds, d.fireMaxSeconds) ||
       !positive(d.sMax, Number.MAX_SAFE_INTEGER)) return null;
-  return { lines: fireLines(d, power), seconds, deviceId: d.id };
+  return { lines: fireLines(d, power), seconds, deviceId: d.id, skipOffConfirm: d.fireSkipOffConfirm === true };
 }
 
 interface FireTransport {
@@ -38,6 +40,8 @@ export class FireSession {
   private pending = 0;
   private deadline = 0;
   private cancel: (() => void) | null = null;
+  private skipOffConfirm = false;
+  private stopFailed = false;
   constructor(private readonly io: FireTransport) {}
   get locked() { return this.state !== 'idle'; }
   get canConfirm() { return this.state === 'unknown' && this.pending === 0; }
@@ -47,6 +51,8 @@ export class FireSession {
     if (this.locked) return;
     const generation = ++this.generation;
     this.deviceId = request.deviceId;
+    this.skipOffConfirm = request.skipOffConfirm === true;
+    this.stopFailed = false;
     this.state = 'starting';
     this.deadline = this.io.now() + request.seconds * 1000;
     this.pending++;
@@ -71,12 +77,20 @@ export class FireSession {
       // A pending write may finish after stop: send stop again, never a remaining start line.
       if (generation !== this.generation) await this.attemptStop();
       this.pending--;
+      this.settle();
       this.io.changed();
     }
   }
 
   private async attemptStop() {
-    try { await this.io.stop(); } catch { /* State stays unknown; operator must check at the device. */ }
+    try { await this.io.stop(); } catch { this.stopFailed = true; /* State stays unknown; operator must check at the device. */ }
+  }
+
+  /** With the safety override, every stop must have reached the controller; any failure still needs the acknowledgement. */
+  private settle() {
+    if (this.state !== 'unknown' || this.pending !== 0 || !this.skipOffConfirm || this.stopFailed) return;
+    this.state = 'idle';
+    this.deviceId = '';
   }
 
   /** Teardown must cancel native activation and close before resolving, not merely enqueue close. */
@@ -89,7 +103,8 @@ export class FireSession {
     this.pending++;
     this.io.changed();
     try { if (teardown) await teardown(); else await this.attemptStop(); }
-    finally { this.pending--; this.io.changed(); }
+    catch (e) { this.stopFailed = true; throw e; }
+    finally { this.pending--; this.settle(); this.io.changed(); }
   }
 
   /** Called only by an explicit local acknowledgement after physically checking shutdown. */

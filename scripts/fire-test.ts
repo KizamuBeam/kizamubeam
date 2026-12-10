@@ -85,6 +85,50 @@ await test('transport errors remain unknown; repeated stop is allowed', async ()
   assert.equal(session.state, 'unknown');
 });
 
+await test('safety override skips the acknowledgement only after a successful stop (#541)', async () => {
+  assert.equal(newDevice({ fw: 'grbl' }).fireSkipOffConfirm, false);
+  assert.equal(fireRequest(device(), 1, 1)!.skipOffConfirm, false);
+  const override = { ...device(), fireSkipOffConfirm: true };
+  const { session, sent, advance } = fixture();
+  await session.start(fireRequest(override, 1, 1)!);
+  assert.equal(session.state, 'firing');
+  advance(1200);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(sent.at(-1), 'STOP');
+  assert.equal(session.state, 'idle');
+  assert.equal(session.locked, false);
+  await session.start(fireRequest(override, 1, 1)!);
+  await session.stop();
+  assert.equal(session.state, 'idle');
+  // A failed stop keeps the fail-closed acknowledgement even with the override.
+  const failing = new FireSession({ now: () => 0, schedule: () => () => {}, changed: () => {},
+    send: async () => {}, stop: async () => { throw Error('disconnected'); },
+  });
+  await failing.start(fireRequest(override, 1, 1)!);
+  await failing.stop();
+  assert.equal(failing.state, 'unknown');
+  assert.equal(failing.confirmOff(), true);
+  // The override is per session: a later session without it needs the acknowledgement again.
+  await session.start(fireRequest(device(), 1, 1)!);
+  await session.stop();
+  assert.equal(session.state, 'unknown');
+});
+await test('safety override waits for a pending start write before returning to idle', async () => {
+  let resolve!: () => void;
+  const sent: string[] = [];
+  const session = new FireSession({ now: () => 0, schedule: () => () => {}, changed: () => {},
+    send: (line) => { sent.push(line); return new Promise<void>((r) => { resolve = r; }); },
+    stop: async () => { sent.push('STOP'); },
+  });
+  const start = session.start(fireRequest({ ...device(), fireSkipOffConfirm: true }, 1, 1)!);
+  await session.stop();
+  assert.equal(session.state, 'unknown');
+  resolve();
+  await start;
+  assert.equal(sent.at(-1), 'STOP');
+  assert.equal(session.state, 'idle');
+});
+
 const calls: { cmd: string; args: Record<string, unknown> }[] = [];
 const storage = new Map<string, string>();
 Object.assign(globalThis, { localStorage: {

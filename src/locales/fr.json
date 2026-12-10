@@ -10,7 +10,6 @@
   "Testfeuer": "Tir d'essai",
   "Testfeuer ungeklärt. Laser am Gerät prüfen und Abschaltung bestätigen.": "État du tir d'essai indéterminé. Vérifiez le laser sur la machine et confirmez qu'il est éteint.",
   "Nur vor Ort am Laser verwenden. Software versucht nach Ablauf zu stoppen; keine unabhängige Abschaltgarantie. Bei Störung am Gerät abschalten.": "À utiliser uniquement en présence de l'opérateur devant le laser. Le logiciel tente d'arrêter l'émission à la fin du délai, sans garantie d'arrêt indépendant. En cas d'anomalie, éteignez le laser directement sur la machine.",
-  "Verfahren (Jog) bleibt während des Testfeuers möglich – der Laser bleibt dabei an.": "Le déplacement (jog) reste possible pendant le tir d’essai – le laser reste allumé pendant le déplacement.",
   "Testfeuer läuft oder startet · noch höchstens {s} s (Software-Zeit)": "Tir d'essai en cours de démarrage ou d'exécution · au plus {s} s restantes (temps calculé par le logiciel)",
   "Testfeuer stoppen": "Arrêter le tir d'essai",
   "Testfeuer starten": "Démarrer le tir d'essai",
@@ -6241,5 +6240,8 @@
   "Zielkontur abwählen": "Désélectionner le contour cible",
   "Die Korrektursuche ist fehlgeschlagen: {reason}": "La recherche de correction a échoué : {reason}",
   "Korrektur wird gesucht: Variante {done} von {total}.": "Recherche d’une correction : variante {done} sur {total}.",
-  "Suche abbrechen": "Annuler la recherche"
+  "Suche abbrechen": "Annuler la recherche",
+  "Verfahren (Jog) und Laser zur Klickposition bleiben während des Testfeuers möglich – der Laser bleibt dabei an.": "Le déplacement (jog) et Déplacer le laser au point cliqué restent possibles pendant le tir d’essai – le laser reste allumé pendant le déplacement.",
+  "Sicherheitsabfrage überspringen (auf eigene Gefahr)": "Ignorer la confirmation de sécurité (à vos risques)",
+  "Nach einem erfolgreichen Software-Stopp wird nicht mehr bestätigt, dass der Laser am Gerät aus ist. Ein Stopp-Befehl ist keine Abschaltgarantie: Bleibt der Laser an, merkt die App das nicht. Nur aktivieren, wenn du den Laser beim Testfeuer immer selbst im Blick hast. Schlägt der Stopp fehl, wird weiterhin gefragt.": "Après un arrêt logiciel réussi, il n’est plus demandé de confirmer que le laser est éteint sur la machine. Une commande d’arrêt ne garantit pas l’extinction : si le laser reste allumé, l’application ne le remarque pas. N’activez cette option que si vous gardez toujours le laser à l’œil pendant le tir d’essai. Si l’arrêt échoue, la confirmation reste demandée."
 }

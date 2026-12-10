@@ -22,10 +22,11 @@ check('device editing entry points reject unresolved Fire before any mutation', 
   assert.match(laser, /if \(!fireRows\.save\(\(\) => selectTab\(fireTabIndex\)\)\) return;/);
   assert.match(laser, /const add = \(\) => \{\s*if \(deviceEditBlocked\(\)\) return;/);
 });
-check('only explicit jog buttons bypass the Fire motion lock', () => {
-  // Jog pad (single step, origin traverse, hold-to-jog); console, home, origin,
-  // teaches and overrides keep the plain send path and stay blocked while firing.
-  assert.equal((laser.match(/fireMotion: true/g) || []).length, 3);
+check('only explicit jog buttons and click-to-move bypass the Fire motion lock', () => {
+  // Jog pad (single step, origin traverse, hold-to-jog) and click-to-move (#541); console, home,
+  // origin, teaches and overrides keep the plain send path and stay blocked while firing.
+  assert.equal((laser.match(/fireMotion: true/g) || []).length, 4);
+  assert.match(laser, /for \(const l of jogToLines\(device, tx, ty, f\)\) machine\.send\(l, false, \{ fireMotion: true \}\);/);
   assert.match(laser, /pad\.contains\(b\)/);
 });
 check('Move panel opens the device dialog directly at the Fire settings', () => {

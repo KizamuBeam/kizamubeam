@@ -97,7 +97,8 @@ export function positionGoTo(ed: Editor, p: { x: number; y: number }) {
   const po = posShift(device);
   const tx = p.x - po.x, ty = rotaryOn(device) ? null : bed.h - p.y - po.y;
   const f = posPickSpeed.get(ed)?.() ?? 3000;
-  for (const l of jogToLines(device, tx, ty, f)) machine.send(l);
+  // Explicit jog to the clicked point: allowed while test fire is active (#541), like the jog pad.
+  for (const l of jogToLines(device, tx, ty, f)) machine.send(l, false, { fireMotion: true });
 }
 /** Klickfahrt umschalten (Verschieben-Tab und Toolbar nutzen denselben Zustand) */
 export function togglePositionPick(ed: Editor) {

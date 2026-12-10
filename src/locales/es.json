@@ -10,7 +10,6 @@
   "Testfeuer": "Prueba de disparo",
   "Testfeuer ungeklärt. Laser am Gerät prüfen und Abschaltung bestätigen.": "Estado del láser incierto. Compruebe el láser en el dispositivo y confirme que está apagado.",
   "Nur vor Ort am Laser verwenden. Software versucht nach Ablauf zu stoppen; keine unabhängige Abschaltgarantie. Bei Störung am Gerät abschalten.": "Utilizar solo estando presente junto al láser. El software intenta detenerlo al finalizar el tiempo; no garantiza un apagado independiente. En caso de fallo, apague en el dispositivo.",
-  "Verfahren (Jog) bleibt während des Testfeuers möglich – der Laser bleibt dabei an.": "El desplazamiento (jog) sigue siendo posible durante la prueba de disparo – el láser permanece encendido al moverse.",
   "Testfeuer läuft oder startet · noch höchstens {s} s (Software-Zeit)": "Prueba iniciándose o en curso · quedan como máximo {s} s (tiempo del software)",
   "Testfeuer stoppen": "Detener prueba de disparo",
   "Testfeuer starten": "Iniciar prueba de disparo",
@@ -6241,5 +6240,8 @@
   "Zielkontur abwählen": "Deseleccionar contorno objetivo",
   "Die Korrektursuche ist fehlgeschlagen: {reason}": "La búsqueda de corrección ha fallado: {reason}",
   "Korrektur wird gesucht: Variante {done} von {total}.": "Buscando una corrección: variante {done} de {total}.",
-  "Suche abbrechen": "Cancelar búsqueda"
+  "Suche abbrechen": "Cancelar búsqueda",
+  "Verfahren (Jog) und Laser zur Klickposition bleiben während des Testfeuers möglich – der Laser bleibt dabei an.": "El desplazamiento (jog) y Láser a la posición del clic siguen siendo posibles durante la prueba de disparo – el láser permanece encendido al moverse.",
+  "Sicherheitsabfrage überspringen (auf eigene Gefahr)": "Omitir la confirmación de seguridad (bajo tu propia responsabilidad)",
+  "Nach einem erfolgreichen Software-Stopp wird nicht mehr bestätigt, dass der Laser am Gerät aus ist. Ein Stopp-Befehl ist keine Abschaltgarantie: Bleibt der Laser an, merkt die App das nicht. Nur aktivieren, wenn du den Laser beim Testfeuer immer selbst im Blick hast. Schlägt der Stopp fehl, wird weiterhin gefragt.": "Tras una parada por software correcta ya no se pide confirmar que el láser está apagado en el equipo. Una orden de parada no garantiza el apagado: si el láser sigue encendido, la app no lo detecta. Actívalo solo si siempre vigilas el láser durante la prueba de disparo. Si la parada falla, se sigue preguntando."
 }
