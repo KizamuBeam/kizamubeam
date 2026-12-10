@@ -1,6 +1,6 @@
 import { h } from './dom';
 import { Device } from './gcode';
-import { fireRequest } from './fire';
+import { fireRequest, fireSecondsLimit } from './fire';
 import { t } from './i18n';
 import { machine } from './machine';
 
@@ -113,7 +113,8 @@ export function installFireOverlay() {
       host.append(overlay);
       focused?.focus({ preventScroll: true });
     }
-    overlay.hidden = !machine.fire.locked || (hideOverlayInPanel && inlineActionVisible(overlay));
+    // With the safety override (#541) a running session shows no overlay; Escape and the Move panel still stop it.
+    overlay.hidden = !machine.fire.locked || machine.fire.overrideActive || (hideOverlayInPanel && inlineActionVisible(overlay));
     const text = machine.fire.locked ? statusText() : '';
     if (status.textContent !== text) status.textContent = text;
     confirm.hidden = machine.fire.state !== 'unknown';
@@ -330,15 +331,18 @@ export function fireSettings(d: Device) {
   const skipConfirm = h('input', { id: `${id}-skip-confirm`, type: 'checkbox', checked: d.fireSkipOffConfirm === true }) as HTMLInputElement;
   const validate = () => {
     const badPower = !inRange(readDecimal(power), 100);
-    const badSeconds = !inRange(readDecimal(seconds), 600);
+    const limit = fireSecondsLimit(skipConfirm.checked === true);
+    const badSeconds = !inRange(readDecimal(seconds), limit);
     power.setAttribute('aria-invalid', String(badPower));
     seconds.setAttribute('aria-invalid', String(badSeconds));
     error.textContent = badPower ? t('Maximale Leistung: einen Wert größer 0 bis 100 % eingeben.') :
-      badSeconds ? t('Maximale Laufzeit: einen Wert größer 0 bis 600 Sekunden eingeben.') : '';
+      badSeconds ? (limit > 600 ? t('Maximale Laufzeit: einen Wert größer 0 bis 86400 Sekunden (24 h) eingeben.') :
+        t('Maximale Laufzeit: einen Wert größer 0 bis 600 Sekunden eingeben.')) : '';
     return !badPower && !badSeconds;
   };
   power.addEventListener('input', validate);
   seconds.addEventListener('input', validate);
+  skipConfirm.addEventListener('change', validate);
   validate();
   return {
     focusEnabled: () => enabled.focus(),
@@ -348,7 +352,7 @@ export function fireSettings(d: Device) {
       h('label', { for: `${id}-power` }, t('Maximale Leistung (%)')), power,
       h('label', { for: `${id}-seconds` }, t('Maximale Laufzeit (s)')), seconds,
       h('label', { for: `${id}-skip-confirm` }, t('Sicherheitsabfrage überspringen (auf eigene Gefahr)')), skipConfirm,
-      h('div', { class: 'note wide fire-override-warning' }, t('Nach einem erfolgreichen Software-Stopp wird nicht mehr bestätigt, dass der Laser am Gerät aus ist. Ein Stopp-Befehl ist keine Abschaltgarantie: Bleibt der Laser an, merkt die App das nicht. Nur aktivieren, wenn du den Laser beim Testfeuer immer selbst im Blick hast. Schlägt der Stopp fehl, wird weiterhin gefragt.')),
+      h('div', { class: 'note wide fire-override-warning' }, t('Nach einem erfolgreichen Software-Stopp wird nicht mehr bestätigt, dass der Laser am Gerät aus ist. Ein Stopp-Befehl ist keine Abschaltgarantie: Bleibt der Laser an, merkt die App das nicht. Außerdem entfällt die Testfeuer-Leiste unten (stoppen mit Esc oder im Bewegen-Fenster), und die Laufzeit darf bis 24 h betragen. Nur aktivieren, wenn du den Laser beim Testfeuer immer selbst im Blick hast. Schlägt der Stopp fehl, wird weiterhin gefragt.')),
       error],
     save: (showError: () => void = () => {}) => {
       if (machine.fire.locked) { error.textContent = uncertainty(); return false; }

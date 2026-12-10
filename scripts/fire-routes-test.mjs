@@ -29,6 +29,11 @@ check('only explicit jog buttons and click-to-move bypass the Fire motion lock',
   assert.match(laser, /for \(const l of jogToLines\(device, tx, ty, f\)\) machine\.send\(l, false, \{ fireMotion: true \}\);/);
   assert.match(laser, /pad\.contains\(b\)/);
 });
+check('safety override hides the bottom overlay only while firing, never for an unresolved stop', () => {
+  const ui = read('src/fireUi.ts');
+  assert.match(ui, /overlay\.hidden = !machine\.fire\.locked \|\| machine\.fire\.overrideActive \|\|/);
+  assert.match(read('src/fire.ts'), /get overrideActive\(\) \{ return this\.skipOffConfirm && \(this\.state === 'starting' \|\| this\.state === 'firing'\); \}/);
+});
 check('Move panel opens the device dialog directly at the Fire settings', () => {
   assert.match(laser, /fireControls\(\(\) => device, \(\) => openDeviceDialog\(ed, device, undefined, 'fire'\)\)/);
   assert.match(laser, /let activeTab = initialSection === 'fire' \? fireTabIndex/);

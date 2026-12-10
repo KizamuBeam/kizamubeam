@@ -108,6 +108,18 @@ await test('safety override skips the acknowledgement only after a successful st
   await failing.stop();
   assert.equal(failing.state, 'unknown');
   assert.equal(failing.confirmOff(), true);
+  // The override lifts the 600 s cap to a finite 24 h and hides the overlay only while firing.
+  assert.equal(fireRequest({ ...device(), fireMaxSeconds: 3600 }, 1, 3600), null);
+  assert.ok(fireRequest({ ...override, fireMaxSeconds: 3600 }, 1, 3600));
+  for (const n of [86401, Infinity, NaN]) assert.equal(fireRequest({ ...override, fireMaxSeconds: n }, 1, 1), null);
+  await session.start(fireRequest(override, 1, 1)!);
+  assert.equal(session.overrideActive, true);
+  await failing.start(fireRequest(override, 1, 1)!);
+  assert.equal(failing.overrideActive, true);
+  await failing.stop();
+  assert.equal(failing.overrideActive, false);
+  assert.equal(failing.confirmOff(), true);
+  await session.stop();
   // The override is per session: a later session without it needs the acknowledgement again.
   await session.start(fireRequest(device(), 1, 1)!);
   await session.stop();

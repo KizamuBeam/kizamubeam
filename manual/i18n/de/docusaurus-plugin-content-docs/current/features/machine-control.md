@@ -97,7 +97,7 @@ Das Fenster **Verschieben** verfährt den Kopf in Schritten, setzt und löscht d
 Ein Laser, der auf eine Stelle feuert, kann das Material entzünden und Augen verletzen. Nutze Testfeuer nur, wenn du mit geeignetem Augenschutz an der Maschine stehst und ihren Ausschalter erreichst. Die Zeitgrenze setzt nur die Software durch. Prüfe nach jedem Testfeuer den Laser an der Maschine und bestätige, dass er aus ist, bevor KizamuBeam weitere Befehle annimmt.
 :::
 
-Wenn du den Laser immer selbst im Blick hast, kannst du in denselben Einstellungen **Sicherheitsabfrage überspringen (auf eigene Gefahr)** einschalten. Nach einem erfolgreichen Software-Stopp ist KizamuBeam dann ohne Rückfrage wieder bereit. Ein Stopp-Befehl beweist nicht, dass der Laser aus ist; halte den Ausschalter in Reichweite. Schlägt der Stopp fehl, fragt KizamuBeam weiterhin.
+Wenn du den Laser immer selbst im Blick hast, kannst du in denselben Einstellungen **Sicherheitsabfrage überspringen (auf eigene Gefahr)** einschalten. Nach einem erfolgreichen Software-Stopp ist KizamuBeam dann ohne Rückfrage wieder bereit. Die Testfeuer-Leiste unten entfällt während des Feuers (stoppen mit Esc oder im Bewegen-Fenster), und die Laufzeit darf statt 600 Sekunden bis zu 24 Stunden betragen. Ein Stopp-Befehl beweist nicht, dass der Laser aus ist; halte den Ausschalter in Reichweite. Schlägt der Stopp fehl, fragt KizamuBeam weiterhin.
 
 ### Makros {#macros}
 

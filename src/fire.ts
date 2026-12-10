@@ -5,6 +5,9 @@ import { t } from './i18n';
 export const fireLockMessage = () =>
   t('Testfeuer ungeklärt. Laser am Gerät prüfen und Abschaltung bestätigen.');
 
+/** Longest allowed Fire duration: 600 s, or 24 h with the safety override (#541). Always finite. */
+export const fireSecondsLimit = (skipOffConfirm: boolean) => skipOffConfirm ? 86400 : 600;
+
 export interface FireRequest {
   lines: string[];
   seconds: number;
@@ -18,7 +21,7 @@ export function fireRequest(d: Device, power: number, seconds: number): FireRequ
   const positive = (n: number, max: number) => Number.isFinite(n) && n > 0 && n <= max;
   if (d.fireEnabled !== true || d.conn === 'remote' ||
       !['grbl', 'grblhal', 'fluidnc', 'marlin', 'smoothie'].includes(d.fw) ||
-      !positive(d.fireMaxPower, 100) || !positive(d.fireMaxSeconds, 600) ||
+      !positive(d.fireMaxPower, 100) || !positive(d.fireMaxSeconds, fireSecondsLimit(d.fireSkipOffConfirm === true)) ||
       !positive(power, d.fireMaxPower) || !positive(seconds, d.fireMaxSeconds) ||
       !positive(d.sMax, Number.MAX_SAFE_INTEGER)) return null;
   return { lines: fireLines(d, power), seconds, deviceId: d.id, skipOffConfirm: d.fireSkipOffConfirm === true };
@@ -45,6 +48,8 @@ export class FireSession {
   constructor(private readonly io: FireTransport) {}
   get locked() { return this.state !== 'idle'; }
   get canConfirm() { return this.state === 'unknown' && this.pending === 0; }
+  /** The running session hides its bottom overlay; an unresolved stop always shows it. */
+  get overrideActive() { return this.skipOffConfirm && (this.state === 'starting' || this.state === 'firing'); }
   get remaining() { return Math.max(0, Math.ceil((this.deadline - this.io.now()) / 1000)); }
 
   async start(request: FireRequest) {

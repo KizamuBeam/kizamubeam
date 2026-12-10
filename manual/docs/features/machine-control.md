@@ -99,7 +99,7 @@ The **Move** window jogs the head in steps, sets and clears the user origin, unl
 A laser firing in one spot can set the material on fire and injure eyes. Only use test fire while you are standing at the machine with suitable eye protection and can reach its off switch. The time limit is enforced by the software only. After every test fire, check the laser at the machine and confirm that it is off before KizamuBeam accepts further commands.
 :::
 
-If you always watch the laser yourself, you can turn on **Skip the safety confirmation (at your own risk)** in the same settings. After a successful software stop, KizamuBeam is then ready again without asking. A stop command does not prove that the laser is off, so keep the off switch within reach. If the stop fails, KizamuBeam still asks.
+If you always watch the laser yourself, you can turn on **Skip the safety confirmation (at your own risk)** in the same settings. After a successful software stop, KizamuBeam is then ready again without asking. The test fire bar at the bottom is hidden while firing (stop with Esc or in the Move window), and the duration can be up to 24 hours instead of 600 seconds. A stop command does not prove that the laser is off, so keep the off switch within reach. If the stop fails, KizamuBeam still asks.
 
 ### Macros
 
