@@ -240,6 +240,8 @@ export interface Device {
   fireMaxPower: number;
   /** Maximale Software-Laufzeit für das Testfeuer in Sekunden (größer 0 … 600); 0 ist ungültig */
   fireMaxSeconds: number;
+  /** Safety override (#541): after a successful software stop, skip the "laser is off" acknowledgement */
+  fireSkipOffConfirm: boolean;
   /** Befehl für Air Assist an (aus immer mit M9): M8 = Flood, M7 = Mist */
   airCmd: 'M8' | 'M7';
   /** Eigene G-Code-Zeilen vor dem Job (nach Einheiten und Laser-Modus) und nach dem Job (nach Laser aus) */
@@ -353,6 +355,7 @@ export const DEFAULT_DEVICE: Device = {
   fireEnabled: false,
   fireMaxPower: 1,
   fireMaxSeconds: 5,
+  fireSkipOffConfirm: false,
   airCmd: 'M8',
   startScript: '',
   endScript: '',

@@ -93,11 +93,13 @@ The **Move** window jogs the head in steps, sets and clears the user origin, unl
 
 ### Test fire
 
-**Test fire** fires the laser at a low power for a few seconds, for example to find the focus or to check the red-dot offset. It is **off by default** and must be enabled per device under **Device Settings → Framing & pointer → Test fire in Move window**, with power and duration (defaults 1 % and 5 s). The machine must be connected and idle. It works with GRBL, grblHAL, FluidNC, Marlin and Smoothieware, not with xTool or Ruida. While the fire is active, the jog pad stays enabled so the head can be positioned with the laser on; everything else stays locked until the fire ends.
+**Test fire** fires the laser at a low power for a few seconds, for example to find the focus or to check the red-dot offset. It is **off by default** and must be enabled per device under **Device Settings → Framing & pointer → Test fire in Move window**, with power and duration (defaults 1 % and 5 s). The machine must be connected and idle. It works with GRBL, grblHAL, FluidNC, Marlin and Smoothieware, not with xTool or Ruida. While the fire is active, the jog pad and **Move laser to click** stay enabled so the head can be positioned with the laser on; everything else stays locked until the fire ends.
 
 :::danger
 A laser firing in one spot can set the material on fire and injure eyes. Only use test fire while you are standing at the machine with suitable eye protection and can reach its off switch. The time limit is enforced by the software only. After every test fire, check the laser at the machine and confirm that it is off before KizamuBeam accepts further commands.
 :::
+
+If you always watch the laser yourself, you can turn on **Skip the safety confirmation (at your own risk)** in the same settings. After a successful software stop, KizamuBeam is then ready again without asking. The test fire bar at the bottom is hidden while firing (stop with Esc or in the Move window), and the duration can be up to 24 hours instead of 600 seconds. A stop command does not prove that the laser is off, so keep the off switch within reach. If the stop fails, KizamuBeam still asks.
 
 ### Macros
 
