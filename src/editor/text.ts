@@ -177,28 +177,32 @@ export class EditorText {
     this.emit('doc');
     this.emit('sel');
   }
-  updateTexts(this: Editor, patch: Partial<TextShape>) {
-    const ts = this.selTexts();
+  updateTexts(this: Editor, patch: Partial<TextShape> | ((shape: Readonly<TextShape>) => Partial<TextShape>)) {
+    const edits = this.selTexts().map((obj) => {
+      const shape = obj.shape as TextShape;
+      return { shape, changes: typeof patch === 'function' ? patch(shape) : patch };
+    });
     try {
-      for (const o of ts) {
-        const s = o.shape as TextShape;
-        if ('embolden' in patch || patch.size !== undefined)
-          emboldenOffset('embolden' in patch ? patch.embolden : s.embolden, patch.size ?? s.size);
+      for (const { shape, changes } of edits) {
+        if ('embolden' in changes || changes.size !== undefined)
+          emboldenOffset('embolden' in changes ? changes.embolden : shape.embolden, changes.size ?? shape.size);
       }
     } catch (error) {
       this.hint = error instanceof Error ? error.message : String(error);
       this.emit('tool');
       return false;
     }
-    this.textDefaults ??= { ...DEFAULT_TEXT_DEFAULTS };
-    Object.assign(this.textDefaults, Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'text' && k !== 'path' && k !== 'vt' && k !== 'maxW' && k !== 'maxH' && k !== 'fit' && k !== 'embolden')));
-    this.saveTextDefaults();
-    if (!ts.length) return;
+    if (typeof patch !== 'function') {
+      this.textDefaults ??= { ...DEFAULT_TEXT_DEFAULTS };
+      Object.assign(this.textDefaults, Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'text' && k !== 'path' && k !== 'vt' && k !== 'maxW' && k !== 'maxH' && k !== 'fit' && k !== 'embolden')));
+      this.saveTextDefaults();
+    }
+    if (!edits.length) return;
     this.snapshot(t('Text-Eigenschaften'));
-    ts.forEach((o) => {
-      Object.assign(o.shape, patch);
-      this.touch(o.shape);
-    });
+    for (const { shape, changes } of edits) {
+      Object.assign(shape, changes);
+      this.touch(shape);
+    }
     this.emit('doc');
     this.emit('sel');
   }

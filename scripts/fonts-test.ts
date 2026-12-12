@@ -4,6 +4,7 @@ import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { flattenSub, SCALE } from '../src/clip';
 import { IDENT } from '../src/mat';
+import type { TextShape } from '../src/model';
 const { Editor } = await import('../src/editor');
 const { History } = await import('../src/history');
 const { parseCatalog, pickVariants, searchFonts, findFont, fontsInDoc, missingFonts, styleInfo, fontFavorites, setFontFavorite } = await import('../src/fontCatalog');
@@ -360,6 +361,31 @@ await test('embolden: zu große Schriftgröße lässt Auswahl, Standards und Und
   assert.equal(plain.shape.size, 12);
   assert.equal(bold.shape.size, 12);
   assert.equal(bold.shape.embolden.value, 1.5e13);
+  assert.equal(snapshots, 1);
+});
+
+await test('embolden: Einheitenwechsel behält die Werte beider Texte und erzeugt einen Undo-Schritt', () => {
+  const ed = Object.create(Editor.prototype) as InstanceType<typeof Editor>;
+  const text = { kind: 'text' as const, size: 10 };
+  const first = { shape: { ...text, embolden: { value: 0.2, unit: 'percent' } } };
+  const second = { shape: { ...text, embolden: { value: 0.4, unit: 'percent' } } };
+  let snapshots = 0;
+  Object.assign(ed, {
+    selTexts: () => [first, second],
+    snapshot: () => { snapshots++; }, emit: () => {}, touch: () => {},
+  });
+  const toMillimetres = (shape: Readonly<TextShape>): Partial<TextShape> => ({
+    embolden: { value: shape.embolden?.value ?? 0, unit: 'mm' },
+  });
+  second.shape.embolden.value = 1.5e13;
+  assert.equal(ed.updateTexts(toMillimetres), false);
+  assert.deepEqual(first.shape.embolden, { value: 0.2, unit: 'percent' });
+  assert.deepEqual(second.shape.embolden, { value: 1.5e13, unit: 'percent' });
+  assert.equal(snapshots, 0);
+  second.shape.embolden.value = 0.4;
+  ed.updateTexts(toMillimetres);
+  assert.deepEqual(first.shape.embolden, { value: 0.2, unit: 'mm' });
+  assert.deepEqual(second.shape.embolden, { value: 0.4, unit: 'mm' });
   assert.equal(snapshots, 1);
 });
 

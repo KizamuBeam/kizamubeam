@@ -621,9 +621,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       embolden: { value: Math.max(0, value), unit: emboldenUnit },
     }), t('Konturverstärkung pro Kante, 0 = aus'));
     bEmboldenUnit.onclick = () => {
-      const selected = ed.selTexts()[0]?.shape as TextShape | undefined;
       const unit = emboldenUnit === 'percent' ? 'mm' : 'percent';
-      ed.updateTexts({ embolden: { value: selected?.embolden?.value ?? 0, unit } });
+      ed.updateTexts((shape) => ({ embolden: { value: shape.embolden?.value ?? 0, unit } }));
     };
     const bShrink = h('button', { class: 'toggle', title: t('Text in Rahmen einpassen: zu breiten Text gleichmäßig verkleinern statt stauchen') }, t('Verkleinern|Text einpassen'));
     bShrink.addEventListener('click', () => ed.updateTexts({ fit: bShrink.classList.contains('on') ? undefined : 'shrink' }));
