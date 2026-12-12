@@ -740,6 +740,206 @@ await test('SVG: Auto-DPI erkennt Adobe-Illustrator-Kommentar trotz Bereinigung'
   });
 }
 
+// SVG-Bilder mit clip-path: der Beschnitt wird als nichtdestruktiver Zuschnitt übernommen
+{
+
+  // Minimales DOM (nur, was importSvg braucht): echte Elementbäume statt des Mocks weiter oben
+  interface XEl {
+    localName: string;
+    attrs: Record<string, string>;
+    children: XEl[];
+    textContent: string;
+    getAttribute(k: string): string | null;
+    getAttributeNS(ns: string, k: string): string | null;
+    hasAttribute(k: string): boolean;
+  }
+  const parseXml = (text: string) => {
+    const root: XEl = { localName: '#doc', attrs: {}, children: [], textContent: '', getAttribute: () => null, getAttributeNS: () => null, hasAttribute: () => false };
+    const stack: XEl[] = [root];
+    for (const m of text.matchAll(/<(\/?)([\w:-]+)([^>]*?)(\/?)>/g)) {
+      if (m[1]) {
+        stack.pop();
+        continue;
+      }
+      const attrs: Record<string, string> = {};
+      for (const a of m[3].matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) attrs[a[1]] = a[2];
+      const el: XEl = {
+        localName: m[2].replace(/^.*:/, ''),
+        attrs,
+        children: [],
+        textContent: '',
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        getAttributeNS: (_ns, k) => attrs[`xlink:${k}`] ?? null,
+        hasAttribute: (k) => k in attrs,
+      };
+      stack[stack.length - 1].children.push(el);
+      if (!m[4]) stack.push(el);
+    }
+    const all = (e: XEl): XEl[] => [e, ...e.children.flatMap(all)];
+    const documentElement = root.children[0];
+    return {
+      documentElement,
+      getElementsByTagName: (tag: string) => all(documentElement).filter((e) => e.localName === tag),
+      getElementById: (id: string) => all(documentElement).find((e) => e.attrs.id === id) ?? null,
+    };
+  };
+  const prevDomParser = (globalThis as Record<string, unknown>).DOMParser;
+  (globalThis as Record<string, unknown>).DOMParser = class {
+    parseFromString(text: string) {
+      return parseXml(text);
+    }
+  };
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">${body}</svg>`;
+  const imageOf = (r: ReturnType<typeof importSvg>) => r.items.find((it) => it.kind === 'image') as ImportedImage | undefined;
+  const crop = (it: ImportedImage | undefined) => {
+    assert.ok(it?.crop, 'crop fehlt');
+    return it.crop;
+  };
+
+  await test('SVG-Bild: rect-clipPath auf dem Bild wird zum Zuschnitt', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c"><rect x="20" y="10" width="40" height="30"/></clipPath></defs>
+      <image x="0" y="0" width="100" height="50" xlink:href="${PNG}" clip-path="url(#c)"/>`));
+    const c = crop(imageOf(r));
+    near(c.left, 0.2, 1e-9, 'left');
+    near(c.top, 0.2, 1e-9, 'top');
+    near(c.right, 0.6, 1e-9, 'right');
+    near(c.bottom, 0.8, 1e-9, 'bottom');
+    assert.equal(r.notes.length, 0, 'exakter Zuschnitt ohne Hinweis');
+  });
+
+  await test('SVG-Bild: clip-path auf der Gruppe und transform auf der Gruppe', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c"><rect x="0" y="0" width="50" height="50"/></clipPath></defs>
+      <g transform="translate(10 10)" clip-path="url(#c)"><image width="100" height="100" xlink:href="${PNG}"/></g>`));
+    // Clip im Benutzerraum der Gruppe (10..60), Bild 10..110 → linke Hälfte
+    const c = crop(imageOf(r));
+    near(c.left, 0, 1e-9, 'left');
+    near(c.right, 0.5, 1e-9, 'right');
+    near(c.top, 0, 1e-9, 'top');
+    near(c.bottom, 0.5, 1e-9, 'bottom');
+  });
+
+  await test('SVG-Bild: Clip als Pfad, per style und mit eigenem transform', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c" transform="translate(50 0)"><path d="M0 0H50V100H0Z"/></clipPath></defs>
+      <image width="100" height="100" xlink:href="${PNG}" style="clip-path:url(#c)"/>`));
+    const c = crop(imageOf(r));
+    near(c.left, 0.5, 1e-9, 'left');
+    near(c.right, 1, 1e-9, 'right');
+  });
+
+  await test('SVG-Bild: gedrehtes Bild, Clip im Bildraum achsparallel', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c"><rect x="0" y="0" width="50" height="100"/></clipPath></defs>
+      <image width="100" height="100" xlink:href="${PNG}" transform="rotate(90 50 50)" clip-path="url(#c)"/>`));
+    // Der Clip liegt im Benutzerraum inkl. transform des Bildes → bleibt linke Bildhälfte
+    const c = crop(imageOf(r));
+    near(c.left, 0, 1e-9, 'left');
+    near(c.right, 0.5, 1e-9, 'right');
+  });
+
+  await test('SVG-Bild: verschachtelte Clips werden geschnitten', () => {
+    const r = importSvg(svg(`<defs><clipPath id="a"><rect width="60" height="100"/></clipPath><clipPath id="b"><rect x="40" width="60" height="100"/></clipPath></defs>
+      <g clip-path="url(#a)"><image width="100" height="100" xlink:href="${PNG}" clip-path="url(#b)"/></g>`));
+    const c = crop(imageOf(r));
+    near(c.left, 0.4, 1e-9, 'left');
+    near(c.right, 0.6, 1e-9, 'right');
+  });
+
+  await test('SVG-Bild: Kreis-Clip → Zuschnitt = umgebendes Rechteck plus Maske', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c"><circle cx="50" cy="50" r="25"/></clipPath></defs>
+      <image width="100" height="100" xlink:href="${PNG}" clip-path="url(#c)"/>`));
+    const it = imageOf(r);
+    const c = crop(it);
+    near(c.left, 0.25, 1e-3, 'left');
+    near(c.right, 0.75, 1e-3, 'right');
+    assert.equal(r.notes.length, 0);
+    assert.equal(it?.mask?.length, 1);
+    assert.equal(it?.mask?.[0].evenodd, false);
+    // Maske liegt in Bildkoordinaten 0..1: Kreis um (0.5, 0.5) mit Radius 0.25
+    const xs = it!.mask![0].subs.flatMap((sp) => sp.nodes.map((n) => n.x));
+    near(Math.min(...xs), 0.25, 1e-3, 'mask min x');
+    near(Math.max(...xs), 0.75, 1e-3, 'mask max x');
+    assert.ok(it!.mask![0].subs.some((sp) => sp.nodes.some((n) => n.cin || n.cout)), 'Kreis bleibt als Kurve erhalten');
+  });
+
+  await test('SVG-Bild: Freiform-Pfad (Dreieck) mit clip-rule evenodd und Bildmaßstab', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c"><path clip-rule="evenodd" d="M0 100L50 0L100 100Z"/></clipPath></defs>
+      <image x="0" y="0" width="200" height="100" xlink:href="${PNG}" clip-path="url(#c)"/>`));
+    const it = imageOf(r);
+    assert.equal(it?.mask?.[0].evenodd, true);
+    const pts = it!.mask![0].subs[0].nodes;
+    // Bild ist 200 breit: x = 50 → 0.25, x = 100 → 0.5
+    near(pts[1].x, 0.25, 1e-9, 'Spitze x');
+    near(pts[1].y, 0, 1e-9, 'Spitze y');
+    near(pts[2].x, 0.5, 1e-9, 'rechte Ecke x');
+    const c = crop(it);
+    near(c.right, 0.5, 1e-9, 'right');
+  });
+
+  await test('SVG-Bild: rechteckiger Clip erzeugt keine Maske, gemischte Clips behalten beide', () => {
+    const rect = importSvg(svg(`<defs><clipPath id="c"><rect width="40" height="40"/></clipPath></defs>
+      <image width="100" height="100" xlink:href="${PNG}" clip-path="url(#c)"/>`));
+    assert.equal(imageOf(rect)?.mask, undefined);
+    const mixed = importSvg(svg(`<defs><clipPath id="a"><rect width="60" height="100"/></clipPath><clipPath id="b"><circle cx="50" cy="50" r="30"/></clipPath></defs>
+      <g clip-path="url(#a)"><image width="100" height="100" xlink:href="${PNG}" clip-path="url(#b)"/></g>`));
+    const it = imageOf(mixed);
+    assert.equal(it?.mask?.length, 2, 'beide Beschneidungen werden geschnitten');
+    const c = crop(it);
+    near(c.left, 0.2, 1e-3, 'left');
+    near(c.right, 0.6, 1e-9, 'right (durch Rechteck begrenzt)');
+  });
+
+  await test('SVG-Bild: Clip ohne Überschneidung lässt das Bild weg', () => {
+    const r = importSvg(svg(`<defs><clipPath id="c"><rect x="200" y="200" width="10" height="10"/></clipPath></defs>
+      <image width="100" height="100" xlink:href="${PNG}" clip-path="url(#c)"/>`));
+    assert.equal(imageOf(r), undefined);
+    assert.equal(r.notes.length, 1);
+  });
+
+  await test('SVG-Bild: Clip, der das ganze Bild umfasst, und Bild ohne Clip bleiben unbeschnitten', () => {
+    const full = importSvg(svg(`<defs><clipPath id="c"><rect width="100" height="100"/></clipPath></defs>
+      <image width="100" height="100" xlink:href="${PNG}" clip-path="url(#c)"/>`));
+    assert.equal(imageOf(full)?.crop, undefined);
+    const none = importSvg(svg(`<image width="100" height="100" xlink:href="${PNG}"/>`));
+    assert.ok(imageOf(none));
+    assert.equal(imageOf(none)?.crop, undefined);
+  });
+
+  await test('Bild-Maske: clipContextToMask skaliert auf Bildpunkte und setzt je Clip ein clip()', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const prevPath = g.Path2D;
+    g.Path2D = class {
+      ops: unknown[][] = [];
+      moveTo(...a: number[]) { this.ops.push(['M', ...a]); }
+      lineTo(...a: number[]) { this.ops.push(['L', ...a]); }
+      bezierCurveTo(...a: number[]) { this.ops.push(['C', ...a]); }
+      closePath() { this.ops.push(['Z']); }
+    };
+    try {
+      const { clipContextToMask } = await import('../src/images');
+      const calls: { path: { ops: unknown[][] }; rule: string }[] = [];
+      const ctx = { clip: (path: { ops: unknown[][] }, rule: string) => calls.push({ path, rule }) };
+      const r = importSvg(svg(`<defs><clipPath id="a"><path d="M0 100L50 0L100 100Z"/></clipPath><clipPath id="b"><path clip-rule="evenodd" d="M0 0H100V100H0Z M20 20H80V80H20Z"/></clipPath></defs>
+        <g clip-path="url(#a)"><image width="100" height="100" xlink:href="${PNG}" clip-path="url(#b)"/></g>`));
+      clipContextToMask(ctx as never, 400, 200, imageOf(r)!.mask!);
+      assert.equal(calls.length, 2);
+      assert.deepEqual(calls.map((c) => c.rule), ['nonzero', 'evenodd']);
+      const [m, l1] = calls[0].path.ops;
+      assert.deepEqual(m.slice(0, 1), ['M']);
+      near(m[1] as number, 0, 1e-9, 'x0');
+      near(m[2] as number, 200, 1e-9, 'y0 (h=200)');
+      near(l1[1] as number, 200, 1e-9, 'Spitze x (0.5 * 400)');
+      near(l1[2] as number, 0, 1e-9, 'Spitze y');
+      assert.equal(calls[1].path.ops.filter((o) => o[0] === 'M').length, 2, 'Loch bleibt ein eigener Unterpfad');
+    } finally {
+      if (prevPath === undefined) delete g.Path2D;
+      else g.Path2D = prevPath;
+    }
+  });
+
+  if (prevDomParser === undefined) delete (globalThis as Record<string, unknown>).DOMParser;
+  else (globalThis as Record<string, unknown>).DOMParser = prevDomParser;
+}
+
 if (failed) {
   console.log(`\n${failed} Test(s) fehlgeschlagen`);
   process.exit(1);

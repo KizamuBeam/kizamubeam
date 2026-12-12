@@ -1,7 +1,7 @@
 // Import von Vektordateien: SVG und DXF werden in Bézierpfade (mm, y nach unten) übersetzt.
 // Farben werden wie in LightBurn auf die nächstliegende Palettenfarbe (= Layer) abgebildet.
 import { fitPolyline } from './fit';
-import { apply, IDENT, Mat, mul, Node, PALETTE, Pt, SubPath } from './model';
+import { apply, IDENT, inv, Mat, mul, Node, PALETTE, Pt, SubPath } from './model';
 import { t, tn } from './i18n';
 
 /** Ein importiertes Element: Konturen in mm (y nach unten) und Layer */
@@ -17,6 +17,15 @@ export interface ImportedImage {
   /** Abbildung des Einheitsquadrats 0..1 auf die Bildfläche in mm */
   m: Mat;
   layer: number;
+  /** Zuschnitt (aus clip-path) in normalisierten Bildkoordinaten 0..1; fehlt = ganzes Bild */
+  crop?: { left: number; top: number; right: number; bottom: number };
+  /** Freiform-Beschneidung (clip-path, nicht achsparallel-rechteckig): je clipPath ein Eintrag, Schnittmenge aller */
+  mask?: ImageMaskClip[];
+}
+/** Ein clipPath in normalisierten Bildkoordinaten (Einheitsquadrat 0..1 des ganzen Bildes) */
+export interface ImageMaskClip {
+  subs: SubPath[];
+  evenodd: boolean;
 }
 export type Imported = ImportedPath | ImportedImage;
 
@@ -402,7 +411,153 @@ function matches(el: Element, sel: string): boolean {
   return true;
 }
 
-const STYLE_PROPS = ['stroke', 'fill', 'display', 'visibility'];
+const STYLE_PROPS = ['stroke', 'fill', 'display', 'visibility', 'clip-path'];
+
+/** Ein clip-path, der auf ein Element (oder einen Vorfahren) wirkt; m = Benutzerraum des Elements ohne Seitenmaßstab */
+interface ClipRef {
+  id: string;
+  m: Mat;
+}
+
+/** Umriss einer Form im clipPath (lokale Koordinaten) */
+function clipShapeSubs(el: Element): SubPath[] {
+  const n = (k: string) => parseFloat(el.getAttribute(k) ?? '') || 0;
+  const pb = new PathBuilder();
+  switch (el.localName) {
+    case 'path':
+      return parsePathData(el.getAttribute('d') ?? '');
+    case 'rect': {
+      const x = n('x'),
+        y = n('y'),
+        w = n('width'),
+        h = n('height');
+      if (w <= 0 || h <= 0) return [];
+      pb.moveTo({ x, y });
+      pb.lineTo({ x: x + w, y });
+      pb.lineTo({ x: x + w, y: y + h });
+      pb.lineTo({ x, y: y + h });
+      pb.close();
+      return pb.subs;
+    }
+    case 'polygon': {
+      const a = nums(el.getAttribute('points'));
+      if (a.length < 6) return [];
+      pb.moveTo({ x: a[0], y: a[1] });
+      for (let k = 2; k + 1 < a.length; k += 2) pb.lineTo({ x: a[k], y: a[k + 1] });
+      pb.close();
+      return pb.subs;
+    }
+    case 'circle':
+    case 'ellipse': {
+      const rx = el.localName === 'circle' ? n('r') : n('rx'),
+        ry = el.localName === 'circle' ? rx : n('ry');
+      if (rx <= 0 || ry <= 0) return [];
+      pb.arc({ x: n('cx'), y: n('cy') }, rx, ry, 0, 0, 2 * Math.PI, false);
+      pb.close();
+      return pb.subs;
+    }
+  }
+  return [];
+}
+
+/** Viereck ohne Bézier-Anfasser, dessen Kanten achsparallel liegen */
+function isAxisRect(sp: SubPath): boolean {
+  let pts = sp.nodes;
+  if (pts.some((p) => p.cin || p.cout)) return false;
+  if (pts.length === 5 && Math.hypot(pts[0].x - pts[4].x, pts[0].y - pts[4].y) < 1e-9) pts = pts.slice(0, 4);
+  if (pts.length !== 4) return false;
+  const eps = 1e-6;
+  return pts.every((p, i) => {
+    const q = pts[(i + 1) % 4];
+    return Math.abs(p.x - q.x) < eps || Math.abs(p.y - q.y) < eps;
+  });
+}
+
+interface ClipCrop {
+  crop?: { left: number; top: number; right: number; bottom: number };
+  /** Die Beschneidung lässt vom Bild nichts übrig */
+  empty: boolean;
+  /** Kein achsparalleles Rechteck im Bild: braucht eine echte Maske (der Zuschnitt ist dann das umgebende Rechteck) */
+  approx: boolean;
+  /** Alle Beschneidungen als Formen im Bildraum, nur gesetzt wenn approx */
+  mask?: ImageMaskClip[];
+  /** clipPathUnits="objectBoundingBox" u. Ä.: ignoriert */
+  unsupported: boolean;
+}
+
+/**
+ * Wandelt die clip-paths eines Bildes in einen Zuschnitt um (Schnittmenge aller Beschneidungen).
+ * KizamuBeam kann Bilder nur rechteckig zuschneiden; andere Formen werden zum umgebenden Rechteck.
+ * imgM bildet das Einheitsquadrat des Bildes auf mm ab, base ist der Seitenmaßstab.
+ */
+function clipCrop(doc: Document, clips: ClipRef[], base: Mat, imgM: Mat): ClipCrop {
+  const res: ClipCrop = { empty: false, approx: false, unsupported: false };
+  if (!clips.length) return res;
+  const toUnit = inv(imgM);
+  const clipList: ImageMaskClip[] = [];
+  let left = 0,
+    top = 0,
+    right = 1,
+    bottom = 1;
+  for (const c of clips) {
+    const cp = doc.getElementById(c.id);
+    if (!cp || cp.localName !== 'clipPath') continue;
+    if (cp.getAttribute('clipPathUnits') === 'objectBoundingBox') {
+      res.unsupported = true;
+      continue;
+    }
+    const cm = mul(c.m, parseTransform(cp.getAttribute('transform')));
+    let l = Infinity,
+      t = Infinity,
+      r = -Infinity,
+      b = -Infinity,
+      shapes = 0,
+      exact = true,
+      evenodd = false;
+    const clipSubs: SubPath[] = [];
+    for (const ch of cp.children) {
+      const subs = clipShapeSubs(ch);
+      if (!subs.length) continue;
+      shapes++;
+      const f = mul(toUnit, mul(base, mul(cm, parseTransform(ch.getAttribute('transform')))));
+      if ((ch.getAttribute('clip-rule') ?? parseDecl(ch.getAttribute('style') ?? '')['clip-rule']) === 'evenodd') evenodd = true;
+      for (const sp of transformSubs(subs, f)) {
+        clipSubs.push(sp);
+        exact = exact && isAxisRect(sp);
+        for (const p of sp.nodes) {
+          l = Math.min(l, p.x);
+          r = Math.max(r, p.x);
+          t = Math.min(t, p.y);
+          b = Math.max(b, p.y);
+        }
+      }
+    }
+    if (shapes === 0 || ![l, t, r, b].every(Number.isFinite)) {
+      res.empty = true;
+      return res;
+    }
+    if (!exact || shapes > 1) res.approx = true;
+    clipList.push({ subs: clipSubs, evenodd });
+    left = Math.max(left, l);
+    top = Math.max(top, t);
+    right = Math.min(right, r);
+    bottom = Math.min(bottom, b);
+  }
+  if (!(left < right) || !(top < bottom)) {
+    res.empty = true;
+    return res;
+  }
+  const eps = 1e-9;
+  if (left > eps || top > eps || right < 1 - eps || bottom < 1 - eps) res.crop = { left, top, right, bottom };
+  if (res.approx) res.mask = clipList;
+  return res;
+}
+
+/** Wert eines clip-path-Attributs: url(#id) → id */
+function clipId(v: string | undefined): string | null {
+  const m = /^url\(\s*["']?#([^"')\s]+)["']?\s*\)/i.exec((v ?? '').trim());
+  return m ? m[1] : null;
+}
 
 function sanitizeSvgText(input: string): string {
   let s = input;
@@ -499,7 +654,7 @@ export function importSvg(text: string, opts?: ImportParseOptions): ImportResult
     return v === null ? d : parseFloat(v) || 0;
   };
 
-  const walk = (el: Element, m: Mat, pst: Style, depth: number) => {
+  const walk = (el: Element, m: Mat, pst: Style, depth: number, clips: ClipRef[] = []) => {
     if (depth > 64) return;
     const name = el.localName;
     if (['defs', 'clipPath', 'mask', 'symbol', 'metadata', 'title', 'desc', 'style', 'script', 'pattern', 'marker', 'linearGradient', 'radialGradient', 'filter', 'foreignObject'].includes(name))
@@ -507,6 +662,9 @@ export function importSvg(text: string, opts?: ImportParseOptions): ImportResult
     const st = styleOf(el, pst);
     if (st.display === 'none' || (!importHidden && st.visibility === 'hidden')) return;
     const mm = mul(m, parseTransform(el.getAttribute('transform')));
+    // clip-path wirkt im Benutzerraum des Elements (inkl. dessen transform) und gilt für alle Nachkommen
+    const cid = clipId(st['clip-path']);
+    const here: ClipRef[] = cid ? [...clips, { id: cid, m: mm }] : clips;
     const pb = new PathBuilder();
     switch (name) {
       case 'svg':
@@ -515,16 +673,16 @@ export function importSvg(text: string, opts?: ImportParseOptions): ImportResult
       case 'switch':
         if (el !== root && name === 'svg') {
           const t = mul(mm, [1, 0, 0, 1, attr(el, 'x'), attr(el, 'y')]);
-          for (const c of el.children) walk(c, t, st, depth + 1);
-        } else for (const c of el.children) walk(c, mm, st, depth + 1);
+          for (const c of el.children) walk(c, t, st, depth + 1, here);
+        } else for (const c of el.children) walk(c, mm, st, depth + 1, here);
         return;
       case 'use': {
         const href = el.getAttribute('href') ?? el.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '';
         const ref = href.startsWith('#') ? doc.getElementById(href.slice(1)) : null;
         if (!ref) return;
         const t = mul(mm, [1, 0, 0, 1, attr(el, 'x'), attr(el, 'y')]);
-        if (ref.localName === 'symbol') for (const c of ref.children) walk(c, t, st, depth + 1);
-        else walk(ref, t, st, depth + 1);
+        if (ref.localName === 'symbol') for (const c of ref.children) walk(c, t, st, depth + 1, here);
+        else walk(ref, t, st, depth + 1, here);
         return;
       }
       case 'path':
@@ -585,14 +743,21 @@ export function importSvg(text: string, opts?: ImportParseOptions): ImportResult
           if (reportSkipped) notes.push(t('Verknüpftes Bild übersprungen (nur eingebettete Bilder werden übernommen).'));
           return;
         }
-        items.push({ kind: 'image', href, m: mul(mul(base, mm), [w, 0, 0, h, attr(el, 'x'), attr(el, 'y')]), layer: layerFor(st) });
+        const im = mul(mul(base, mm), [w, 0, 0, h, attr(el, 'x'), attr(el, 'y')]);
+        const clip = clipCrop(doc, here, base, im);
+        if (clip.empty) {
+          if (reportSkipped) notes.push(t('Bild vollständig beschnitten (clip-path), übersprungen.'));
+          return;
+        }
+        if (reportSkipped && clip.unsupported) notes.push(t('Beschneidung (clip-path) mit objectBoundingBox wird bei Bildern nicht unterstützt.'));
+        items.push({ kind: 'image', href, m: im, layer: layerFor(st), ...(clip.crop ? { crop: clip.crop } : {}), ...(clip.mask ? { mask: clip.mask } : {}) });
         return;
       }
       case 'text':
         skippedText++;
         return;
       default:
-        for (const c of el.children) walk(c, mm, st, depth + 1);
+        for (const c of el.children) walk(c, mm, st, depth + 1, here);
         return;
     }
     if (pb.subs.length) items.push({ kind: 'path', subs: transformSubs(pb.subs, mul(base, mm)), layer: layerFor(st) });
