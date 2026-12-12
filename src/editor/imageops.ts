@@ -1,6 +1,6 @@
 // Editor: Bilder und Import.
 import { allObjs, DEFAULT_ADJUST, IDENT, ImageAdjust, ImageLayer, ImageShape, inv, leaves, Mat, mul, newId, Obj, Pt, SubPath, translate } from '../model';
-import { addAsset, adjustedGray, assetImage, imageRasterGeometry, registerAsset, sourceSize } from '../images';
+import { addAsset, adjustedGray, bakeImageMask, assetImage, imageRasterGeometry, registerAsset, sourceSize } from '../images';
 import type { LbrnResult } from '../lbrn';
 import { DEFAULT_CLOSE_TOLERANCE, ImportResult, SvgDpi, transformSubs } from '../importers';
 import { traceGray, TraceOptions } from '../trace';
@@ -442,8 +442,19 @@ export class EditorImages {
         continue;
       }
       try {
-        const a = await addAsset(it.href);
+        let href = it.href;
+        if (it.mask?.length) {
+          // Freiform-Clip: Maske ins Bild einrechnen (außerhalb transparent = nicht gelasert); Zuschnitt bleibt das umgebende Rechteck
+          try {
+            href = await bakeImageMask(it.href, it.mask);
+          } catch {
+            res.notes.push(t('Beschneidung (clip-path) eines Bildes durch das umgebende Rechteck ersetzt.'));
+          }
+        }
+        const a = await addAsset(href);
         const shape: ImageShape = { kind: 'image', asset: a.id, w: 1, h: 1, pxW: a.w, pxH: a.h, adjust: { ...DEFAULT_ADJUST } };
+        // clip-path der SVG → nichtdestruktiver Bildzuschnitt
+        if (it.crop) shape.edit = { crop: { ...it.crop } };
         objs.push({ id: newId(), m: mul(flip, it.m), layer: it.layer, shape });
       } catch {
         res.notes.push(t('Ein eingebettetes Bild ließ sich nicht lesen.'));

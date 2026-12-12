@@ -2,6 +2,7 @@
 // Bildverarbeitung (Helligkeit, Kontrast, Gamma, Schärfen, Negativ, Dithering) und Zwischenspeicher der Ergebnisse.
 import { DEFAULT_ADJUST, defaultImageLayer, ImageEdit, ImageOutput, ImageShape, Mat, SubPath } from './model';
 import { subsToPath2D } from './geom';
+import { transformSubs, type ImageMaskClip } from './importers';
 import { t } from './i18n';
 import { hasNative, native } from './native';
 import { DEFAULT_IMAGE_MAX_PIXELS, resolveImageRasterGeometry } from './imageRaster';
@@ -84,6 +85,30 @@ export function scaledPng(img: HTMLImageElement, max = 200): string {
 
 /** Bilddaten dekodieren (ohne sie zu registrieren) */
 export const decodeImage = (dataUrl: string) => decode(dataUrl);
+
+/**
+ * Maske (aus clip-path) in den Zeichenkontext einsetzen: je Beschneidung ein clip(), also Schnittmenge.
+ * Die Formen liegen im Einheitsquadrat des Bildes und werden auf w × h Bildpunkte skaliert.
+ */
+export function clipContextToMask(ctx: Pick<CanvasRenderingContext2D, 'clip'>, w: number, h: number, mask: readonly ImageMaskClip[]) {
+  for (const c of mask) ctx.clip(subsToPath2D(transformSubs(c.subs, [w, 0, 0, h, 0, 0])), c.evenodd ? 'evenodd' : 'nonzero');
+}
+
+/**
+ * Freiform-Beschneidung ins Bild einrechnen: Pixel außerhalb der Maske werden transparent und damit
+ * weiß (nicht gelasert, siehe sourceGray/editedGrayPixels). Ergebnis ist eine PNG-data:-URL in Originalgröße.
+ */
+export async function bakeImageMask(dataUrl: string, mask: readonly ImageMaskClip[]): Promise<string> {
+  const img = await decode(dataUrl);
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('canvas');
+  clipContextToMask(ctx, c.width, c.height, mask);
+  ctx.drawImage(img, 0, 0);
+  return c.toDataURL('image/png');
+}
 
 /** Bild senkrecht spiegeln, Ergebnis als PNG-data:-URL (z. B. Bilder aus LightBurn-Projekten) */
 export async function flipImageV(dataUrl: string): Promise<string> {

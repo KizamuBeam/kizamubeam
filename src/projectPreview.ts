@@ -96,6 +96,7 @@ export function svgPreviewProject(
     // Nur eingebettete Bilder (data:-URL) lassen sich ohne Dateizugriff zeigen
     if (it.href.startsWith('data:')) assets.set(id, it.href);
     const shape: ImageShape = { kind: 'image', asset: id, w: 1, h: 1, pxW: 1, pxH: 1, adjust: { ...DEFAULT_ADJUST } };
+    if (it.crop) shape.edit = { crop: { ...it.crop } };
     return { id: -2000 - i, m: it.m, layer: it.layer, shape };
   });
   return { fileName, pages: [{ name: '', objs }], startPage: 0, layers: {}, assets, bed: { ...bed } };
