@@ -16,6 +16,7 @@ import {
 } from './setup';
 import { parseConfigFile } from './fluidnc';
 import { t, tBackend } from './i18n';
+import { confirmAsync } from './confirmDialog';
 
 const OFFERED_KEY = 'kizamubeam.setupOffered';
 
@@ -317,7 +318,8 @@ export function openSetupWizard(ed: Editor) {
       const msg =
         t('Diese Befehle werden an die Steuerung gesendet und dort dauerhaft gespeichert:') + '\n\n' + fix.send.join('\n') +
         (fix.undo ? '\n\n' + t('Zurücknehmen lässt sich die Änderung mit:') + '\n' + fix.undo.join('\n') : '') + '\n\n' + t('Jetzt senden?');
-      if (!confirm(msg)) return;
+      if (!await confirmAsync(msg)) return;
+      if (machine.running) return; // Zustand nach der Rückfrage noch einmal prüfen
       // FluidNC: Stand vor dem Speichern sichern (Laser → FluidNC → Konfiguration → Sicherungen)
       if (fix.send.some((l) => l.startsWith('$CD=')) && machine.fluid)
         (await import('./fluidncDialog')).addBackup(machine.fluid.text, machine.fluid.file, t('vor „{fix}“', { fix: fix.label }));
@@ -551,7 +553,7 @@ export function openSetupWizard(ed: Editor) {
     ];
     const startBtn = h('button', {
       class: 'btn primary', onclick: async () => {
-        if (!ready.every(Boolean) || !confirm(t('Testauftrag jetzt starten? Der Laser schaltet sich ein.'))) return;
+        if (!ready.every(Boolean) || !await confirmAsync(t('Testauftrag jetzt starten? Der Laser schaltet sich ein.'), { focus: 'cancel' })) return;
         lastResult = '';
         await startJob(ed, source());
       },

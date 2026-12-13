@@ -26,6 +26,7 @@
     "i18n:report": "node scripts/i18n-report.mjs",
     "test:i18n-issues": "node scripts/i18n-issues-test.mjs",
     "check:html": "node scripts/check-inner-html.mjs",
+    "check:confirm": "node scripts/check-no-confirm.mjs",
     "test:i18n": "node scripts/run-ts.mjs scripts/i18n-plural-test.ts",
     "test:camera": "node scripts/run-ts.mjs scripts/camera-fine-tune-test.ts && node scripts/run-ts.mjs scripts/camera-image-test.ts && node scripts/run-ts.mjs scripts/camera-profile-test.ts && node scripts/camera-preview-test.mjs && node scripts/camera-ui-offline-test.mjs",
     "build:library": "node scripts/run-ts.mjs scripts/build-library.ts",
@@ -107,6 +108,7 @@
     "test:model3d": "node scripts/run-ts.mjs scripts/model3d-test.ts",
     "test:focus": "node scripts/run-ts.mjs scripts/focustest-test.ts",
     "test:vecformats": "node scripts/run-ts.mjs scripts/vecformats-test.ts",
+    "test:close-tab": "node scripts/run-ts.mjs scripts/close-tab-test.ts",
     "test:printcut": "node scripts/run-ts.mjs scripts/printcut-test.ts",
     "test:print": "node scripts/run-ts.mjs scripts/print-test.ts",
     "test:jig": "node scripts/run-ts.mjs scripts/jig-test.ts",
@@ -173,5 +175,9 @@
     "utif": "^3.1.0"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "allowScripts": {
+    "esbuild@0.21.5": true,
+    "fsevents@2.3.3": true
+  }
 }
