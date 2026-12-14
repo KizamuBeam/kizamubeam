@@ -1,9 +1,20 @@
 import type { Editor } from './editor';
-import { makeJob } from './laser';
+import type { Job } from './gcode';
 import { moveStartPoint } from './gcode';
 
 /** Debounce bündelt schnelle Eingabeserien (Ziehen, Tippen) zu einem Planungslauf. */
 const DEBOUNCE_MS = 150;
+
+/**
+ * Der Planungsablauf (makeJob aus laser.ts) wird von außen registriert, damit dieses Modul
+ * laser.ts nicht statisch importiert: Offline-Testbündel verbieten laser.ts im Bundle
+ * (vector-offline-test.mjs), und der Overlayplaner würde es sonst indirekt hineinziehen.
+ * Ohne Registrierung plant das Overlay nichts (kein Fehler, keine Punkte).
+ */
+let jobFactory: ((ed: Editor) => Promise<Job>) | null = null;
+export function setStartPointJobFactory(f: ((ed: Editor) => Promise<Job>) | null): void {
+  jobFactory = f;
+}
 
 /**
  * Plant den Overlayjob (Vorschaujob ohne Rasterpixel: Marker schließen Raster aus, daher kein
@@ -27,7 +38,9 @@ export function scheduleStartPoints(ed: Editor): void {
   ed.startPointsTimer = setTimeout(() => {
     ed.startPointsTimer = null;
     const gen = ed.startPointsGen;
-    makeJob(ed, true, undefined, true)
+    const plan = jobFactory;
+    if (!plan) return;
+    plan(ed)
       .then((job) => {
         if (gen !== ed.startPointsGen || !ed.showStartPoints) return;
         const bedH = ed.doc.bed.h;

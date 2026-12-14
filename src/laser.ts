@@ -34,7 +34,7 @@ import { previewSplitter } from './previewLayout';
 import { advancePlayback, analyzePlayback, computeFactors, DEFAULT_TARGET, MAX_MARKERS, MAX_TARGET, MIN_TARGET } from './previewPlayback';
 import { drawPreviewHead, drawPlannedStarts, previewX, previewY } from './previewRender';
 import { onImageReady } from './images';
-import { scheduleStartPoints } from './startPoints';
+import { scheduleStartPoints, setStartPointJobFactory } from './startPoints';
 import type { PlaybackSettings } from './previewPlayback';
 import { fireLockMessage } from './fire';
 import { fireControls, fireSettings, installFireOverlay } from './fireUi';
@@ -701,6 +701,8 @@ export function buildLaser(ed: Editor) {
     else if (what === 'sel' && device.cutSelected) scheduleStartPoints(ed);
   });
   onDeviceChange(() => scheduleStartPoints(ed));
+  // Planungsablauf für das Overlay registrieren (startPoints.ts importiert laser.ts bewusst nicht).
+  setStartPointJobFactory((target) => makeJob(target, true, undefined, true));
   // Nachgeladenes Raster (z. B. bearbeitetes Bild aus einer geöffneten Datei): nur neu planen, wenn das
   // Overlay an ist und gerade nichts angezeigt wird — also ein früherer Lauf an fehlenden
   // Bilddaten gescheitert ist. Reines Nachzeichnen übernimmt weiterhin der Redraw.

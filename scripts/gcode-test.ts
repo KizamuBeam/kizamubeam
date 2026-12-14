@@ -3,12 +3,15 @@ import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { buildJob, burns, dwellLines, effOrderOf, flattenSub, isManualOrder, leadMarks, checkBed, DEFAULT_ROTARY, Device, estimate, fireLines, frameGCode, gcodeFooter, gcodeInserts, jogLines, jogToLines, META_PREFIX, moveLines as rapidTo, MOVE_CUT, MOVE_ENGRAVE, MOVE_TRAVEL, Moves, newDevice, OrderOpts, prepareGCode, Rotary, rotaryMoves, rotaryTestLines, sameMoves, sharpestCorner, startHere, writeGCode, zJogLines, addTabs, perforate, cutPath, firstLaserMove, moveStartPoint, Poly } from '../src/gcode';
 import { emptyStatus, parseStatus, WorkOffset } from '../src/machine';
-import { cancelStartPoints, scheduleStartPoints } from '../src/startPoints';
+import { cancelStartPoints, scheduleStartPoints, setStartPointJobFactory } from '../src/startPoints';
+import { makeJob } from '../src/laser';
 import type { Editor } from '../src/editor';
 import { defaultImageLayer, defaultLayer, imageOutput, defaultSubLayer, Layer, loadDoc, normalizeLayer, Obj, defaultTabs, defaultLead } from '../src/model';
 import { dedupPolys } from '../src/dedup';
 
 let failed = 0;
+// Overlay-Planung braucht den registrierten Ablauf (Produktion: buildLaser in laser.ts).
+setStartPointJobFactory((target) => makeJob(target, true, undefined, true));
 async function test(name: string, fn: () => void | Promise<void>) {
   try {
     await fn();
