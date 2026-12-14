@@ -5,7 +5,7 @@ import { barcodeData, barcodeExtent, isLinear } from '../barcode';
 import { ArcLength } from '../textpath';
 import { transformSubs } from '../importers';
 import { shapeSubs, textLayout } from '../geom';
-import { emboldenOffset } from '../fonts';
+import { emboldenOffset, readyFont, textGlyphSubs } from '../fonts';
 import { t } from '../i18n';
 import type { Editor } from '../editor';
 import { RULER } from './shared';
@@ -177,7 +177,7 @@ export class EditorText {
     this.emit('doc');
     this.emit('sel');
   }
-  updateTexts(this: Editor, patch: Partial<TextShape> | ((shape: Readonly<TextShape>) => Partial<TextShape>)) {
+  updateTexts(this: Editor, patch: Partial<TextShape> | ((shape: Readonly<TextShape>) => Partial<TextShape>), onError?: (message: string) => void) {
     const edits = this.selTexts().map((obj) => {
       const shape = obj.shape as TextShape;
       return { shape, changes: typeof patch === 'function' ? patch(shape) : patch };
@@ -187,9 +187,23 @@ export class EditorText {
         if ('embolden' in changes || changes.size !== undefined)
           emboldenOffset('embolden' in changes ? changes.embolden : shape.embolden, changes.size ?? shape.size);
       }
+      // Full per-object geometry with the proposed values, same outline computation the
+      // renderer uses: e.g. huge letter spacing can push glyphs beyond the Clipper limit.
+      // Nothing is mutated or snapshotted below unless every object validates. Without a
+      // loaded font there is nothing to check against (the renderer shows a loading state).
+      for (const { shape, changes } of edits) {
+        const next = { ...shape, ...changes } as TextShape;
+        if (!next.embolden?.value) continue;
+        const lf = readyFont(next.font, next.bold, next.italic);
+        if (lf) textGlyphSubs(next, lf.font);
+      }
     } catch (error) {
-      this.hint = error instanceof Error ? error.message : String(error);
-      this.emit('tool');
+      const message = error instanceof Error ? error.message : String(error);
+      if (onError) onError(message);
+      else {
+        this.hint = message;
+        this.emit('tool');
+      }
       return false;
     }
     if (typeof patch !== 'function') {

@@ -35,6 +35,11 @@ export function loadedFont(family: string, bold: boolean, italic: boolean): Load
   return f ?? null;
 }
 
+/** Bereits geladene Schrift ohne das Laden anzustoßen; für Validierungen ohne Netz-Nebenwirkung. */
+export function readyFont(family: string, bold: boolean, italic: boolean): LoadedFont | null {
+  return ready.get(fontKey(family, bold, italic)) ?? null;
+}
+
 function dataUrlToBuffer(url: string): ArrayBuffer {
   const b64 = url.slice(url.indexOf(',') + 1);
   const bin = atob(b64);
@@ -249,6 +254,17 @@ export const hasFontManager = isTauri;
 // Clipper's JS port accepts coordinates up to 2^52 − 1. Reserve room for the original glyph placement.
 const EMBOLDEN_COORD_LIMIT = 2 ** 52 - 1;
 const emboldenRangeError = () => new Error(t('Die Konturverstärkung ist zu groß. Gib einen kleineren Wert ein.'));
+// Source contour collapsed below the geometry grid while the requested offset is representable:
+// report instead of silently returning the unchanged thin contours.
+const tinyGlyphError = () => new Error(t('Der Text ist für die Konturverstärkung zu klein. Vergrößere die Schrift oder wähle einen kleineren Wert.'));
+
+/** Konturverstärkung zwischen % und mm umrechnen: mit der eigenen Schriftgröße, geometrie-erhaltend. */
+export function convertEmboldenUnit(e: TextShape['embolden'], size: number, unit: 'percent' | 'mm'): NonNullable<TextShape['embolden']> {
+  const value = e?.value ?? 0;
+  const s = size > 0 ? size : 0;
+  const next = unit === 'mm' ? (value / 100) * s : s > 0 ? (value / s) * 100 : 0;
+  return { value: Math.round(next * 1e6) / 1e6, unit };
+}
 
 /** Konturverstärkung in µm pro Kante: Außenränder wachsen und Löcher schrumpfen. */
 export function emboldenOffset(e: TextShape['embolden'], size: number): number {
@@ -271,7 +287,10 @@ export function emboldenOffset(e: TextShape['embolden'], size: number): number {
 function offsetContours(subs: SubPath[], offset: number): SubPath[] {
   const { Clipper, ClipperOffset, ClipType, PolyType, PolyFillType } = ClipperLib;
   const paths = subs.filter((sp) => sp.closed).map((sp) => flattenSub(sp, IDENT)).filter((path) => path.length >= 3);
-  if (!paths.length) return subs;
+  if (!paths.length) {
+    if (offset > 0 && subs.some((sp) => sp.closed)) throw tinyGlyphError();
+    return subs;
+  }
   for (const path of paths) for (const { X, Y } of path) {
     if (Math.max(Math.abs(X), Math.abs(Y)) + offset > EMBOLDEN_COORD_LIMIT) throw emboldenRangeError();
   }
@@ -279,14 +298,17 @@ function offsetContours(subs: SubPath[], offset: number): SubPath[] {
   c.AddPaths(paths, PolyType.ptSubject, true);
   const area: ClipperLib.Paths = [];
   c.Execute(ClipType.ctUnion, area, PolyFillType.pftEvenOdd, PolyFillType.pftEvenOdd);
-  if (!area.length) return subs;
+  if (!area.length) {
+    if (offset > 0) throw tinyGlyphError();
+    return subs;
+  }
   // Für sehr große Versätze die Anzahl der Bogenstücke begrenzen, ohne den Abstand zu kappen.
   const co = new ClipperOffset(2, Math.max(0.25, offset * (1 - Math.cos(Math.PI / 2048))));
   co.AddPaths(area, JoinType.jtRound, EndType.etClosedPolygon);
   const out: ClipperLib.Paths = [];
   co.Execute(out, offset);
   const res = out.filter((p) => p.length >= 3);
-  if (!res.length) return subs;
+  if (!res.length) throw tinyGlyphError();
   return pathsToSubs(res);
 }
 

@@ -122,7 +122,7 @@ test('Favoriten: hinzufügen, doppelt egal, entfernen', () => {
 // requestLocalFonts: Browser-API gemockt (window ist hier globalThis, navigator ersetzbar)
 const { requestLocalFonts } = await import('../src/fonts');
 const { withFonts } = await import('../src/fonts');
-const { textToSubs, textGlyphSubs, textGlyphRuns } = await import('../src/fonts');
+const { convertEmboldenUnit, textToSubs, textGlyphSubs, textGlyphRuns } = await import('../src/fonts');
 async function atest(name: string, fn: () => Promise<void>) {
   try {
     await fn();
@@ -364,29 +364,108 @@ await test('embolden: zu große Schriftgröße lässt Auswahl, Standards und Und
   assert.equal(snapshots, 1);
 });
 
-await test('embolden: Einheitenwechsel behält die Werte beider Texte und erzeugt einen Undo-Schritt', () => {
+await test('embolden: Einheitenwechsel rechnet pro Text mit seiner Größe um (ein Undo-Schritt)', () => {
   const ed = Object.create(Editor.prototype) as InstanceType<typeof Editor>;
-  const text = { kind: 'text' as const, size: 10 };
-  const first = { shape: { ...text, embolden: { value: 0.2, unit: 'percent' } } };
-  const second = { shape: { ...text, embolden: { value: 0.4, unit: 'percent' } } };
+  const first = { shape: { kind: 'text' as const, size: 10, embolden: { value: 20, unit: 'percent' as const } } };
+  const second = { shape: { kind: 'text' as const, size: 20, embolden: { value: 40, unit: 'percent' as const } } };
   let snapshots = 0;
   Object.assign(ed, {
+    textDefaults: {},
     selTexts: () => [first, second],
-    snapshot: () => { snapshots++; }, emit: () => {}, touch: () => {},
+    snapshot: () => { snapshots++; }, emit: () => {}, touch: () => {}, saveTextDefaults: () => {},
   });
   const toMillimetres = (shape: Readonly<TextShape>): Partial<TextShape> => ({
-    embolden: { value: shape.embolden?.value ?? 0, unit: 'mm' },
+    embolden: convertEmboldenUnit(shape.embolden, shape.size, 'mm'),
   });
   second.shape.embolden.value = 1.5e13;
   assert.equal(ed.updateTexts(toMillimetres), false);
-  assert.deepEqual(first.shape.embolden, { value: 0.2, unit: 'percent' });
+  assert.deepEqual(first.shape.embolden, { value: 20, unit: 'percent' });
   assert.deepEqual(second.shape.embolden, { value: 1.5e13, unit: 'percent' });
+  assert.equal((ed.textDefaults as Record<string, unknown>).embolden, undefined);
   assert.equal(snapshots, 0);
-  second.shape.embolden.value = 0.4;
+  second.shape.embolden.value = 40;
   ed.updateTexts(toMillimetres);
-  assert.deepEqual(first.shape.embolden, { value: 0.2, unit: 'mm' });
-  assert.deepEqual(second.shape.embolden, { value: 0.4, unit: 'mm' });
+  // Geometrie-erhaltend je Objekt: 20 % von 10 mm sind 2 mm, 40 % von 20 mm sind 8 mm.
+  assert.deepEqual(first.shape.embolden, { value: 2, unit: 'mm' });
+  assert.deepEqual(second.shape.embolden, { value: 8, unit: 'mm' });
+  assert.equal((ed.textDefaults as Record<string, unknown>).embolden, undefined);
   assert.equal(snapshots, 1);
+  ed.updateTexts((shape) => ({ embolden: convertEmboldenUnit(shape.embolden, shape.size, 'percent') }));
+  assert.deepEqual(first.shape.embolden, { value: 20, unit: 'percent' });
+  assert.deepEqual(second.shape.embolden, { value: 40, unit: 'percent' });
+  assert.equal(snapshots, 2);
+});
+
+test('embolden: winzige Glyphe mit darstellbarem Versatz wirft statt still dünn zu bleiben', () => {
+  assert.throws(
+    () => textToSubs({ kind: 'text', text: 'O', font: 'Roboto', size: 0.001, hSpace: 0, vSpace: 0, embolden: { value: 0.2, unit: 'mm' } }, font),
+    /zu klein/,
+  );
+  // Winziger Versatz rundet auf 0 µm und bleibt erlaubt (kein Fehler, keine Änderung).
+  const base = textToSubs({ kind: 'text', text: 'O', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0 }, font);
+  const tiny = textToSubs({ kind: 'text', text: 'O', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0, embolden: { value: 0.0000001, unit: 'mm' } }, font);
+  assert.deepEqual(tiny, base);
+});
+
+test('embolden: riesiger Zeichenabstand wirft wie der Renderer statt still zu übernehmen', () => {
+  assert.throws(
+    () => textToSubs({ kind: 'text', text: 'OO', font: 'Roboto', size: 10, hSpace: 1e13, vSpace: 0, embolden: { value: 0.2, unit: 'mm' } }, font),
+    /zu groß/,
+  );
+});
+
+await testEmbolden('embolden: Geometrieprüfung vor der Änderung — riesiger Abstand ändert nichts', async () => {
+  await withFonts([{ family: 'Roboto', bold: false, italic: false, buf: fontBuf.buffer.slice(fontBuf.byteOffset, fontBuf.byteOffset + fontBuf.byteLength) }], async () => {
+    const ed = Object.create(Editor.prototype) as InstanceType<typeof Editor>;
+    const first = { id: 1, shape: { kind: 'text' as const, text: 'OO', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0, bold: false, italic: false, embolden: { value: 0.2, unit: 'mm' as const } } };
+    const second = { id: 2, shape: { kind: 'text' as const, text: 'OO', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0, bold: false, italic: false, embolden: { value: 0.2, unit: 'mm' as const } } };
+    let snapshots = 0;
+    Object.assign(ed, {
+      textDefaults: {},
+      selTexts: () => [first, second],
+      snapshot: () => { snapshots++; }, emit: () => {}, touch: () => {}, saveTextDefaults: () => {},
+    });
+    assert.equal(ed.updateTexts({ hSpace: 1e13 }), false);
+    assert.equal(first.shape.hSpace, 0);
+    assert.equal(second.shape.hSpace, 0);
+    assert.equal((ed.textDefaults as Record<string, unknown>).hSpace, undefined);
+    assert.equal(snapshots, 0);
+    ed.updateTexts({ hSpace: 1 });
+    assert.equal(first.shape.hSpace, 1);
+    assert.equal(second.shape.hSpace, 1);
+    assert.equal(snapshots, 1);
+  });
+});
+
+await testEmbolden('embolden: Speichern/Öffnen, Kopieren/Einfügen und Undo/Redo behalten das Feld', async () => {
+  const ed = Object.create(Editor.prototype) as InstanceType<typeof Editor>;
+  Object.assign(ed, {
+    doc: newDoc(), sel: [], tool: 'select', history: new History(), textDefaults: {},
+    isolation: null, batching: false, nodeSel: new Set(), nodeSets: new Map(), segmentSets: new Map(), handleSets: new Map(),
+    clipboard: [] as never[],
+    emit: () => {}, scheduleSave: () => {}, touchVarText: () => {}, saveTextDefaults: () => {},
+  });
+  ed.redraw = () => {};
+  const text = { kind: 'text' as const, text: 'O', font: 'Roboto', size: 10, hSpace: 0, vSpace: 0 };
+  const obj = { id: 1, m: [1, 0, 0, 1, 10, 10], layer: 0, shape: { ...text, embolden: { value: 0.5, unit: 'mm' as const } } };
+  ed.doc.objs.push(obj as never);
+  (ed as { sel: unknown[] }).sel = [obj];
+  ed.updateTexts({ embolden: { value: 1, unit: 'mm' } });
+  assert.deepEqual((obj.shape as { embolden: unknown }).embolden, { value: 1, unit: 'mm' });
+  assert.equal((ed.textDefaults as Record<string, unknown>).embolden, undefined);
+  assert.equal(ed.history.position, 1);
+  ed.doUndo();
+  assert.deepEqual((ed.doc.objs[0] as typeof obj).shape.embolden, { value: 0.5, unit: 'mm' });
+  ed.doRedo();
+  assert.deepEqual((ed.doc.objs[0] as typeof obj).shape.embolden, { value: 1, unit: 'mm' });
+  ed.setSel([ed.doc.objs[0]] as never[]);
+  ed.copy();
+  ed.paste();
+  assert.equal(ed.doc.objs.length, 2);
+  assert.deepEqual(((ed.doc.objs[1] as typeof obj).shape as { embolden: unknown }).embolden, { value: 1, unit: 'mm' });
+  ed.load(ed.state());
+  assert.equal(ed.doc.objs.length, 2);
+  for (const o of ed.doc.objs) assert.deepEqual(((o as typeof obj).shape as { embolden: unknown }).embolden, { value: 1, unit: 'mm' });
 });
 
 await test('embolden: Größenformel behält bei einem zu großen Ergebnis die letzte gültige Größe', () => {

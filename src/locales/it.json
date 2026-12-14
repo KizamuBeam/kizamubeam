@@ -6431,6 +6431,7 @@
   "Beenden": "Esci",
   "Konturverstärkung": "Ispessisci contorno",
   "Die Konturverstärkung ist zu groß. Gib einen kleineren Wert ein.": "L'ispessimento del contorno è eccessivo. Inserisci un valore più piccolo.",
+  "Der Text ist für die Konturverstärkung zu klein. Vergrößere die Schrift oder wähle einen kleineren Wert.": "Il testo è troppo piccolo per l'ispessimento del contorno. Aumenta la dimensione del carattere o scegli un valore più piccolo.",
   "Text mit Konturverstärkung wurde als Umriss exportiert.": "Il testo con contorno ispessito è stato esportato come tracciati.",
   "Einheit wechseln: % der Schriftgröße oder mm": "Cambia unità: % della dimensione del carattere o mm",
   "Konturverstärkung pro Kante, 0 = aus": "Ispessimento per bordo, 0 = disattivato",

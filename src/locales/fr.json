@@ -6431,6 +6431,7 @@
   "Beenden": "Quitter",
   "Konturverstärkung": "Épaissir le contour",
   "Die Konturverstärkung ist zu groß. Gib einen kleineren Wert ein.": "L’épaississement du contour est trop élevé. Saisissez une valeur plus petite.",
+  "Der Text ist für die Konturverstärkung zu klein. Vergrößere die Schrift oder wähle einen kleineren Wert.": "Le texte est trop petit pour l’épaississement du contour. Augmentez la taille de la police ou choisissez une valeur plus petite.",
   "Text mit Konturverstärkung wurde als Umriss exportiert.": "Le texte au contour épaissi a été exporté sous forme de tracés.",
   "Einheit wechseln: % der Schriftgröße oder mm": "Changer d’unité : % de la taille de police ou mm",
   "Konturverstärkung pro Kante, 0 = aus": "Épaississement par bord, 0 = désactivé",
