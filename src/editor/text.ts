@@ -8,6 +8,7 @@ import { shapeSubs, textLayout } from '../geom';
 import { emboldenOffset, readyFont, textGlyphSubs } from '../fonts';
 import { t } from '../i18n';
 import type { Editor } from '../editor';
+import { scheduleStartPoints } from '../startPoints';
 import { RULER } from './shared';
 
 /** Standardwerte des Textwerkzeugs (Schrift, Größe, Stil); auch Rückfall für Tests ohne Konstruktor */
@@ -102,7 +103,12 @@ export class EditorText {
       }
       this.shownVt.set(s, v);
     }
-    if (changed) this.emit('sel');
+    // Neuer Inhalt ändert die Geometrie: mit Overlay neu planen (auch bei „Nur Auswahl aus“,
+    // wo reine Auswahl-Änderungen gerade nicht neu planen).
+    if (changed) {
+      this.emit('sel');
+      scheduleStartPoints(this);
+    }
   }
   /** Nach einem gestarteten Job oder gespeicherten G-Code: bei „Automatisch weiterzählen“ die Nummer erhöhen */
   afterJob(this: Editor) {
