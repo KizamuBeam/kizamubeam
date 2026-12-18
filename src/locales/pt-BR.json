@@ -6442,5 +6442,11 @@
   "Einheit wechseln: % der Schriftgröße oder mm": "Alterar unidade: % do tamanho da fonte ou mm",
   "Konturverstärkung pro Kante, 0 = aus": "Espessamento por borda, 0 = desativado",
   "Wähle % oder mm für die Konturverstärkung.": "Escolha % ou mm para engrossar o contorno.",
-  "Gib für die Konturverstärkung eine gültige Zahl ab 0 ein.": "Insira um número válido igual ou maior que 0 para engrossar o contorno."
+  "Gib für die Konturverstärkung eine gültige Zahl ab 0 ein.": "Insira um número válido igual ou maior que 0 para engrossar o contorno.",
+  "Ruhezustand während des Betriebs verhindern": "Impedir suspensão durante a operação",
+  "Ruhezustand Schlafmodus Standby Energiesparen Bildschirm wach halten COM Verbindung": "suspensão hibernação espera energia tela ativa COM conexão",
+  "Verhindert automatischen Ruhezustand und Energiesparmodus, solange ein Job läuft oder der Laser fährt. Schützt die Verbindung bei langen Aufträgen.": "Impede a suspensão e a hibernação automáticas enquanto um trabalho está em execução ou o laser está em movimento. Protege a conexão em trabalhos longos.",
+  "Aus|Ruhezustand": "Desativado",
+  "Nur System wach halten": "Manter apenas o sistema ativo",
+  "System und Bildschirm wach halten": "Manter o sistema e a tela ativos"
 }
