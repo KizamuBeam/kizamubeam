@@ -6463,11 +6463,5 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "The lasso is too long. Select the islands in several steps.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "Touched approximations are not selected yet.",
   "Inselauswahl": "Island selection",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "No modifier: replace. Shift: add. Ctrl/⌘: toggle. Ctrl/⌘ + Shift: deselect.",
-  "Ruhezustand während des Betriebs verhindern": "Prevent sleep while running",
-  "Ruhezustand Schlafmodus Standby Energiesparen Bildschirm wach halten COM Verbindung": "sleep hibernate standby power screen display awake COM connection",
-  "Verhindert automatischen Ruhezustand und Energiesparmodus, solange ein Job läuft oder der Laser fährt. Schützt die Verbindung bei langen Aufträgen.": "Prevents automatic sleep and hibernation while a job is running or the laser is moving. Protects the connection during long jobs.",
-  "Aus|Ruhezustand": "Off",
-  "Nur System wach halten": "Keep system awake only",
-  "System und Bildschirm wach halten": "Keep system and screen awake"
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "No modifier: replace. Shift: add. Ctrl/⌘: toggle. Ctrl/⌘ + Shift: deselect."
 }

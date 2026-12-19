@@ -6463,11 +6463,5 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "Le lasso est trop long. Sélectionnez les îlots en plusieurs étapes.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "Les approximations touchées ne sont pas encore sélectionnées.",
   "Inselauswahl": "Sélection des îlots",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sans modificateur : remplacer. Maj : ajouter. Ctrl/⌘ : basculer. Ctrl/⌘ + Maj : désélectionner.",
-  "Ruhezustand während des Betriebs verhindern": "Empêcher la mise en veille en fonctionnement",
-  "Ruhezustand Schlafmodus Standby Energiesparen Bildschirm wach halten COM Verbindung": "veille hibernation énergie écran actif COM connexion",
-  "Verhindert automatischen Ruhezustand und Energiesparmodus, solange ein Job läuft oder der Laser fährt. Schützt die Verbindung bei langen Aufträgen.": "Empêche la mise en veille et l’hibernation automatiques tant qu’un travail est en cours ou que le laser se déplace. Protège la connexion lors des longs travaux.",
-  "Aus|Ruhezustand": "Désactivé",
-  "Nur System wach halten": "Maintenir uniquement le système actif",
-  "System und Bildschirm wach halten": "Maintenir le système et l’écran actifs"
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sans modificateur : remplacer. Maj : ajouter. Ctrl/⌘ : basculer. Ctrl/⌘ + Maj : désélectionner."
 }

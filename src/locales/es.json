@@ -6463,11 +6463,5 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "El lazo es demasiado largo. Selecciona las islas en varios pasos.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "Las aproximaciones tocadas aún no están seleccionadas.",
   "Inselauswahl": "Selección de islas",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sin modificador: reemplazar. Mayús: añadir. Ctrl/⌘: alternar. Ctrl/⌘ + Mayús: deseleccionar.",
-  "Ruhezustand während des Betriebs verhindern": "Evitar suspensión durante el funcionamiento",
-  "Ruhezustand Schlafmodus Standby Energiesparen Bildschirm wach halten COM Verbindung": "suspensión hibernación reposo energía pantalla despierto COM conexión",
-  "Verhindert automatischen Ruhezustand und Energiesparmodus, solange ein Job läuft oder der Laser fährt. Schützt die Verbindung bei langen Aufträgen.": "Evita la suspensión e hibernación automáticas mientras se ejecuta un trabajo o el láser está en movimiento. Protege la conexión en trabajos largos.",
-  "Aus|Ruhezustand": "Desactivado",
-  "Nur System wach halten": "Mantener solo el sistema activo",
-  "System und Bildschirm wach halten": "Mantener el sistema y la pantalla activos"
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sin modificador: reemplazar. Mayús: añadir. Ctrl/⌘: alternar. Ctrl/⌘ + Mayús: deseleccionar."
 }
