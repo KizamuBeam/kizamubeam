@@ -234,6 +234,8 @@ export interface Device {
   frameRepeat: boolean;
   /** Continuous frame ends by itself after this many minutes (0 = no limit) */
   frameRepeatMinutes: number;
+  /** Nach dem Rahmen zurück zur Position vor dem Rahmen fahren (Standard); aus = der Kopf bleibt an der ersten Ecke stehen */
+  frameReturn: boolean;
   /** Testfeuer im Bewegen-Fenster: erst aktivieren, dann nie über die eingestellte Leistung/dauer */
   fireEnabled: boolean;
   /** Maximale Laserleistung für das Testfeuer in % (0 … 100) */
@@ -352,6 +354,7 @@ export const DEFAULT_DEVICE: Device = {
   frameSpeed: 3000,
   frameRepeat: false,
   frameRepeatMinutes: 5,
+  frameReturn: true,
   fireEnabled: false,
   fireMaxPower: 1,
   fireMaxSeconds: 5,
@@ -3525,8 +3528,10 @@ export function frameGCode(job: Job, d: Device, contour: boolean, start?: Pt | n
   let returnAt: number | null = null;
   // Ruida runs unlit frames as monitored moves. The powered binary path uses a
   // different coordinate basis and cannot confirm the individual moves.
-  const nativeReturn = d.fw === 'ruida' && s === 0 && !separateAxis(d);
-  const workReturn = d.fw !== 'ruida' && d.fw !== 'xtool' && start && Number.isFinite(start.x) && Number.isFinite(start.y);
+  // Geräteeinstellung „Nach dem Rahmen zum Start zurückfahren“: aus = der Kopf bleibt an der ersten Ecke
+  const back = d.frameReturn !== false;
+  const nativeReturn = back && d.fw === 'ruida' && s === 0 && !separateAxis(d);
+  const workReturn = back && d.fw !== 'ruida' && d.fw !== 'xtool' && start && Number.isFinite(start.x) && Number.isFinite(start.y);
   if (nativeReturn || workReturn) {
     if (footer[0] === 'M5') out.push(footer.shift()!);
     if (d.fw === 'marlin') out.push('M400');

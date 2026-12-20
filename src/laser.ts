@@ -1723,6 +1723,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
   bool(t('Mit Laser (schwach)'), () => d.frameLaser, (v) => (d.frameLaser = v), t('Rahmen mit niedriger Leistung sichtbar machen'));
   num(t('Leistung (%)'), () => d.framePower, (v) => (d.framePower = Math.min(100, v)));
   num(t('Wiederholen höchstens (min)'), () => d.frameRepeatMinutes, (v) => (d.frameRepeatMinutes = v), t('„Rahmen wiederholen“ endet nach dieser Zeit von selbst'));
+  bool(t('Nach dem Rahmen zum Start zurückfahren'), () => d.frameReturn !== false, (v) => (d.frameReturn = v), t('Aus: der Kopf bleibt nach dem Rahmen an der ersten Ecke stehen'));
   head(t('Testfeuer im Bewegen-Fenster'));
   const fireRows = fireSettings(d);
   const fireTabIndex = tabs.length - 1;

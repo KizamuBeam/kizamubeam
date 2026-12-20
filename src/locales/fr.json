@@ -5444,6 +5444,8 @@
   "Rahmen und Kontur laufen in einer Schleife, bis man sie erneut anklickt oder stoppt. Jede Runde wird neu berechnet, verschobene Objekte sind also gleich in der nächsten Runde zu sehen.": "Les modes Cadrage et Contour s’exécutent en boucle jusqu’à un nouveau clic ou un arrêt. Chaque passage est recalculé : les objets déplacés apparaissent au passage suivant.",
   "Wiederholen höchstens (min)": "Répéter pendant au maximum (min)",
   "„Rahmen wiederholen“ endet nach dieser Zeit von selbst": "Le cadrage répété s’arrête automatiquement après cette durée",
+  "Nach dem Rahmen zum Start zurückfahren": "Revenir au départ après le cadrage",
+  "Aus: der Kopf bleibt nach dem Rahmen an der ersten Ecke stehen": "Désactivé : la tête reste au premier coin après le cadrage",
   "Rahmen wiederholen: Rahmen und Kontur laufen in einer Schleife, bis man sie erneut anklickt oder stoppt": "Répéter le cadrage : Cadrage et Contour tournent en boucle jusqu’à un nouveau clic ou un arrêt",
   "Gespeichert: {name}": "Enregistré : {name}",
   "Speichern unter …": "Enregistrer sous…",
