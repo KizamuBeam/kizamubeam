@@ -80,6 +80,78 @@ export interface PluginManifest {
    * come with the app use it; extensions are listed under „From extensions“.
    */
   tile?: { group: string; before?: string; since?: string };
+  /**
+   * Driver plugins (#616): what the machine link needs without calling the plugin (port, framing, stop bytes,
+   * capabilities). Checked here and again in Rust (src-tauri/link/src/driver/manifest.rs).
+   */
+  driver?: DriverSection;
+}
+
+export const DRIVER_API = 1;
+export const DRIVER_TRANSPORTS = ['serial', 'tcp', 'udp'] as const;
+export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload'] as const;
+export type DriverCapability = (typeof DRIVER_CAPABILITIES)[number];
+
+export interface DriverSection {
+  api: number;
+  transport: { kinds: (typeof DRIVER_TRANSPORTS)[number][]; baud?: number; port?: number };
+  framing?: { chunkBytes?: number; ack?: string; nak?: string; ackTimeoutMs?: number; retries?: number };
+  pollMs?: number;
+  stopSequence: string;
+  capabilities: DriverCapability[];
+  file?: { ext: string; label: string };
+}
+
+const HEX_BYTES = /^(?:[0-9a-fA-F]{2})+$/;
+
+/** Same rules as DriverManifest::validate in Rust, so a bad driver is refused when the pack is installed */
+function driverSection(v: unknown): DriverSection {
+  const bad = (key: string): never => {
+    throw new ManifestError(t('ungültige Angabe „{key}“', { key: `driver.${key}` }));
+  };
+  if (!isObj(v)) return bad('');
+  const known = ['api', 'transport', 'framing', 'pollMs', 'stopSequence', 'capabilities', 'file'];
+  for (const k of Object.keys(v)) if (!known.includes(k)) bad(k);
+  if (!isNum(v.api) || !Number.isInteger(v.api) || v.api < 1) bad('api');
+  if ((v.api as number) > DRIVER_API) throw new ManifestError(t('braucht eine neuere Version von KizamuBeam'));
+  const tr = v.transport;
+  if (!isObj(tr) || !Array.isArray(tr.kinds) || !tr.kinds.length || !tr.kinds.every((k) => (DRIVER_TRANSPORTS as readonly unknown[]).includes(k))) bad('transport');
+  const trx = tr as Record<string, unknown>;
+  for (const k of Object.keys(trx)) if (!['kinds', 'baud', 'port'].includes(k)) bad(`transport.${k}`);
+  if (trx.baud !== undefined && (!isNum(trx.baud) || !Number.isInteger(trx.baud) || trx.baud < 300 || trx.baud > 4_000_000)) bad('transport.baud');
+  if (trx.port !== undefined && (!isNum(trx.port) || !Number.isInteger(trx.port) || trx.port < 1 || trx.port > 65535)) bad('transport.port');
+  const out: DriverSection = {
+    api: v.api as number,
+    transport: { kinds: [...new Set(trx.kinds as DriverSection['transport']['kinds'])], ...(trx.baud !== undefined ? { baud: trx.baud as number } : {}), ...(trx.port !== undefined ? { port: trx.port as number } : {}) },
+    stopSequence: '',
+    capabilities: [],
+  };
+  if (v.framing !== undefined) {
+    const f = v.framing;
+    if (!isObj(f)) return bad('framing');
+    for (const k of Object.keys(f)) if (!['chunkBytes', 'ack', 'nak', 'ackTimeoutMs', 'retries'].includes(k)) bad(`framing.${k}`);
+    const int = (x: unknown, lo: number, hi: number) => x === undefined || (isNum(x) && Number.isInteger(x) && x >= lo && x <= hi);
+    if (!int(f.chunkBytes, 1, 65536)) bad('framing.chunkBytes');
+    if (!int(f.ackTimeoutMs, 50, 60000)) bad('framing.ackTimeoutMs');
+    if (!int(f.retries, 0, 10)) bad('framing.retries');
+    for (const k of ['ack', 'nak'] as const) if (f[k] !== undefined && !(typeof f[k] === 'string' && /^[0-9a-fA-F]{2}$/.test(f[k] as string))) bad(`framing.${k}`);
+    out.framing = f as DriverSection['framing'];
+  }
+  if (v.pollMs !== undefined) {
+    if (!isNum(v.pollMs) || !Number.isInteger(v.pollMs) || v.pollMs < 50 || v.pollMs > 10000) bad('pollMs');
+    out.pollMs = v.pollMs as number;
+  }
+  const stop = typeof v.stopSequence === 'string' ? v.stopSequence.replace(/\s+/g, '') : '';
+  if (!HEX_BYTES.test(stop) || stop.length > 512) bad('stopSequence');
+  out.stopSequence = stop.toLowerCase();
+  if (!Array.isArray(v.capabilities) || !v.capabilities.every((c) => (DRIVER_CAPABILITIES as readonly unknown[]).includes(c))) bad('capabilities');
+  out.capabilities = [...new Set(v.capabilities as DriverCapability[])];
+  if (v.file !== undefined) {
+    const f = v.file;
+    if (!isObj(f) || typeof f.ext !== 'string' || !/^[a-zA-Z0-9]{1,8}$/.test(f.ext) || typeof f.label !== 'string' || !f.label || f.label.length > 60 || Object.keys(f).some((k) => k !== 'ext' && k !== 'label')) bad('file');
+    out.file = { ext: (f as { ext: string }).ext.toLowerCase(), label: (f as { label: string }).label };
+  }
+  return out;
 }
 
 /**
@@ -144,7 +216,7 @@ function netHost(v: unknown, at: string): PluginNetHost {
   return out;
 }
 
-export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter', 'analyzer', 'fill'] as const;
+export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter', 'analyzer', 'fill', 'driver'] as const;
 export type PluginType = (typeof PLUGIN_TYPES)[number];
 
 /** What an analyzer gets of the analysed objects: shapes as paths (texts as outlines), images */
@@ -670,6 +742,11 @@ export function parsePlugin(raw: unknown, where: string): PluginManifest {
       }
     }
     if (m.host?.includes('context') && !m.context) fail(t('„context“ fehlt für die Host-Funktion „context“'));
+    // Driver plugins (#616): no parameters, no host functions or network (drivers get nothing from outside)
+    if (type === 'driver') {
+      if (schema.length || m.host?.length || m.network) fail(t('Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff'));
+      m.driver = driverSection(raw.driver);
+    } else if (raw.driver !== undefined) fail(t('ungültige Angabe „{key}“', { key: 'driver' }));
     return m;
   } catch (e) {
     if (e instanceof ManifestError && e.message.startsWith(where)) throw e;

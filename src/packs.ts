@@ -191,6 +191,8 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   if (r.ruidaOrigin === 'top-right' || r.ruidaOrigin === 'top-left' || r.ruidaOrigin === 'bottom-left' || r.ruidaOrigin === 'bottom-right') p.ruidaOrigin = r.ruidaOrigin;
   if (r.ruidaMagic === 'auto' || r.ruidaMagic === '88' || r.ruidaMagic === '11' || r.ruidaMagic === '38') p.ruidaMagic = r.ruidaMagic;
   if (r.ruidaLaser === '1' || r.ruidaLaser === '2' || r.ruidaLaser === 'both') p.ruidaLaser = r.ruidaLaser;
+  // Driver plugin (#616) by id; the laser unlock (driverLaser) never comes from a file
+  if (typeof r.driver === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}$/.test(r.driver)) p.driver = r.driver;
   // Scan-Versatz-Tabelle: Maschinenkalibrierung, Geschwindigkeit in mm/min
   const so = r.scanOffset as Record<string, unknown> | undefined;
   if (so && typeof so === 'object' && Array.isArray(so.rows)) {

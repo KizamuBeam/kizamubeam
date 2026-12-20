@@ -51,6 +51,22 @@ Die Kataloge sind signiert, und jede Erweiterung darin wird gegen ihre Prüfsumm
 
 Manche Plugins brauchen Daten aus dem Internet, etwa der Stadtplan, der Orte und Kartendaten von OpenStreetMap abruft. Ein solches Plugin nennt seine Server vorab; der Installationsdialog und die Details zeigen sie. KizamuBeam fragt vor der ersten Anfrage und holt die Daten dann selbst, nur über HTTPS, ohne Cookies oder Anmeldungen, nie aus deinem lokalen Netzwerk und nur von diesen Servern. Im Fenster Erweiterungen erlaubt oder sperrt ein Schalter je Plugin das und listet die Anfragen der laufenden Sitzung, und **Offline-Betrieb** hält alle Erweiterungen offline.
 
+### Treiber-Plugins
+
+Ein Treiber-Plugin bindet eine Lasersteuerung an, die KizamuBeam noch nicht kennt. Nach der Installation öffnest
+du die **Geräteeinstellungen**, wählst die Firmware **Treiber-Plugin** und dann den Treiber. Trage den seriellen
+Port und die Baudrate oder die Netzwerkadresse und den Port ein; meist füllt der Treiber die richtigen Werte vor.
+
+Die Sicherheit bleibt bei KizamuBeam: Stopp sendet immer eine feste Bytefolge aus der Beschreibung des Treibers,
+auch wenn der Treiber hängt, jeder Job wird gegen die Arbeitsfläche geprüft, und Testfeuer gibt es nicht. Ein
+Treiber, der nicht aus dem signierten Katalog stammt, läuft **ohne Laser**: Verbinden, Joggen, Verfahren und
+Rahmen gehen, Jobs mit Laserleistung werden abgelehnt. Wenn du dem Treiber vertraust, hake **Laser freigeben** für
+dieses Gerät an und bestätige die Warnung. Die Freigabe gilt nur für dieses Gerät und wird nie aus einer
+Gerätevorlage übernommen.
+
+Makros und eigener G-Code entfallen bei Treiber-Plugins. Wenn der Treiber es kann, schreibt **Speichern** eine
+Jobdatei im eigenen Format der Steuerung.
+
 ## Der Katalog
 
 **Datei → Erweiterungen …** zeigt immer den aktuellen Stand des Katalogs. Er wird aus dem offiziellen KizamuBeam-Katalog und den Community-Repositories für [Plugins](https://github.com/KizamuBeam/kizamubeam-plugins), [Inhaltspakete](https://github.com/KizamuBeam/kizamubeam-packs) und [Gerätevorlagen](https://github.com/KizamuBeam/kizamubeam-devices) zusammengeführt. Er enthält unter anderem:

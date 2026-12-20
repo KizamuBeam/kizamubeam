@@ -2,7 +2,7 @@
 // jogging, and the "Macros" tab of the device settings.
 import { h } from './dom';
 import { fireLockMessage } from './fire';
-import type { Device } from './gcode';
+import { noGcode, type Device } from './gcode';
 import { t } from './i18n';
 import { machine } from './machine';
 import { showEditorMenu } from './contextMenu';
@@ -35,6 +35,7 @@ const machineIo: MacroIo = {
 export function macroBlocker(d: Device): string | null {
   if (machine.fire.locked) return fireLockMessage();
   if (d.fw === 'ruida') return t('Ruida-Steuerungen verwenden keinen G-Code. Makros sind hier nicht verfügbar.');
+  if (d.fw === 'plugin') return t('Treiber-Plugins verwenden keinen G-Code. Makros sind hier nicht verfügbar.');
   if (!machine.connected || machine.running) return t('Nicht verbunden oder Maschine beschäftigt.');
   if (active) return t('Es läuft bereits ein Makro.');
   if (d.fw !== 'marlin' && machine.status.state !== 'Idle') return t('Makros nur bei Stillstand (Idle).');
@@ -88,7 +89,7 @@ export function macroRow(getDevice: () => Device, onEdit: (id: string) => void, 
     const d = getDevice();
     buttons.textContent = '';
     const list = d.macros ?? [];
-    root.hidden = d.fw === 'ruida' || (compact && !list.length);
+    root.hidden = noGcode(d.fw) || (compact && !list.length);
     const why = macroBlocker(d);
     for (const m of list) {
       const running = active?.id === m.id;

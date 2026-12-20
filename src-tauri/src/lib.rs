@@ -745,6 +745,8 @@ pub fn run() {
             machine::machine_realtime,
             machine::machine_job,
             machine::machine_ruida_job,
+            machine::machine_driver_job,
+            machine::driver_encode,
             machine::machine_job_prepared,
             native::image_register,
             native::image_process,

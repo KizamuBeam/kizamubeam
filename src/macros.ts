@@ -2,7 +2,7 @@
 // from the Move tab or the console. Pure helpers (parsing, placeholders, laser check, runner)
 // stay free of DOM and machine imports so scripts/macros-test.ts can cover them.
 import { t } from './i18n';
-import type { Device, Firmware } from './gcode';
+import { noGcode, type Device, type Firmware } from './gcode';
 
 export interface Macro {
   id: string;
@@ -153,7 +153,7 @@ const PROBE_VARS = { probeMax: 40, probeFeed: 150, focusLift: 7 };
 
 /** Examples to add with one click. Air assist uses the device's own air command. */
 export function macroPresets(fw: Firmware, airCmd: Device['airCmd']): MacroPreset[] {
-  if (fw === 'ruida') return [];
+  if (noGcode(fw)) return [];
   const air: MacroPreset[] = [
     { key: 'air-on', name: t('Air Assist an'), tip: t('Schaltet Air Assist ein.'), gcode: airCmd },
     { key: 'air-off', name: t('Air Assist aus'), tip: t('Schaltet Air Assist aus.'), gcode: 'M9' },
