@@ -3513,7 +3513,8 @@ export function frameGCode(job: Job, d: Device, contour: boolean, start?: Pt | n
   for (let i = 0; i < mv.n; i++) {
     const xy = `X${num(mv.x[i])} ${axis}${num(mv.y[i])}`;
     if (mv.f[i] === 0) {
-      out.push(`G0 ${xy}`);
+      // Ruida has no rapid of its own for these moves: without F the link falls back to a fixed 100 mm/s
+      out.push(d.fw === 'ruida' && d.rapid > 0 ? `G0 ${xy} F${Math.round(d.rapid)}` : `G0 ${xy}`);
       continue;
     }
     out.push(`G1 ${xy}${first ? ` S${s}` : ''}${mv.f[i] !== cf ? ` F${Math.round(mv.f[i])}` : ''}`);
