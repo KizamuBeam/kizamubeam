@@ -49,7 +49,7 @@ spellbook = "0.4"
 webview2-com = "0.39"
 windows-core = "0.62"
 
-# Driver plugins run in the wasmi interpreter (link/src/driver); unoptimized it is about 20× slower, which makes
+# Driver plugins run in the wasmi interpreter (link/src/driver); unoptimized it is about 40× slower, which makes
 # JavaScript drivers in QuickJS sluggish in `tauri dev` and in tests
 [profile.dev.package.wasmi]
 opt-level = 3

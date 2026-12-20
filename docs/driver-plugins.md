@@ -24,8 +24,8 @@ and headless), with fuel metering.
 
 `quickjs-driver.wasm` is built by `src-tauri/link/driver-js/build.sh` from a pinned quickjs-ng tag, the pinned
 WASI SDK and `driver-js/shim.c`. The file is committed, so building the app needs no WASI SDK; CI rebuilds it
-and fails when the committed file differs (`build.sh --check`). QuickJS links against six WASI functions
-(`clock_time_get`, `random_get`, `fd_write`, `fd_close`, `fd_fdstat_get`, `fd_seek`); the host answers them
+and fails when the committed file differs (`build.sh --check`). QuickJS links against five WASI functions
+(`clock_time_get`, `fd_write`, `fd_close`, `fd_fdstat_get`, `fd_seek`; `random_get` is answered too, should a later build need it); the host answers them
 itself without any file descriptor (`runtime.rs`, `link_wasi`).
 
 ### Limits
