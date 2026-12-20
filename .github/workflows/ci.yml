@@ -58,6 +58,9 @@ jobs:
       - name: Scanning offset tests (#631)
         run: npm run test:scan-offset
 
+      - name: Ruida scan layer tests (#631)
+        run: npm run test:ruida-scan
+
       - name: Macro button tests (#506)
         run: npm run test:macros
 

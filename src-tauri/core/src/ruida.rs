@@ -276,6 +276,9 @@ pub struct RuidaLayer {
     /// 24-bit BGR color (`(b << 16) | (g << 8) | r`)
     #[serde(default)]
     pub color: u32,
+    /// Scan layer written like LightBurn's fill (work mode 2, see `write_plain`)
+    #[serde(default)]
+    pub scan: bool,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -575,7 +578,7 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
         push_layer_power(&mut out, idx, min_p, max_p, &p.laser);
         out.extend([0xCA, 0x06, idx]);
         out.extend(encode_u35(l.color & 0x00FF_FFFF));
-        out.extend([0xCA, 0x41, idx, 0x00]); // work mode: vector
+        out.extend([0xCA, 0x41, idx, if l.scan { 0x02 } else { 0x00 }]); // work mode: vector, 2 = scan (LightBurn fill)
         let [x0, y0, x1, y1] = layer_bounds
             .get(&l.index)
             .copied()
@@ -627,6 +630,26 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
     let mut layer_fresh = true;
     let mut air_on = false;
     let layer_param = |index: i16| p.layers.iter().find(|l| l.index == index);
+    // Scan layers are written like LightBurn's fill on a Ruida (compared byte by byte, #631):
+    // layer start before the first move, one absolute move to the first line, every line one
+    // absolute cut (A8), every other move one relative move (89), a plain block end.
+    let is_scan = |index: i16| p.layers.iter().any(|l| l.scan && l.index == index);
+    let any_scan = p.layers.iter().any(|l| l.scan);
+    let mut cur_scan = false;
+    let mut force_abs = false;
+    // A scan layer is closed by the first move of another layer, so that layer's moves keep today's bytes
+    let mut closed = false;
+    let mut cut_len = 0.0f64;
+    let end_layer = |out: &mut Vec<u8>, cur_scan: bool, next_scan: Option<bool>| {
+        if !cur_scan {
+            push_layer_end(out);
+        } else {
+            out.extend([0xE7, 0x00]);
+            if next_scan == Some(false) {
+                out.extend([0xCA, 0x01, 0x00, 0xCA, 0x01, 0x30]); // what a vector layer start follows today
+            }
+        }
+    };
 
     for i in 0..n {
         let [rx, ry] = pts[i];
@@ -634,6 +657,42 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
             continue;
         }
         let cut = mv.f[i] > 0.0 && mv.s[i] > 0.0;
+        if cur_scan && mv.layer[i] >= 0 && mv.layer[i] != cur_layer {
+            end_layer(&mut out, true, Some(is_scan(mv.layer[i])));
+            cur_layer = i16::MIN;
+            cur_scan = false;
+            closed = true;
+        }
+        if is_scan(mv.layer[i]) && mv.layer[i] != cur_layer {
+            if cur_layer != i16::MIN {
+                end_layer(&mut out, cur_scan, Some(true));
+            }
+            cur_layer = mv.layer[i];
+            cur_scan = true;
+            force_abs = true;
+            closed = false;
+            let idx = (cur_layer.max(0) & 0x1F) as u8;
+            air_on = p.air.contains(&cur_layer);
+            out.extend([0xCA, 0x01, 0x01, 0xCA, 0x02, idx, 0xCA, 0x01, 0x30, 0xCA, 0x01, 0x10]);
+            out.extend([0xCA, 0x01, if air_on { 0x13 } else { 0x12 }]);
+            if let Some(l) = layer_param(cur_layer) {
+                let spd = (js_round(l.speed / 60.0 * 1000.0) as i64).max(1);
+                let max_p = l.power.clamp(0.0, 100.0);
+                let max_14 = js_round(max_p * 16383.0 / 100.0) as i32;
+                let min_14 = js_round(layer_min.get(&cur_layer).copied().unwrap_or(max_p) * 16383.0 / 100.0) as i32;
+                out.extend([0xC9, 0x02]);
+                out.extend(encode_i35(spd));
+                push_cut_power(&mut out, min_14, max_14, &p.laser);
+                out.extend([0xC6, 0x12]);
+                out.extend(encode_i35(0));
+                out.extend([0xC6, 0x13]);
+                out.extend(encode_i35(0));
+                cur_speed = spd;
+                cur_power = max_14;
+            }
+            out.extend([0xCA, 0x03, 0x01]);
+            layer_fresh = true;
+        }
         if cut {
             if cur_pos.is_none() {
                 out.push(0x88);
@@ -643,9 +702,11 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
             }
             if mv.layer[i] != cur_layer {
                 if cur_layer != i16::MIN {
-                    push_layer_end(&mut out);
+                    end_layer(&mut out, cur_scan, Some(false));
                 }
                 cur_layer = mv.layer[i];
+                cur_scan = false;
+                closed = false;
                 let idx = (cur_layer.max(0) & 0x1F) as u8;
                 out.extend([0xCA, 0x02, idx]);
                 out.extend([0xCA, 0x01, 0x10]); // laser device 0
@@ -707,7 +768,20 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
             }
             let sx = (-8192..=8191).contains(&dx);
             let sy = (-8192..=8191).contains(&dy);
-            if dy == 0 && sx {
+            if cut {
+                cut_len += ((dx * dx + dy * dy) as f64).sqrt();
+            }
+            if cur_scan {
+                if cut || force_abs || !sx || !sy {
+                    out.push(if cut { 0xA8 } else { 0x88 });
+                    out.extend(encode_i35(rx));
+                    out.extend(encode_i35(ry));
+                } else {
+                    out.push(0x89);
+                    out.extend(encode_i14(dx as i32));
+                    out.extend(encode_i14(dy as i32));
+                }
+            } else if dy == 0 && sx {
                 out.push(if cut { 0xAA } else { 0x8A });
                 out.extend(encode_i14(dx as i32));
             } else if dx == 0 && sy {
@@ -728,6 +802,7 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
             out.extend(encode_i35(ry));
         }
         cur_pos = Some([rx, ry]);
+        force_abs = false;
     }
 
     if air_on {
@@ -739,7 +814,16 @@ pub fn write_plain(mv: &Moves, p: &RuidaParams) -> Vec<u8> {
         out.extend(encode_i35(start_um[1]));
     }
     // Footer: layer end, file checksum (the sum of the file's bytes including the end byte), end.
-    push_layer_end(&mut out);
+    if !closed {
+        end_layer(&mut out, cur_scan, None);
+    }
+    // With scan layers also LightBurn's array end and total laser-on length in mm (memory 0x0320)
+    if any_scan {
+        let len = encode_u35(js_round(cut_len / 1000.0) as u32);
+        out.extend([0xEB, 0xE7, 0x00, 0xDA, 0x01, 0x06, 0x20]);
+        out.extend(len);
+        out.extend(len);
+    }
     let sum: i64 = out[file_start..].iter().map(|&b| b as i64).sum::<i64>() + 0xD7;
     out.extend([0xE5, 0x05]);
     out.extend(encode_i35(sum));
@@ -1494,6 +1578,7 @@ mod tests {
                 power: 75.0,
                 min_power: 20.0,
                 color: 0xFF0000,
+                scan: false,
             }],
             filename: None,
             upload: false,

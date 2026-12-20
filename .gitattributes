@@ -1,0 +1,2 @@
+# Ruida job files are binary: no line-ending conversion on checkout
+*.rd binary

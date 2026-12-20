@@ -3,7 +3,7 @@
 // Laufzeit schätzen und Rahmenfahrten erzeugen. Alles in Maschinenkoordinaten (mm, Ursprung unten links, y nach oben).
 import ClipperLib from 'clipper-lib';
 import type { EnergySettings } from './energy';
-import { apply, CutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
+import { apply, CutSettings, defaultCutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
 import { bezierPt, segments, shapeSubs } from './geom';
 import { loadFont, textToSubs } from './fonts';
 import { ImageProcessingError, imageRasterGeometry, nativeScanLines, outputGrid, processImage } from './images';
@@ -900,6 +900,8 @@ export interface Job {
   dedup?: { layer: number; len: number; lines: Pt[][] }[];
   /** Job graph (#551): moves [from, to) of each step, by node id (for the time per step) */
   steps?: { node: string; from: number; to: number }[];
+  /** Ruida: layers written as scan layers (work mode 2, see writeRuidaPlain in ruida.ts) */
+  scan?: number[];
 }
 
 export interface JobInput {
@@ -2782,6 +2784,20 @@ export async function buildJob(inp: JobInput): Promise<Job> {
   // Geplante Laserstartpunkte nur im Vorschaujob erfassen; der Frame-Schritt läuft auf einer
   // frischen Scratch-Moves (captureStarts standardmäßig false) und zeichnet daher nichts im Dry-Run auf.
   mv.captureStarts = !!inp.forPreview;
+  // On a Ruida, a layer holding only images and plain horizontal scan fills is sent as a scan layer,
+  // as LightBurn does (work mode 2, the controller runs the acceleration itself, #631). Anything
+  // else in the layer (lines, image cut contours, rings, angles, cross hatch, flood fill, fill ramp)
+  // keeps today's vector output.
+  const scanFill = (e: CutEntry) => e.mode === 'fill' && e.fillStyle === 'scan' && !e.angle && !e.crossHatch && !e.floodFill && !(e.ramp.enabled && e.ramp.inFill);
+  const ruidaScan = new Set(
+    device.fw === 'ruida'
+      ? [...buckets].filter(([li, b]) => !b.cuts.length && (b.images.length || b.objs.length) && (!b.objs.length || entriesOf(layerOf(li)).every(({ e }) => scanFill(e)))).map(([li]) => li)
+      : [],
+  );
+  // The stock overscan (2.5 %) cannot be told apart from a chosen one, so on Ruida scan layers it counts
+  // as none, like LightBurn's RD files; any other value is still applied.
+  const OV_DEFAULT = defaultCutSettings('fill').overscan;
+  const noOv = (li: number, ov: number) => ruidaScan.has(li) && ov === OV_DEFAULT;
   const order = [...buckets.keys()].sort((a, b) => (layerOf(a).priority ?? a) - (layerOf(b).priority ?? b) || a - b);
   // Z-Versatz nur mit Z-Achse; ist Z die Drehachse, bleibt der Fokus, wo er ist
   const useZ = device.zAxis && !(rotaryOn(device) && device.rotary.axis === 'Z');
@@ -2823,7 +2839,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
     // UI-Thread; Vektorreihenfolge und -zeit bleiben identisch, Exportjobs laufen immer vollständig.
     if (bk.images.length && part !== 'inner' && !inp.overlay) {
       const IL = { ...imageOutput(L, inp.imgLayer(li)), ...over };
-      const ov = (IL.overscan / 100) * (IL.speed / 60);
+      const ov = noOv(li, IL.overscan) ? 0 : (IL.overscan / 100) * (IL.speed / 60);
       for (const im of bk.images) {
         const lines = await imageLines(im.shape, im.world, toOut, IL);
         if (!lines) {
@@ -2855,7 +2871,8 @@ export async function buildJob(inp: JobInput): Promise<Job> {
       const polys = bk.sets[k] && partOf(bk.sets[k], part);
       if (!polys?.length) return;
       // Step overrides from the job graph apply to the layer's own settings, not to its sub-layers
-      const e = sub === -1 && Object.keys(over).length ? ({ ...e0, ...over } as CutEntry) : e0;
+      const e1 = sub === -1 && Object.keys(over).length ? ({ ...e0, ...over } as CutEntry) : e0;
+      const e = noOv(li, e1.overscan) ? { ...e1, overscanOn: false } : e1;
       if (!useZ && (e.zOffset || e.zStep)) zSkipped = true;
       // Z je Durchgang: erster Durchgang beim Z-Versatz, jeder weitere um zStep tiefer
       const pass = (p: number) => (mv.zCur = useZ ? e.zOffset + p * e.zStep : 0);
@@ -3021,7 +3038,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
     const name = (L as { name?: string }).name ?? String(d.layer);
     warnings.push(t('{len} mm doppelte Linien zusammengefasst (Layer {name}).', { len: d.len < 10 ? d.len.toFixed(2) : d.len.toFixed(1), name }));
   }
-  return { moves: mv, bounds: ob, travel: finite(travel), hull: convexHull(dedupe(hullPts)), warnings, offset, air, dedup, ...(stepRanges ? { steps: stepRanges } : {}) };
+  return { moves: mv, bounds: ob, travel: finite(travel), hull: convexHull(dedupe(hullPts)), warnings, offset, air, dedup, ...(stepRanges ? { steps: stepRanges } : {}), ...(ruidaScan.size ? { scan: [...ruidaScan] } : {}) };
 }
 
 function dedupe(pts: Pt[]): Pt[] {
