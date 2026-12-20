@@ -176,6 +176,7 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   if (typeof r.homeOnConnect === 'boolean') p.homeOnConnect = r.homeOnConnect;
   const frameSpeed = numIn(r.frameSpeed, 10, 200_000);
   if (frameSpeed !== undefined) p.frameSpeed = frameSpeed;
+  if (typeof r.frameReturn === 'boolean') p.frameReturn = r.frameReturn;
   if (isLoopbackHost(r.host)) p.host = r.host.trim();
   const httpPort = numIn(r.httpPort, 1, 65535);
   if (httpPort !== undefined) p.httpPort = Math.round(httpPort);
