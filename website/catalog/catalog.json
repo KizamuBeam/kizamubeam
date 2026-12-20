@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-20T21:59:55.348Z",
+ "generated": "2026-12-20T22:29:52.690Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -31,11 +31,11 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 40726,
+   "codeSize": 40794,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/box-composer",
    "file": "org.kizamubeam.box-composer.kzp",
-   "sha256": "55d94c739b81ba4c2a75453c8f6a5fbb26f747c6c10df9afea3b826a47931263",
-   "size": 78484
+   "sha256": "2f1712a9b201feec869f82b3a285b0156ed7756610446e0348a9f5ba05dc9e8a",
+   "size": 78556
   },
   {
    "id": "org.kizamubeam.core-fills",
@@ -64,11 +64,11 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 12246,
+   "codeSize": 12582,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
    "file": "org.kizamubeam.core-fills.kzp",
-   "sha256": "2f97e6e6568f7ac266e2bcacec0d882dca0c9c04284d06809a5172b584b1debd",
-   "size": 28896
+   "sha256": "4935dc81bab50434f0159d81ad6942071524ec179aa6238663522aecbc9fa5a9",
+   "size": 29252
   },
   {
    "id": "org.kizamubeam.example",
@@ -119,11 +119,11 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 5644,
+   "codeSize": 5711,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/game-board",
    "file": "org.kizamubeam.game-board.kzp",
-   "sha256": "af7ac82c17a0f566c127eac4be1734577e791955c1d53b98673bd6bd2d5d393d",
-   "size": 14490
+   "sha256": "179de32bc53e00d335f60a6dc10664534d2773f9d9ef5e24a33c3ac784bf465b",
+   "size": 14561
   },
   {
    "id": "org.kizamubeam.hole-plate",
@@ -152,7 +152,7 @@
    "codeSize": 151025,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/hole-plate",
    "file": "org.kizamubeam.hole-plate.kzp",
-   "sha256": "9104d625f7f933077c45e280338f85cf34d7ee6532e89c9d0ace38554f55b399",
+   "sha256": "4327306e9011b248fd8f17029b169676a229efdf06e969f8cc797bfe5e85e36c",
    "size": 206947
   },
   {
@@ -181,11 +181,11 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 6149,
+   "codeSize": 6216,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/jigsaw",
    "file": "org.kizamubeam.jigsaw.kzp",
-   "sha256": "3bef1b0357bb004674ef940a47ff95a8ad27b28a118e162cdd91f0aaa523c809",
-   "size": 14060
+   "sha256": "594d059768fad77319e408a4085d550b8b1e6d5da0385b0798513377681b0679",
+   "size": 14131
   },
   {
    "id": "org.kizamubeam.layered-art",
@@ -211,11 +211,41 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 12700,
+   "codeSize": 12768,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/layered-art",
    "file": "org.kizamubeam.layered-art.kzp",
-   "sha256": "26fdd843970f8c73ca6fe8574b71f55e7e89dfdefba9f83b0d0c168ed26d0f0c",
-   "size": 25812
+   "sha256": "ea95f3acb3b57d0ab44c4d60789d1dc641cf55dbe0a847a313331e7f2f7992f3",
+   "size": 25884
+  },
+  {
+   "id": "org.kizamubeam.ruida-driver",
+   "version": "1.0.0",
+   "name": {
+    "en": "Ruida driver (reference)",
+    "de": "Ruida-Treiber (Referenz)",
+    "it": "Driver Ruida (riferimento)"
+   },
+   "description": {
+    "en": "Reference driver plugin for Ruida DSP controllers over USB or the network. KizamuBeam drives Ruida itself; this plugin shows how a driver plugin is built and is tested to write the same job bytes.",
+    "de": "Referenz-Treiber-Plugin für Ruida-DSP-Steuerungen über USB oder Netzwerk. KizamuBeam steuert Ruida auch selbst; dieses Plugin zeigt, wie ein Treiber-Plugin aufgebaut ist, und schreibt nachweislich dieselben Job-Bytes.",
+    "it": "Plugin driver di riferimento per controller Ruida DSP via USB o rete. KizamuBeam gestisce Ruida anche da sé; questo plugin mostra come si costruisce un plugin driver e scrive, come verificato dai test, gli stessi byte di lavoro."
+   },
+   "author": "KizamuBeam",
+   "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruida-driver",
+   "devices": 0,
+   "templates": 0,
+   "materials": 0,
+   "assets": 0,
+   "plugins": 1,
+   "runtimes": [
+    "js"
+   ],
+   "pluginApi": 1,
+   "codeSize": 8547,
+   "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruida-driver",
+   "file": "org.kizamubeam.ruida-driver.kzp",
+   "sha256": "9d687ab2b8edb6b2af4a8424394015e2d224526ef62f6a256761e426459d3320",
+   "size": 12722
   },
   {
    "id": "org.kizamubeam.ruler",
@@ -243,11 +273,11 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 7441,
+   "codeSize": 7508,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruler",
    "file": "org.kizamubeam.ruler.kzp",
-   "sha256": "978aaa14a9ee759fc876e65791c930dbdc0786f7ba5f7ad565fb8b58070b550f",
-   "size": 21288
+   "sha256": "ad310842bf95a6e9e7878442932da377764e4928cac10e6977f0d6a8e3f60b9f",
+   "size": 21359
   },
   {
    "id": "org.kizamubeam.stencil-bridges",
@@ -277,11 +307,11 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 3350,
+   "codeSize": 3417,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/stencil-bridges",
    "file": "org.kizamubeam.stencil-bridges.kzp",
-   "sha256": "90f06f5a3688c6c525622f32b95442cebe8e593b6c2babd3d04adff588037f63",
-   "size": 12980
+   "sha256": "d48fe0a3ad5634cb2791f123d8ef0726dddd975ca4f79f11ee501a4f0fa604d0",
+   "size": 13051
   },
   {
    "id": "org.kizamubeam.street-map",
@@ -313,7 +343,7 @@
     "js"
    ],
    "pluginApi": 1,
-   "codeSize": 8169,
+   "codeSize": 8237,
    "network": [
     "nominatim.openstreetmap.org",
     "overpass-api.de",
@@ -322,8 +352,8 @@
    ],
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/street-map",
    "file": "org.kizamubeam.street-map.kzp",
-   "sha256": "c8eab9807cafc6ffbe164dc2b89d99bf854dae37040f6858508b595102896d10",
-   "size": 28569
+   "sha256": "3676a2e5a7cbae5624082786889f27586dede1b18910efedbd155e74ddd4fffd",
+   "size": 28641
   }
  ]
 }
