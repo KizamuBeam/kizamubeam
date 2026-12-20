@@ -579,6 +579,7 @@ export async function checkPlugin(m: PluginManifest, opts: { net?: readonly NetA
   for (const c of codes) if (c !== 'plugin-text' && !c.startsWith('net-') && !c.startsWith('check-') && !c.startsWith('joint-') && !c.startsWith('hinge-') && pluginText(m.texts, 'en', c) === undefined) warnings.push(`no English text for code "${c}"`);
   for (const s of m.schema) if (pluginText(m.texts, 'en', s.key) === undefined) warnings.push(`no English label for parameter "${s.key}"`);
   if (m.type === 'driver' && pluginText(m.texts, 'en', 'name') === undefined) warnings.push('no English text "name" (firmware list in the device dialog)');
-  if (pluginText(m.texts, 'en', 'desc') === undefined) warnings.push('no English text "desc" (toolbox tooltip)');
+  // Drivers are chosen in the device dialog, not the toolbox: no tooltip
+  if (m.type !== 'driver' && pluginText(m.texts, 'en', 'desc') === undefined) warnings.push('no English text "desc" (toolbox tooltip)');
   return { id: m.id, errors, warnings };
 }
