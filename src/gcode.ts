@@ -311,6 +311,36 @@ export interface Device {
   ruidaOrigin?: RuidaOrigin;
   /** Aktive Laserröhre bei Ruida (1, 2 oder beide) */
   ruidaLaser?: RuidaLaser;
+  /**
+   * Scan-Versatz: jede Füll- und Bildzeile wird in ihrer Fahrtrichtung um einen Versatz (mm) verschoben,
+   * gegen doppelte Kanten beim bidirektionalen Scannen. Tabelle Geschwindigkeit → Versatz, siehe scanOffsetAt.
+   * Fehlt oder aus = keine Verschiebung.
+   */
+  scanOffset?: ScanOffset;
+}
+
+export interface ScanOffset {
+  enabled: boolean;
+  /** speed in mm/min wie alle Geschwindigkeiten des Geräts, offset in mm */
+  rows: { speed: number; offset: number }[];
+}
+
+/**
+ * Versatz in mm für eine Scangeschwindigkeit (mm/min): linear zwischen den Tabellenzeilen, außerhalb
+ * linear über die zwei nächsten Zeilen fortgesetzt. Eine Zeile = konstant. Aus oder leer = 0.
+ */
+export function scanOffsetAt(so: ScanOffset | undefined, speed: number): number {
+  if (!so?.enabled || !Array.isArray(so.rows) || !Number.isFinite(speed)) return 0;
+  const r = so.rows
+    .filter((q) => Number.isFinite(q.speed) && q.speed > 0 && Number.isFinite(q.offset))
+    .sort((p, q) => p.speed - q.speed)
+    .filter((q, i, a) => i === 0 || q.speed !== a[i - 1].speed);
+  if (r.length < 2) return r[0]?.offset ?? 0;
+  let i = 1;
+  while (i < r.length - 1 && r[i].speed < speed) i++;
+  const a = r[i - 1],
+    b = r[i];
+  return a.offset + ((b.offset - a.offset) * (speed - a.speed)) / (b.speed - a.speed);
 }
 
 export const DEFAULT_DEVICE: Device = {
@@ -892,6 +922,8 @@ export interface JobInput {
   /** Startpunkte-Overlay: Rasterpixel und Scanzeilen entfallen (Marker schließen Raster aus),
    *  Vektoren laufen in identischer Reihenfolge und Zeit wie im Vorschaujob */
   overlay?: boolean;
+  /** Scan-Versatz des Geräts anwenden; Standard: nur im echten Job, die Vorschau zeigt den Entwurf */
+  scanOffset?: boolean;
 }
 
 // ---------- Geometrie ----------
@@ -1594,6 +1626,8 @@ interface ScanOptions {
    * Betrifft GRBL/Marlin/FluidNC (G1 mit F); andere Firmware bekommt weiterhin Eilgang.
    */
   travel?: number;
+  /** Scan-Versatz in mm (Device.scanOffset): ganze Zeile in Fahrtrichtung verschoben; 0/undefined = keiner */
+  shift?: number;
 }
 
 /** Lücken bis zu dieser Länge fährt der Laser ausgeschaltet mit Arbeitsgeschwindigkeit durch */
@@ -1656,11 +1690,14 @@ function emitScanlines(out: Moves, lines: { y: number; runs: Run[] }[], o: ScanO
     : out;
   // Fast Whitespace: Lücke mit eigener Geschwindigkeit statt Eilgang (0 = Eilgang wie bisher)
   const gapF = o.travel && Number.isFinite(o.travel) && o.travel > 0 ? o.travel : 0;
+  const sh = o.shift && Number.isFinite(o.shift) ? o.shift : 0;
   for (const ln of lines) {
     if (!ln.runs.length) continue;
     const rev = o.bidirectional && flip.v;
     flip.v = !flip.v;
-    const runs = rev ? ln.runs.map(([a, b, s, so, eo]) => [-b, -a, s, eo, so] as Run).reverse() : ln.runs;
+    const runs0 = rev ? ln.runs.map(([a, b, s, so, eo]) => [-b, -a, s, eo, so] as Run).reverse() : ln.runs;
+    // Hier fährt jede Zeile in +x (Rückwärtszeilen sind gespiegelt): +shift = in Fahrtrichtung
+    const runs = sh ? runs0.map(([a, b, s, so, eo]) => [a + sh, b + sh, s, so, eo] as Run) : runs0;
     const sx = rev ? -1 : 1;
     const y = ln.y;
     let first = true;
@@ -1769,8 +1806,10 @@ function emitFloodScanlines(out: Moves, lines: { y: number; runs: Run[] }[], o: 
     const it = items[bi];
     // Umgekehrt gefahren: Koordinaten spiegeln (Anfang bleibt links), Kanten-Flags tauschen
     const sx = bRev ? -1 : 1;
-    const a = bRev ? -it.b : it.a,
-      b = bRev ? -it.a : it.b;
+    // Scan-Versatz in Fahrtrichtung (im gespiegelten System immer +x)
+    const sh = o.shift && Number.isFinite(o.shift) ? o.shift : 0;
+    const a = (bRev ? -it.b : it.a) + sh,
+      b = (bRev ? -it.a : it.b) + sh;
     const so = bRev ? it.eo : it.so,
       eo = bRev ? it.so : it.eo;
     mv.push(sx * (a - ov), it.y, gapF, 0, layer, MOVE_TRAVEL, sub);
@@ -1997,7 +2036,7 @@ function countManualViolations(polys: Poly[]): number {
 }
 
 /** Bewegungen einer Bearbeitung; pass(p) setzt vor jedem Durchgang den Z-Versatz */
-function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number, flip: { v: boolean }, pass: (p: number) => void, ord: OrderOpts, travel?: number) {
+function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number, flip: { v: boolean }, pass: (p: number) => void, ord: OrderOpts, travel?: number, scanOff?: ScanOffset) {
   const s = e.power / 100;
   const passes = Math.max(1, e.passes);
   // Geplanter Laserstart je Bahn/Block: erster Laser-Ein-Punkt im frisch erzeugten Movements-Bereich [from, mv.n)
@@ -2030,7 +2069,7 @@ function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number
       e.ramp.enabled && e.ramp.inFill && e.ramp.length > 0 && e.minPower < e.power
         ? { length: e.ramp.length, sMin: Math.max(0, e.minPower) / 100, outer: e.ramp.outerEdge }
         : undefined;
-    const opt = { speed: e.speed, bidirectional: e.bidirectional, overscan: ov, layer: li, sub: si, travel };
+    const opt = { speed: e.speed, bidirectional: e.bidirectional, overscan: ov, layer: li, sub: si, travel, shift: scanOffsetAt(scanOff, e.speed) };
     if (order === 'all' && !ramp) {
       // Unveränderter Pfad: byte-identisch zu bisher
       const sets = angles.map((a) => ({ a, lines: fillLines(rotatePolys(polys, -a), Math.max(0.01, e.interval), s) }));
@@ -2449,6 +2488,7 @@ export function imageCutIssueText(reason: 'missing-contour' | 'invalid-contour' 
 
 export async function buildJob(inp: JobInput): Promise<Job> {
   const { doc, device } = inp;
+  const scanOff = (inp.scanOffset ?? !inp.forPreview) ? device.scanOffset : undefined;
   /** Effektive Schnittreihenfolge: Job-Override oder Geräte-Preset (eine Stelle für Warnung und Ausgabe) */
   const orderOpts: OrderOpts = inp.order ?? effOrderOf(device, {});
   const layerOf = (i: number) => normalizeLayer(inp.layer(i));
@@ -2797,7 +2837,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
         if (!useZ && (L.zOffset || L.zStep)) zSkipped = true;
         for (let p = 0; p < Math.max(1, IL.passes); p++) {
           mv.zCur = useZ ? L.zOffset + p * L.zStep : 0;
-          emitScanlines(mv, lines, { speed: IL.speed, bidirectional: IL.bidirectional, overscan: ov, layer: li, travel: whitespaceTravel(device) }, flip);
+          emitScanlines(mv, lines, { speed: IL.speed, bidirectional: IL.bidirectional, overscan: ov, layer: li, travel: whitespaceTravel(device), shift: scanOffsetAt(scanOff, IL.speed) }, flip);
         }
         mv.zCur = 0;
       }
@@ -2810,7 +2850,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
       if (!useZ && (cut.zOffset || cut.zStep)) zSkipped = true;
       const ord0: OrderOpts = ownOrder ? ord : { innerFirst: device.optInnerFirst, travel: device.optTravel, group: device.optGroup, cornerStart: device.optCornerStart, dirOrder: device.optDirOrder, bestStart: device.optBestStart, bestDirection: device.optBestDirection, lessTurns: device.optLessTurns };
       for (const polys of bk.cuts) {
-        emitEntry(mv, entry, polys, li, -2, flip, pass, ord0, whitespaceTravel(device));
+        emitEntry(mv, entry, polys, li, -2, flip, pass, ord0, whitespaceTravel(device), scanOff);
         mv.zCur = 0;
       }
     }
@@ -2827,7 +2867,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
         manualViolations += countManualViolations(polys);
       }
 
-      emitEntry(mv, e, polys, li, sub, flip, pass, ord, whitespaceTravel(device));
+      emitEntry(mv, e, polys, li, sub, flip, pass, ord, whitespaceTravel(device), scanOff);
       mv.zCur = 0;
     });
   };

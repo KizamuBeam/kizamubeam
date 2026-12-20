@@ -67,6 +67,7 @@ The presets built into KizamuBeam use exactly this format, one file per device i
 | `id` | no | Stable id: lower-case letters, digits, `.` and `-`, e.g. `acme.laser-10w`. A preset with the id of a built-in one (file path without `.json`, `/` as `.`, e.g. `ortur.laser-master-3`) replaces the built-in one, e.g. to correct its values |
 | `vendor` | no | Localised manufacturer, e.g. `"Ortur"`; groups the list |
 | `frameSpeed` | no | Speed for framing (mm/min) |
+| `scanOffset` | no | Scanning offset table: `{ "enabled": true, "rows": [{ "speed": 6000, "offset": 0.6 }] }`, speed in mm/min, offset in mm (−20 … 20), at most 50 rows |
 | `frameReturn` | no | `false`: the head stays at the first corner after framing (default: returns to where it was) |
 | `host` | no | Only `localhost` or `127.x.x.x` (a program on the same computer, like the KizamuBeam Virtual Machine); other addresses are dropped |
 | `source` | no | Where the values come from (shown below the list). Please always give one. |

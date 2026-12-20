@@ -6465,5 +6465,11 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "Le lasso est trop long. Sélectionnez les îlots en plusieurs étapes.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "Les approximations touchées ne sont pas encore sélectionnées.",
   "Inselauswahl": "Sélection des îlots",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sans modificateur : remplacer. Maj : ajouter. Ctrl/⌘ : basculer. Ctrl/⌘ + Maj : désélectionner."
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sans modificateur : remplacer. Maj : ajouter. Ctrl/⌘ : basculer. Ctrl/⌘ + Maj : désélectionner.",
+  "Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.": "Contre les bords doublés en remplissage bidirectionnel et gravure d’image : chaque ligne de balayage est décalée dans son sens de déplacement. Linéaire entre les lignes du tableau, prolongé linéairement au-delà. Les découpes et les lignes ne changent pas, et l’aperçu montre le dessin sans le décalage.",
+  "Scan-Versatz": "Décalage de balayage",
+  "Scan-Versatz anwenden": "Appliquer le décalage de balayage",
+  "Zeile entfernen": "Supprimer la ligne",
+  "Zeile hinzufügen": "Ajouter une ligne",
+  "Geschwindigkeit → Versatz": "Vitesse → décalage"
 }

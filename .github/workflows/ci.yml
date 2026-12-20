@@ -55,6 +55,9 @@ jobs:
       - name: G-code regression tests
         run: npm run test:gcode
 
+      - name: Scanning offset tests (#631)
+        run: npm run test:scan-offset
+
       - name: Macro button tests (#506)
         run: npm run test:macros
 

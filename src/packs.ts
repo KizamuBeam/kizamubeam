@@ -191,6 +191,17 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   if (r.ruidaOrigin === 'top-right' || r.ruidaOrigin === 'top-left' || r.ruidaOrigin === 'bottom-left' || r.ruidaOrigin === 'bottom-right') p.ruidaOrigin = r.ruidaOrigin;
   if (r.ruidaMagic === 'auto' || r.ruidaMagic === '88' || r.ruidaMagic === '11' || r.ruidaMagic === '38') p.ruidaMagic = r.ruidaMagic;
   if (r.ruidaLaser === '1' || r.ruidaLaser === '2' || r.ruidaLaser === 'both') p.ruidaLaser = r.ruidaLaser;
+  // Scan-Versatz-Tabelle: Maschinenkalibrierung, Geschwindigkeit in mm/min
+  const so = r.scanOffset as Record<string, unknown> | undefined;
+  if (so && typeof so === 'object' && Array.isArray(so.rows)) {
+    const rows = (so.rows as unknown[]).slice(0, 50).flatMap((q) => {
+      const o = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>;
+      const speed = numIn(o.speed, 1, 6_000_000);
+      const offset = numIn(o.offset, -20, 20);
+      return speed !== undefined && offset !== undefined ? [{ speed, offset }] : [];
+    });
+    p.scanOffset = { enabled: so.enabled === true && rows.length > 0, rows };
+  }
   const po = r.pointerOffset as Record<string, unknown> | undefined;
   if (po && typeof po === 'object') {
     const x = numIn(po.x, -200, 200);
