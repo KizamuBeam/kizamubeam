@@ -6463,5 +6463,11 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "Il lazo è troppo lungo. Seleziona le isole in più passaggi.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "Le approssimazioni toccate non sono ancora selezionate.",
   "Inselauswahl": "Selezione delle isole",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Senza modificatori: sostituisci. Maiusc: aggiungi. Ctrl/⌘: alterna. Ctrl/⌘ + Maiusc: deseleziona."
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Senza modificatori: sostituisci. Maiusc: aggiungi. Ctrl/⌘: alterna. Ctrl/⌘ + Maiusc: deseleziona.",
+  "Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.": "Contro i bordi doppi nel riempimento bidirezionale e nell’incisione di immagini: ogni linea di scansione viene spostata nella sua direzione di avanzamento. Lineare tra le righe, prolungato linearmente oltre. Tagli e linee non cambiano, e l’anteprima mostra il disegno senza l’offset.",
+  "Scan-Versatz": "Offset di scansione",
+  "Scan-Versatz anwenden": "Applica offset di scansione",
+  "Zeile entfernen": "Rimuovi riga",
+  "Zeile hinzufügen": "Aggiungi riga",
+  "Geschwindigkeit → Versatz": "Velocità → offset"
 }

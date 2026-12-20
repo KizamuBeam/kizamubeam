@@ -1,13 +1,14 @@
 // Laser-Panel (Laser, Verschieben, Konsole), Geräteeinstellungen, Vorschau und G-Code-Ausgabe.
 import type { Editor } from './editor';
 import { onShortcutsChanged, withShortcut } from './commandKeys';
-import { escapeXml, h, numInput, setIcon, setTrustedSvg } from './dom';
+import { escapeXml, h, numInput, setIcon, setTrustedSvg, speedInput } from './dom';
+import { speedUnitLabel } from './units';
 import { pickBinaryFile, saveBinary, saveText } from './files';
 import { lbDeviceToPreset, readLightBurnDevices } from './lbdev';
 import { native } from './native';
 import {
   anchorOf, BedCheck, Box, buildJob, burns, checkBed, DEFAULT_DEVICE, DEFAULT_ROTARY, Device, DirOrder, effOrderOf, estimate, Firmware, FinishMode, FIRMWARES, liveStatus, formatDuration, frameGCode, isManualOrder, Job, jogHoldLines, jogHoldSupported, jogLines, jogToLines, LASER_TYPES, moveLines, LaserModule, LaserType, loadDevices, Moves, newDevice, OrderOpts, OrderOverride,
-  posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, StartFrom, startHere, zJogLines,
+  posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, scanOffsetAt, StartFrom, startHere, zJogLines,
 } from './gcode';
 import { isTauri, machine, PortInfo } from './machine';
 import type { PreparedGCode } from './gcode';
@@ -214,7 +215,7 @@ export interface JobSource {
   only?: Obj[] | null;
 }
 
-export async function makeJob(ed: Editor, forPreview: boolean, src?: JobSource, overlay = false): Promise<Job> {
+export async function makeJob(ed: Editor, forPreview: boolean, src?: JobSource, overlay = false, scanOffset?: boolean): Promise<Job> {
   const pos = machine.status.wpos;
   return buildJob({
     doc: src?.doc ?? ed.doc,
@@ -226,6 +227,7 @@ export async function makeJob(ed: Editor, forPreview: boolean, src?: JobSource, 
     position: pos ? { x: pos[0], y: pos[1] } : null,
     forPreview,
     overlay,
+    scanOffset,
   });
 }
 
@@ -444,7 +446,16 @@ export async function startJobAt(ed: Editor, preview: Moves, i: number, frac: nu
   const job = await makeJob(ed, false, src);
   if (nothingToDo(job) || (!src && !(await designOk(ed))) || !(await boundsOk(ed, job)) || !(await airOk(job))) return false;
   if (!stillRunnable()) return false;
-  if (!sameMoves(preview, job.moves, job.offset)) {
+  // Die Vorschau zeigt Füllungen ohne Scan-Versatz: mit demselben Job ohne Versatz vergleichen. Der Index i passt
+  // nur dann auch zum verschobenen Job, wenn jeder Zug bis auf diesen Versatz gleich ist.
+  const plain = device.scanOffset?.enabled ? await makeJob(ed, false, src, false, false) : job;
+  const a = job.moves,
+    p = plain.moves;
+  let lim = 1e-6;
+  for (let j = 0; j < a.n; j++) if (a.f[j] > 0 && a.s[j] > 0) lim = Math.max(lim, Math.abs(scanOffsetAt(device.scanOffset, a.f[j])) + 1e-6);
+  let aligned = p.n === a.n;
+  for (let j = 0; aligned && j < a.n; j++) aligned = a.f[j] === p.f[j] && a.s[j] === p.s[j] && a.layer[j] === p.layer[j] && Math.hypot(a.x[j] - p.x[j], a.y[j] - p.y[j]) <= lim;
+  if (!sameMoves(preview, p, plain.offset) || !aligned) {
     notify(t('Die Vorschau passt nicht mehr zum Job (z. B. weil sich die Laserposition geändert hat). Bitte die Vorschau neu öffnen.'), true);
     return false;
   }
@@ -1414,6 +1425,8 @@ function deviceEditBlocked(): boolean {
 export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: () => void, initialSection?: 'fire' | 'macros', focusMacro?: string) {
   if (deviceEditBlocked()) return;
   const d = { ...target, energy: energyDraft(target.energy) };
+  // Eigene Kopie der Scan-Versatz-Tabelle: „Abbrechen“ darf das Gerät nicht ändern
+  if (target.scanOffset) d.scanOffset = { enabled: target.scanOffset.enabled, rows: target.scanOffset.rows.map((r) => ({ ...r })) };
   const bed = { w: d.bedW, h: d.bedH };
   const isCurrent = target === device;
   // FR #235: Tabs statt Scroll-Liste — gleiche Felder, gleiche Speicherung, nur sortiert.
@@ -1554,6 +1567,44 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     modeSel.addEventListener('change', syncFinishXY);
     rows.push(h('label', { title: t('Wohin der Kopf nach dem Job fährt (nur Absolut- und Benutzer-Position).') }, modeLabel), modeSel, xLab, xEl, yLab, yEl);
     syncFinishXY();
+  }
+  {
+    const tip = t('Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.');
+    head(t('Scan-Versatz'));
+    const so = () => (d.scanOffset ??= { enabled: false, rows: [] });
+    bool(t('Scan-Versatz anwenden'), () => d.scanOffset?.enabled ?? false, (v) => (so().enabled = v), tip);
+    const list = h('div', { class: 'scan-offset' });
+    const cell = (value: number, set: (v: number) => void) => {
+      const el = numInput('', (v) => Number.isFinite(v) && set(v));
+      el.value = String(value);
+      el.style.width = '6em';
+      return el;
+    };
+    const speedCell = (r: { speed: number }) => {
+      const el = speedInput('', () => r.speed, (v) => (r.speed = v), t('Geschwindigkeit'));
+      el.style.width = '6em';
+      return el;
+    };
+    const render = () => {
+      list.textContent = '';
+      const rs = d.scanOffset?.rows ?? [];
+      rs.forEach((r, i) =>
+        list.append(h('div', { class: 'conn-row' },
+          speedCell(r), h('span', {}, `${speedUnitLabel()} →`),
+          cell(r.offset, (v) => (r.offset = v)), h('span', {}, 'mm'),
+          h('button', { class: 'btn small', title: t('Zeile entfernen'), onclick: () => (rs.splice(i, 1), render()) }, '×'),
+        )));
+      list.append(h('button', {
+        class: 'btn small',
+        onclick: () => {
+          const last = rs[rs.length - 1];
+          so().rows.push({ speed: last ? last.speed + 6000 : 6000, offset: last?.offset ?? 0 });
+          render();
+        },
+      }, t('Zeile hinzufügen')));
+    };
+    render();
+    rows.push(h('label', { title: tip }, t('Geschwindigkeit → Versatz')), list);
   }
   head(t('Achsen'));
   bool(t('Motorische Z-Achse vorhanden'), () => d.zAxis, (v) => (d.zAxis = v), t('Layer dürfen den Fokus verschieben (Z-Versatz, tiefer je Durchgang). Z fährt relativ zur Höhe beim Start und am Ende zurück.'));

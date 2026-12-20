@@ -6463,5 +6463,11 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "The lasso is too long. Select the islands in several steps.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "Touched approximations are not selected yet.",
   "Inselauswahl": "Island selection",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "No modifier: replace. Shift: add. Ctrl/⌘: toggle. Ctrl/⌘ + Shift: deselect."
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "No modifier: replace. Shift: add. Ctrl/⌘: toggle. Ctrl/⌘ + Shift: deselect.",
+  "Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.": "Against doubled edges in bi-directional fill and image engraving: each scan line is shifted along its direction of travel by the offset. Linear between rows, extended linearly beyond them. Cuts and lines are not changed, and the preview shows the design without the offset.",
+  "Scan-Versatz": "Scanning offset",
+  "Scan-Versatz anwenden": "Enable scanning offset",
+  "Zeile entfernen": "Remove row",
+  "Zeile hinzufügen": "Add row",
+  "Geschwindigkeit → Versatz": "Speed → offset"
 }

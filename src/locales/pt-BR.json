@@ -6463,5 +6463,11 @@
   "Das Lasso ist zu lang. Wähle die Inseln in mehreren Schritten.": "O laço é longo demais. Selecione as ilhas em várias etapas.",
   "Berührte Näherungen sind noch nicht ausgewählt.": "As aproximações tocadas ainda não estão selecionadas.",
   "Inselauswahl": "Seleção de ilhas",
-  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sem modificador: substituir. Shift: adicionar. Ctrl/⌘: alternar. Ctrl/⌘ + Shift: desmarcar."
+  "Ohne Taste: ersetzen. Umschalt: ergänzen. Strg/⌘: umschalten. Strg/⌘ + Umschalt: abwählen.": "Sem modificador: substituir. Shift: adicionar. Ctrl/⌘: alternar. Ctrl/⌘ + Shift: desmarcar.",
+  "Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.": "Contra bordas duplas no preenchimento bidirecional e na gravação de imagens: cada linha de varredura é deslocada no seu sentido de movimento. Linear entre as linhas da tabela, extrapolado linearmente além delas. Cortes e linhas não mudam, e a pré-visualização mostra o desenho sem o deslocamento.",
+  "Scan-Versatz": "Deslocamento de varredura",
+  "Scan-Versatz anwenden": "Aplicar deslocamento de varredura",
+  "Zeile entfernen": "Remover linha",
+  "Zeile hinzufügen": "Adicionar linha",
+  "Geschwindigkeit → Versatz": "Velocidade → deslocamento"
 }
