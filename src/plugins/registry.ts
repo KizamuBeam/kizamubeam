@@ -2,10 +2,11 @@
 // removed when their pack is removed. A plugin may not take the id of a generator built into the app or of a
 // plugin from another pack; such a plugin is skipped and listed in pluginProblems().
 import { defaultParams, getGenerator, register, unregister } from '../generators/index';
-import { installedPacks, onPacksChanged, type Pack } from '../packs';
+import { installedPacks, onPacksChanged, packVerified, type Pack } from '../packs';
 import { isPluginGenerator, onPluginResult, pluginGenerator, PENDING, setPluginSpawn, type PluginGenerator, type Spawn } from './generator';
 import { isToolType, pluginTool, sampleInput, type PluginTool } from './tool';
-import { t } from '../i18n';
+import { t, lang } from '../i18n';
+import { pluginText, type PluginManifest } from './manifest';
 
 const active = new Map<string, PluginGenerator>();
 const tools = new Map<string, PluginTool>();
@@ -25,6 +26,29 @@ export function onToolsChanged(f: () => void): () => void {
   toolListeners.add(f);
   return () => void toolListeners.delete(f);
 }
+
+/** An installed driver plugin (#616), offered as a firmware in the device dialog */
+export interface PluginDriver {
+  id: string;
+  name: string;
+  pack: { id: string; name: string };
+  /** The pack came from the signed catalogue: the laser is unlocked without asking */
+  verified: boolean;
+  manifest: PluginManifest;
+}
+
+/** Driver plugins of the installed extensions, in pack order (the first pack wins an id) */
+export function pluginDrivers(): PluginDriver[] {
+  const out = new Map<string, PluginDriver>();
+  for (const p of installedPacks())
+    for (const m of p.pack.plugins) {
+      if (m.type !== 'driver' || !m.driver || out.has(m.id)) continue;
+      out.set(m.id, { id: m.id, name: pluginText(m.texts, lang, 'name') ?? m.id, pack: { id: p.pack.id, name: p.pack.name }, verified: packVerified(p), manifest: m });
+    }
+  return [...out.values()];
+}
+
+export const getPluginDriver = (id: string | undefined): PluginDriver | undefined => (id ? pluginDrivers().find((d) => d.id === id) : undefined);
 
 /** Why a plugin of this pack cannot use its id, or null when it can */
 export function pluginConflict(pack: Pack, id: string): string | null {
@@ -100,6 +124,8 @@ export async function testLoadPlugins(
   for (let i = 0; i < total; i++) {
     const m = pack.plugins[i];
     onProgress?.({ index: i, total, plugin: m });
+    // Driver plugins run in the machine link; plugin:check runs their smoke test
+    if (m.type === 'driver') continue;
     if (isToolType(m.type)) {
       const why = await testLoadTool(m, pack);
       if (why) return t('Plugin „{id}“: {message}', { id: m.id, message: why });

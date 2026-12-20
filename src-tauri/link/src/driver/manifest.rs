@@ -98,6 +98,18 @@ pub struct DriverManifest {
     /// Bytes the host writes to stop the machine, without calling the plugin (hex)
     pub stop_sequence: String,
     pub capabilities: Vec<Capability>,
+    /// File type for "save job" (the bytes of encodeJob); none = .bin
+    #[serde(default)]
+    pub file: Option<FileType>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FileType {
+    /// Extension without the dot, 1 … 8 letters or digits
+    pub ext: String,
+    /// Name of the file type in the save dialog
+    pub label: String,
 }
 
 /// Driver contract version this host implements
@@ -161,6 +173,14 @@ impl DriverManifest {
         one_byte(&self.framing.nak, "nak")?;
         if !(50..=10_000).contains(&self.poll_ms) {
             return Err("pollMs must be 50 … 10000".into());
+        }
+        if let Some(f) = &self.file {
+            if f.ext.is_empty() || f.ext.len() > 8 || !f.ext.chars().all(|c| c.is_ascii_alphanumeric()) {
+                return Err("file.ext: 1 … 8 letters or digits".into());
+            }
+            if f.label.is_empty() || f.label.chars().count() > 60 {
+                return Err("file.label: 1 … 60 characters".into());
+            }
         }
         match parse_hex(&self.stop_sequence) {
             Some(b) if !b.is_empty() && b.len() <= MAX_STOP_BYTES => {}

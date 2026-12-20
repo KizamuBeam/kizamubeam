@@ -51,6 +51,21 @@ The catalogues are signed, and every extension in them is checked against its ch
 
 Some plugins need data from the internet, for example the street map, which looks up places and map data from OpenStreetMap. Such a plugin names its servers in advance; the install dialog and the details pane show them. KizamuBeam asks before the first request and then fetches the data itself, over HTTPS only, without cookies or sign-ins, never from your local network and only from those servers. In the Extensions window, a switch per plugin allows or blocks this and lists the requests of the current session, and **Offline operation** keeps all extensions offline.
 
+### Driver plugins
+
+A driver plugin adds support for a laser controller that KizamuBeam doesn't know yet. After installing it, open
+**Device Settings**, choose the firmware **Driver plugin** and pick the driver. Enter the serial port and baud rate,
+or the network address and port; the driver usually fills in the right values.
+
+KizamuBeam keeps control of the safety parts: Stop always sends a fixed sequence from the driver's description,
+even when the driver hangs, every job is checked against the work area, and test fire isn't offered. A driver
+that doesn't come from the signed catalogue runs **with the laser off**: you can connect, jog, move and frame, but
+jobs that would fire are refused. Once you trust the driver, tick **Unlock laser** for that device and confirm the
+warning. The unlock applies to this device only and is never taken from a device preset.
+
+Macros and custom G-code don't apply to driver plugins. If the driver supports it, **Save** writes a job file in
+the controller's own format.
+
 ## The catalogue
 
 **File → Extensions …** always shows the current state of the catalogue. It is merged from the official KizamuBeam catalogue and the community repositories for [plugins](https://github.com/KizamuBeam/kizamubeam-plugins), [content packs](https://github.com/KizamuBeam/kizamubeam-packs) and [device presets](https://github.com/KizamuBeam/kizamubeam-devices). It contains, among others:

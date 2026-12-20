@@ -163,6 +163,8 @@ fn manifest_rejects_newer_api_and_bad_framing() {
     assert!(m(r#","framing":{"ack":"cccc"}"#).is_err());
     assert!(m(r#","pollMs":1"#).is_err());
     assert!(m(r#","unknown":1"#).is_err());
+    assert!(m(r#","file":{"ext":"out","label":"AutoLaser"}"#).is_ok());
+    assert!(m(r#","file":{"ext":"../x","label":"x"}"#).is_err());
     assert!(DriverManifest::from_json(r#"{"api":2,"transport":{"kinds":["serial"]},"capabilities":[],"stopSequence":"18"}"#).is_err());
 }
 

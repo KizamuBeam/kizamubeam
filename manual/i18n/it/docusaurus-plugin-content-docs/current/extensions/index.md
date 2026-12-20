@@ -51,6 +51,23 @@ I cataloghi sono firmati, e ogni estensione al loro interno viene verificata con
 
 Alcuni plugin hanno bisogno di dati da internet, per esempio la mappa stradale, che cerca luoghi e dati cartografici da OpenStreetMap. Un plugin di questo tipo indica in anticipo i suoi server; la finestra di installazione e i dettagli li mostrano. KizamuBeam chiede prima della prima richiesta e poi scarica i dati da sé, solo via HTTPS, senza cookie né accessi, mai dalla tua rete locale e solo da quei server. Nella finestra Estensioni un interruttore per plugin consente o blocca questo e mostra le richieste della sessione corrente, e **Funzionamento offline** tiene offline tutte le estensioni.
 
+### Plugin driver
+
+Un plugin driver aggiunge il supporto per un controller laser che KizamuBeam non conosce ancora. Dopo
+l'installazione apri le **Impostazioni dispositivo**, scegli il firmware **Plugin driver** e seleziona il driver.
+Inserisci la porta seriale e il baud rate, oppure l'indirizzo di rete e la porta; di solito il driver propone i
+valori giusti.
+
+La sicurezza resta a KizamuBeam: Stop invia sempre una sequenza fissa presa dalla descrizione del driver, anche se
+il driver si blocca, ogni lavoro viene controllato rispetto all'area di lavoro e lo sparo di prova non è
+disponibile. Un driver che non proviene dal catalogo firmato funziona **a laser spento**: puoi connetterti,
+muovere la testa e fare il riquadro, ma i lavori che accenderebbero il laser vengono rifiutati. Quando ti fidi
+del driver, spunta **Sblocca laser** per quel dispositivo e conferma l'avviso. Lo sblocco vale solo per quel
+dispositivo e non viene mai preso da un modello di dispositivo.
+
+Macro e G-code personalizzato non si applicano ai plugin driver. Se il driver lo supporta, **Salva** scrive un
+file di lavoro nel formato del controller.
+
 ## Il catalogo
 
 **File → Estensioni …** mostra sempre lo stato attuale del catalogo. È unito dal catalogo ufficiale di KizamuBeam e dai repository della community per [plugin](https://github.com/KizamuBeam/kizamubeam-plugins), [pacchetti di contenuti](https://github.com/KizamuBeam/kizamubeam-packs) e [modelli di dispositivo](https://github.com/KizamuBeam/kizamubeam-devices). Contiene tra l'altro:

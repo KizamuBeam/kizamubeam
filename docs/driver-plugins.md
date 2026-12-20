@@ -4,9 +4,26 @@ A driver plugin adds a controller the app doesn't know, without new Rust code in
 port, the stop, the bounds checks and the laser lock; the plugin only translates between the app's commands and
 the controller's bytes.
 
-**Status: stage 1 of #616.** The runtime, the manifest and the machine thread exist in `src-tauri/link/src/driver/`
-with tests. The device dialog, packs and the catalog don't offer driver plugins yet (stage 2), so nothing in the
-app can start one so far.
+**Status: stage 2 of #616.** The runtime, the manifest and the machine thread live in
+`src-tauri/link/src/driver/`. Installed driver plugins (type `driver` in a `.kzp`, see [plugins.md](plugins.md))
+appear in the device dialog under the firmware **Driver plugin**; the app builds the job input, starts jobs, sends
+live commands and can save a job as the controller's file. A reference driver and SDK templates follow in stage 3.
+
+## In the app
+
+- **Device dialog:** firmware *Driver plugin*, then the driver (all installed `driver` plugins), the baud rate for
+  serial and the network port. Choosing a driver fills in the manifest's `transport.baud` and `transport.port`.
+  Over the network the app uses TCP when the driver offers `tcp`, otherwise UDP.
+- **Laser lock:** a driver from the signed catalog may fire. Any other driver runs laser-off (frames, jog, moves,
+  status) until the user ticks *Unlock laser* for that device and confirms a warning. The unlock is stored per
+  device (`driverLaser`) and never read from a device preset or pack.
+- **G-code features** don't apply: macros, custom G-code nodes in the laser workflow and the console's G-code
+  lines are skipped with a note, as for Ruida.
+- **Save job as file:** with the capability `job`, *Save* runs `encodeJob` in Rust (work area checked) and writes
+  the bytes with the manifest's `file.ext` (default `.bin`).
+- **Device presets** (`.kzp`, device files) may name a driver by plugin id in `driver`.
+- `npm run plugin:check` smoke-tests a driver in the editor's engines: `encodeCommand` for `connect` and every
+  declared capability must return hex or `null`, `encodeJob` must return `{ data: hex }` for a two-point job.
 
 ## Where the code runs
 
@@ -68,19 +85,26 @@ State and position become the GRBL-style status line the app already shows; `mes
 
 ### `encodeJob(job)`
 
-Encodes a whole laser job. Input:
+Encodes a whole laser job. Input (built by `driverJobInput` in `src/gcode.ts`):
 
 ```json
 { "api": 1,
-  "moves": { "x": [], "y": [], "s": [], "f": [], "layer": [] },
-  "layers": [],
+  "name": "file name",
+  "moves": { "x": [], "y": [], "s": [], "f": [], "layer": [], "z": [], "dwell": [], "dwellS": [] },
+  "layers": [{ "index": 0, "name": "C00", "speed": 1200, "power": 0.5, "minPower": 0.1, "passes": 1, "air": true }],
+  "bed": { "w": 400, "h": 300 },
   "device": {} }
 ```
 
-`x`, `y` in mm (work area, front left = 0,0), `s` power 0 … 1, `f` feed mm/min (0 = rapid), one entry per move as
-in the app's `Moves` (`src/gcode.ts`). Returns `{ data: "hex" }`. The host writes it in chunks (see `framing`)
-and then polls status until the controller is idle again. The exact `moves` and `layers` fields the app sends
-are fixed in stage 2, together with the code that builds them; the host only relies on `x`, `y` and `s`.
+One entry per move, as in the app's `Moves`: `x`, `y` in mm (work area, front left = 0,0, rotary already applied),
+`s` power 0 … 1, `f` feed mm/min (0 = rapid), `layer` the index into `layers`, `z` the focus offset in mm, `dwell`
+a pause in s before the move with power `dwellS`. Passes are already in the moves; `layers` only lists the
+settings of the layers used, for controllers that store them per layer (power 0 … 1, speed mm/min). `device` is
+`{ name, bedW, bedH, baud, laser }`, added by the host.
+
+Returns `{ data: "hex" }`. The host writes it in chunks (see `framing`) and then polls status until the
+controller is idle again. The host checks `x`, `y` and `s` itself (work area, laser lock) before the driver sees
+the job.
 
 ## Manifest: `driver` section
 
@@ -91,13 +115,17 @@ are fixed in stage 2, together with the code that builds them; the host only rel
   "framing": { "chunkBytes": 1024, "ack": "cc", "nak": "cf", "ackTimeoutMs": 4000, "retries": 3 },
   "pollMs": 250,
   "stopSequence": "d801",
-  "capabilities": ["status", "jog", "move", "home", "pause", "job", "upload"]
+  "capabilities": ["status", "jog", "move", "home", "pause", "job", "upload"],
+  "file": { "ext": "out", "label": "AutoLaser" }
 }
 ```
+
+A driver plugin has no `params`, host functions or `network`.
 
 - `framing.ack`: when set, every chunk must be answered with this byte; `nak` sends the chunk again (up to
   `retries`), anything else or silence ends the job with the stop sequence.
 - `stopSequence`: 1 … 256 bytes. Required.
+- `file`: extension (1 … 8 letters or digits) and label for *Save job as file*. Optional.
 - Unknown fields are refused, so a typo doesn't silently change behaviour.
 
 ## Safety
@@ -106,8 +134,8 @@ The host does all of this itself, before or without asking the driver (`streamer
 
 - **Stop** writes `stopSequence` straight to the port. It works when the driver hangs, crashed or ran out of fuel.
 - **Work area:** every point of a job and every `move` target is checked against the bed before the driver sees it.
-- **Laser lock:** a device whose driver isn't from the signed catalog starts with the laser locked (stage 2 adds
-  the per-device unlock after a warning). While locked, any job with power > 0 is refused.
+- **Laser lock:** a device whose driver isn't from the signed catalog starts with the laser locked until the
+  per-device unlock (see above). While locked, any job with power > 0 is refused.
 - Live lines that would switch the laser on (`M3`, `M4`, `S` > 0) are refused; frames run laser-off, one corner at a
   time, each waited for.
 - A driver error during a job (encoding, or three failed status polls in a row) sends the stop sequence and ends
@@ -117,12 +145,14 @@ The host does all of this itself, before or without asking the driver (`streamer
 
 `cd src-tauri && cargo test -p kizamubeam-link driver` (in CI). The tests use a made-up byte protocol with a
 JavaScript driver and WebAssembly drivers written as WAT, against a scripted controller (`driver/tests.rs`).
+The editor side (manifest, `plugin:check`, job input, presets) is `scripts/plugin-driver-test.ts`, part of
+`npm run test:plugins`.
 
 ## Stages
 
-1. Runtime, manifest, machine thread, tests (this).
-2. Device dialog (installed drivers as firmware profiles), laser lock and unlock, job input from the app,
-   save job as file, `.kzp` delivery, catalog badge.
+1. Runtime, manifest, machine thread, tests.
+2. (this) Device dialog (installed drivers as firmware profiles), laser lock and unlock, job input from the app,
+   save job as file, `.kzp` delivery; catalog-signed drivers fire without the unlock.
 3. Ruida as a reference driver plugin, tested against kizamubeam-vm with byte-identical jobs; SDK templates
    (TS and Rust) in kizamubeam-plugins, `plugin:check` rules.
 4. Manual and developer guide.

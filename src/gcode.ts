@@ -26,7 +26,8 @@ export { sanitizeRuidaFilename };
 
 export type StartFrom = 'absolute' | 'user' | 'current';
 
-export type Firmware = 'fluidnc' | 'grbl' | 'grblhal' | 'marlin' | 'smoothie' | 'xtool' | 'ruida';
+/** plugin: a controller driven by a driver plugin (#616), which one is Device.driver */
+export type Firmware = 'fluidnc' | 'grbl' | 'grblhal' | 'marlin' | 'smoothie' | 'xtool' | 'ruida' | 'plugin';
 export type RuidaOrigin = 'top-right' | 'top-left' | 'bottom-left' | 'bottom-right';
 export type RuidaMagic = 'auto' | '88' | '11' | '38';
 export type RuidaLaser = '1' | '2' | 'both';
@@ -111,7 +112,29 @@ export const FIRMWARES: Record<Firmware, FirmwareInfo> = {
     read: 'ruida',
     overrides: false,
   },
+  // Driver plugin (#616): the plugin turns these GRBL-style lines (jog, G0 moves, $H) and the job's moves into
+  // the controller's bytes; anything that would fire outside a job is refused by the machine thread
+  plugin: {
+    ...GRBL_BASE,
+    label: 'Treiber-Plugin',
+    sMax: 100,
+    sync: true,
+    laserOn: [],
+    frameOn: [],
+    footer: [],
+    unlock: null,
+    setOrigin: 'G92 X0 Y0',
+    clearOrigin: null,
+    read: null,
+    overrides: false,
+  },
 };
+
+/** Name of a firmware for the user; the driver plugin entry is translated (the others are product names) */
+export const fwLabel = (fw: Firmware): string => (fw === 'plugin' ? t('Treiber-Plugin') : FIRMWARES[fw].label);
+
+/** Controllers that take no G-code from the user: no macros, no own G-code in the job graph, no scripts */
+export const noGcode = (fw: Firmware): boolean => fw === 'ruida' || fw === 'plugin';
 
 /** Controller sends real-time status reports on `?` (GRBL family, Smoothieware); otherwise it is polled as a line */
 export const liveStatus = (fw: FirmwareInfo): boolean => fw.realtime && !fw.poll;
@@ -312,6 +335,13 @@ export interface Device {
   ruidaOrigin?: RuidaOrigin;
   /** Aktive Laserröhre bei Ruida (1, 2 oder beide) */
   ruidaLaser?: RuidaLaser;
+  /** Driver plugin (#616) of a device with fw 'plugin': its plugin id */
+  driver?: string;
+  /**
+   * The user unlocked the laser for a driver plugin that isn't from the signed catalogue (after a warning).
+   * Never taken from packs or device files: only the device dialog sets it.
+   */
+  driverLaser?: boolean;
   /**
    * Scan-Versatz: jede Füll- und Bildzeile wird in ihrer Fahrtrichtung um einen Versatz (mm) verschoben,
    * gegen doppelte Kanten beim bidirektionalen Scannen. Tabelle Geschwindigkeit → Versatz, siehe scanOffsetAt.
@@ -2955,8 +2985,10 @@ export async function buildJob(inp: JobInput): Promise<Job> {
     /** Own G-code of a node, checked; it goes into the job with a comment naming the node */
     const custom = (lines: string[], id: string): string[] => {
       if (!lines.length) return [];
-      if (device.fw === 'ruida') {
-        warnings.push(t('Laser-Ablauf: Eigener G-Code in „{name}“ entfällt bei Ruida.', { name: nodeName(id) }));
+      if (noGcode(device.fw)) {
+        warnings.push(device.fw === 'ruida'
+          ? t('Laser-Ablauf: Eigener G-Code in „{name}“ entfällt bei Ruida.', { name: nodeName(id) })
+          : t('Laser-Ablauf: Eigener G-Code in „{name}“ entfällt bei Treiber-Plugins.', { name: nodeName(id) }));
         return [];
       }
       const bad = checkCustomGcode(lines, device.sMax);
@@ -3127,7 +3159,7 @@ export function dwellSeconds(mv: Moves, i: number, timing?: Pick<Estimate, 'dwel
  */
 export function estimate(mv: Moves, d: Device): Estimate {
   const n = mv.n;
-  const timing = { dwellIncluded: d.fw !== 'ruida' };
+  const timing = { dwellIncluded: d.fw !== 'ruida' && d.fw !== 'plugin' };
   const a = Math.max(1, d.accel);
   const rapid = Math.max(1, d.rapid) / 60;
   const len = new Float64Array(n),
@@ -3514,6 +3546,8 @@ export interface PreparedGCode {
   lines: string[] | null;
   /** Verwürfelte .rd-Bytes bei Ruida im Browser-/JS-Modus */
   ruida?: Uint8Array | null;
+  /** Driver plugin (#616): JSON input of its encodeJob, see driverJobInput */
+  driver?: string;
   count: number;
   /** Geschätzte Zeit (s), zu der die Zeile fertig ist */
   times: Float64Array;
@@ -3528,6 +3562,11 @@ export async function prepareGCode(
   layerOf?: (i: number) => Layer,
   ruidaOpts?: { filename?: string; upload?: boolean },
 ): Promise<PreparedGCode> {
+  if (d.fw === 'plugin') {
+    const { mv } = rotaryMoves(job.moves, d, job.bounds, est.t);
+    const input = driverJobInput(mv, d, name, layerOf);
+    return { id: null, lines: null, driver: JSON.stringify(input), count: 1, times: new Float64Array([est.total]), total: est.total };
+  }
   if (d.fw === 'ruida') {
     const { mv, t } = rotaryMoves(job.moves, d, job.bounds, est.t);
     const rParams = ruidaParamsForJob({ ...job, moves: mv }, d, layerOf, ruidaOpts);
@@ -3564,6 +3603,61 @@ export async function prepareGCode(
   const r = rotaryMoves(job.moves, d, job.bounds, est.t);
   const g = gcodeLines(r.mv, d, { ...est, t: r.t! }, job.air, header);
   return { id: null, lines: g.lines, count: g.lines.length, times: g.times, total: g.total };
+}
+
+/** Layer of a driver job (#616): what most controllers store per layer */
+export interface DriverJobLayer {
+  index: number;
+  name: string;
+  /** mm/min */
+  speed: number;
+  /** 0 … 1 */
+  power: number;
+  minPower: number;
+  passes: number;
+  air: boolean;
+}
+
+/** Input of a driver plugin's encodeJob, contract version 1 (docs/driver-plugins.md) */
+export interface DriverJobInput {
+  api: 1;
+  name: string;
+  /** Moves in mm, work area with front left = 0,0; s 0 … 1, f mm/min (0 = rapid), dwell s */
+  moves: { x: number[]; y: number[]; s: number[]; f: number[]; layer: number[]; z: number[]; dwell: number[]; dwellS: number[] };
+  layers: DriverJobLayer[];
+  bed: { w: number; h: number };
+}
+
+const round = (v: number, k = 1000) => Math.round(v * k) / k;
+
+export function driverJobInput(mv: Moves, d: Device, name: string, layerOf?: (i: number) => Layer): DriverJobInput {
+  const n = mv.n;
+  const moves: DriverJobInput['moves'] = { x: [], y: [], s: [], f: [], layer: [], z: [], dwell: [], dwellS: [] };
+  const used = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    moves.x.push(round(mv.x[i]));
+    moves.y.push(round(mv.y[i]));
+    moves.s.push(round(mv.s[i], 10000));
+    moves.f.push(Math.round(mv.f[i]));
+    moves.layer.push(mv.layer[i]);
+    moves.z.push(round(mv.z[i]));
+    moves.dwell.push(round(mv.dwell[i]));
+    moves.dwellS.push(round(mv.dwellS[i], 10000));
+    used.add(mv.layer[i]);
+  }
+  const layers = [...used].sort((a, b) => a - b).map((index): DriverJobLayer => {
+    const L = layerOf?.(index);
+    return {
+      index,
+      name: L?.name ?? String(index),
+      speed: L ? L.speed : 0,
+      power: L ? round(L.power / 100, 10000) : 0,
+      minPower: L ? round((L.minPower ?? 0) / 100, 10000) : 0,
+      passes: L?.passes ?? 1,
+      air: L?.air ?? false,
+    };
+  });
+  return { api: 1, name, moves, layers, bed: { w: d.bedW, h: d.bedH } };
 }
 
 /** Bewegungen für den Rust-Kern: u32 n, u32 JSON-Länge, JSON, Auffüllung auf 8 Byte, x, y, t (f64), f, s (f32), layer (i16) */

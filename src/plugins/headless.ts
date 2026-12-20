@@ -402,6 +402,37 @@ export async function runTool(m: PluginManifest, params: Record<string, unknown>
 }
 
 /** Check a path tool or image filter: the defaults give a result on the sample, every choice runs, runs repeat */
+/**
+ * Driver plugins (#616) run in the machine link (Rust), not here; this smoke test runs the same code in the editor's
+ * engines, which share the ABI: status and the live commands give hex bytes or null, a two-point job gives data.
+ */
+async function checkDriver(m: PluginManifest, errors: string[]) {
+  const { createEngine, unwrap } = await import('./engine');
+  const engine = await createEngine(m.runtime, m.code);
+  const isHex = (v: unknown) => typeof v === 'string' && /^(?:[0-9a-f]{2})*$/.test(v);
+  try {
+    const caps = new Set(m.driver?.capabilities ?? []);
+    const cmds: [string, Record<string, unknown>][] = [['connect', { cmd: 'connect', device: {} }]];
+    if (caps.has('status')) cmds.push(['status', { cmd: 'status' }]);
+    if (caps.has('jog')) cmds.push(['jog', { cmd: 'jog', dx: 1, dy: -1, feed: 3000 }]);
+    if (caps.has('move')) cmds.push(['move', { cmd: 'move', x: 10, y: 10, feed: 3000 }]);
+    if (caps.has('home')) cmds.push(['home', { cmd: 'home' }]);
+    for (const [name, cmd] of cmds) {
+      const out = unwrap(engine.call('encodeCommand', JSON.stringify(cmd), 2000)) as { send?: unknown } | null;
+      if (out === null) {
+        if (name !== 'connect') errors.push(`encodeCommand ${name}: null, but the capability is declared`);
+      } else if (typeof out !== 'object' || !isHex(out.send ?? '')) errors.push(`encodeCommand ${name}: expected { send: "hex" } or null`);
+    }
+    if (caps.has('job')) {
+      const job = { api: 1, name: 'check', moves: { x: [10, 20], y: [10, 10], s: [0, 0.5], f: [0, 1200], layer: [0, 0], z: [0, 0], dwell: [0, 0], dwellS: [0, 0] }, layers: [{ index: 0, name: 'Cut', speed: 1200, power: 0.5, minPower: 0, passes: 1, air: false }], bed: { w: 400, h: 300 }, device: {} };
+      const out = unwrap(engine.call('encodeJob', JSON.stringify(job), 10000)) as { data?: unknown } | null;
+      if (!out || !isHex(out.data) || !(out.data as string).length) errors.push('encodeJob: expected { data: "hex" } with at least one byte');
+    }
+  } finally {
+    engine.dispose();
+  }
+}
+
 async function checkTool(m: PluginManifest, errors: string[], codes: Set<string>) {
   const note = (st: ToolState, what: string) => {
     for (const i of st.issues) {
@@ -491,6 +522,7 @@ export async function checkPlugin(m: PluginManifest, opts: { net?: readonly NetA
   };
   try {
     if (isToolType(m.type)) await checkTool(m, errors, codes);
+    else if (m.type === 'driver') await checkDriver(m, errors);
     else await checkGenerator(m, errors, note);
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
@@ -498,6 +530,7 @@ export async function checkPlugin(m: PluginManifest, opts: { net?: readonly NetA
   if (m.network?.length && errors.some((e) => /net-offline/.test(e))) errors.push('the plugin loads data from the internet: give recorded answers for its requests (net-fixtures.json next to plugin.json, see docs/plugins.md)');
   for (const c of codes) if (c !== 'plugin-text' && !c.startsWith('net-') && !c.startsWith('check-') && !c.startsWith('joint-') && !c.startsWith('hinge-') && pluginText(m.texts, 'en', c) === undefined) warnings.push(`no English text for code "${c}"`);
   for (const s of m.schema) if (pluginText(m.texts, 'en', s.key) === undefined) warnings.push(`no English label for parameter "${s.key}"`);
+  if (m.type === 'driver' && pluginText(m.texts, 'en', 'name') === undefined) warnings.push('no English text "name" (firmware list in the device dialog)');
   if (pluginText(m.texts, 'en', 'desc') === undefined) warnings.push('no English text "desc" (toolbox tooltip)');
   return { id: m.id, errors, warnings };
 }
