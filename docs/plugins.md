@@ -9,6 +9,8 @@ Two runtimes are supported:
 - **JavaScript / TypeScript** runs in QuickJS compiled to WebAssembly (`quickjs-emscripten`). Compile TypeScript to one plain script first.
 - **WebAssembly** (for example Rust) is instantiated without imports, apart from the one host function bridge `kzb.host_call` (see below).
 
+Driver plugins for new controllers ([#616](https://github.com/KizamuBeam/kizamubeam/issues/616)) are the exception: they run in Rust next to the machine port, see [driver-plugins.md](driver-plugins.md).
+
 Code: [`src/plugins/`](../src/plugins). `contract.ts` holds the limits and the output checks, `engine.ts` the two runtimes, `worker.ts` the Worker and `client.ts` the main-thread side (`workerProcess` in the app, `inProcess` for Node tests).
 
 ## Manifest

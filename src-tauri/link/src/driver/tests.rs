@@ -1,0 +1,411 @@
+//! Driver plugin tests (issue #616): the runtime with JavaScript and WebAssembly drivers, the manifest, and the
+//! streamer against a scripted controller. The test protocol is made up: a 0xA5 handshake answered with 0x5A,
+//! status 0xB1 answered with state + x + y (i32 LE, µm), jog 0x10 / move 0x11 with i32 µm, home 0x12, job
+//! records 0x20 + x + y + power, stop "00ff".
+
+use super::*;
+use crate::driver::manifest::{to_hex, DriverManifest};
+use crate::driver::runtime::{DriverError, DriverRuntime, Limits, Runtime};
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
+
+const JS_DRIVER: &str = r#"
+const hex = (b) => b.map((x) => (x & 255).toString(16).padStart(2, '0')).join('');
+const i32 = (v) => { const n = Math.round(v * 1000) | 0; return [n, n >> 8, n >> 16, n >> 24]; };
+const rd = (h, o) => { let n = 0; for (let i = 3; i >= 0; i--) n = (n << 8) | parseInt(h.substr((o + i) * 2, 2), 16); return n / 1000; };
+globalThis.plugin = {
+  encodeCommand(c) {
+    switch (c.cmd) {
+      case 'connect': return { send: 'a5', replyBytes: 1 };
+      case 'status': return { send: 'b1', replyBytes: 9 };
+      case 'jog': return { send: hex([0x10, ...i32(c.dx), ...i32(c.dy)]) };
+      case 'move': return { send: hex([0x11, ...i32(c.x), ...i32(c.y)]) };
+      case 'home': return { send: '12' };
+      case 'pause': return { send: '13' };
+      case 'resume': return { send: '14' };
+      default: return null;
+    }
+  },
+  decode(d) {
+    if (d.cmd === 'connect') return { ok: d.rx === '5a' };
+    if (d.cmd === 'status') {
+      if (d.rx.length < 18) return {};
+      const st = parseInt(d.rx.substr(0, 2), 16);
+      return { state: ['Idle', 'Run', 'Hold', 'Alarm'][st] || 'Idle', pos: [rd(d.rx, 1), rd(d.rx, 5)] };
+    }
+    return {};
+  },
+  encodeJob(j) {
+    const m = j.moves, out = [];
+    for (let i = 0; i < m.x.length; i++) out.push(0x20, ...i32(m.x[i]), ...i32(m.y[i]), Math.round(m.s[i] * 100));
+    return { data: hex(out) };
+  },
+};
+"#;
+
+fn manifest(ack: bool) -> DriverManifest {
+    let framing = if ack { r#","framing":{"chunkBytes":8,"ack":"cc","nak":"cf","ackTimeoutMs":200}"# } else { r#","framing":{"chunkBytes":8}"# };
+    DriverManifest::from_json(&format!(
+        r#"{{"api":1,"transport":{{"kinds":["serial","tcp"],"baud":19200}}{framing},"pollMs":50,"stopSequence":"00ff",
+            "capabilities":["status","jog","move","home","pause","job"]}}"#
+    ))
+    .unwrap()
+}
+
+fn js(src: &str) -> DriverRuntime {
+    DriverRuntime::load(Runtime::Js, src.as_bytes(), Limits::default()).unwrap()
+}
+
+// ---------- runtime ----------
+
+#[test]
+fn js_driver_encodes_commands() {
+    let mut rt = js(JS_DRIVER);
+    let out = rt.call("encodeCommand", &json!({ "cmd": "jog", "dx": 1.5, "dy": -2 })).unwrap();
+    assert_eq!(out["send"], "10dc05000030f8ffff");
+    assert_eq!(rt.call("encodeCommand", &json!({ "cmd": "fly" })).unwrap(), Value::Null);
+}
+
+#[test]
+fn js_driver_errors_become_codes() {
+    let mut rt = js("globalThis.plugin = { encodeCommand() { throw new Error('no-such-thing'); } };");
+    assert_eq!(rt.call("encodeCommand", &json!({})), Err(DriverError::Plugin("no-such-thing".into())));
+    assert_eq!(rt.call("decode", &json!({})), Err(DriverError::Plugin("plugin-no-function".into())));
+    assert_eq!(rt.call("bad name", &json!({})), Err(DriverError::Plugin("plugin-no-function".into())));
+}
+
+#[test]
+fn js_syntax_error_is_bad_code() {
+    assert!(matches!(DriverRuntime::load(Runtime::Js, b"globalThis.plugin = {", Limits::default()), Err(DriverError::BadCode(_))));
+}
+
+#[test]
+fn endless_js_loop_runs_out_of_fuel() {
+    let limits = Limits { call_fuel: 50_000_000, fuel_per_byte: 0, ..Limits::default() };
+    let mut rt = DriverRuntime::load(Runtime::Js, b"globalThis.plugin = { encodeCommand() { for (;;) {} } };", limits).unwrap();
+    assert_eq!(rt.call("encodeCommand", &json!({})), Err(DriverError::Timeout));
+}
+
+#[test]
+fn js_memory_is_capped() {
+    let mut rt = js("globalThis.plugin = { encodeJob() { const a = []; for (;;) a.push(new Array(100000).fill(1)); } };");
+    assert!(rt.call("encodeJob", &json!({})).is_err());
+}
+
+#[test]
+fn js_has_no_io() {
+    // No require, no std/os modules, no fetch: only the language
+    let mut rt = js("globalThis.plugin = { probe() { return [typeof require, typeof fetch, typeof std, typeof os, typeof XMLHttpRequest]; } };");
+    assert_eq!(rt.call("probe", &json!(null)).unwrap(), json!(["undefined", "undefined", "undefined", "undefined", "undefined"]));
+}
+
+/// A WebAssembly driver with ABI 1 that answers every call with a fixed envelope
+fn wat_driver(api: i32, body: &str, imports: &str) -> Vec<u8> {
+    let reply = r#"{"ok":{"send":"ff"}}"#;
+    wat::parse_str(format!(
+        r#"(module {imports}
+          (memory (export "memory") 2)
+          (data (i32.const 16) "{}")
+          (global $next (mut i32) (i32.const 1024))
+          (func (export "kzb_api") (result i32) (i32.const {api}))
+          (func (export "kzb_alloc") (param $n i32) (result i32) (local $p i32)
+            (local.set $p (global.get $next))
+            (global.set $next (i32.add (global.get $next) (local.get $n)))
+            (local.get $p))
+          (func (export "kzb_call") (param i32 i32 i32 i32) (result i64) {body}
+            (i64.or (i64.shl (i64.const 16) (i64.const 32)) (i64.const {})))
+        )"#,
+        reply.replace('"', "\\\""),
+        reply.len()
+    ))
+    .unwrap()
+}
+
+#[test]
+fn wasm_driver_answers() {
+    let mut rt = DriverRuntime::load(Runtime::Wasm, &wat_driver(1, "", ""), Limits::default()).unwrap();
+    assert_eq!(rt.call("encodeCommand", &json!({ "cmd": "home" })).unwrap(), json!({ "send": "ff" }));
+}
+
+#[test]
+fn wasm_driver_with_imports_is_refused() {
+    let code = wat_driver(1, "", r#"(import "env" "open" (func (param i32)))"#);
+    assert!(matches!(DriverRuntime::load(Runtime::Wasm, &code, Limits::default()), Err(DriverError::Imports(_))));
+}
+
+#[test]
+fn newer_wasm_api_is_refused() {
+    assert!(matches!(DriverRuntime::load(Runtime::Wasm, &wat_driver(2, "", ""), Limits::default()), Err(DriverError::NewerApi)));
+}
+
+#[test]
+fn endless_wasm_loop_runs_out_of_fuel() {
+    let limits = Limits { call_fuel: 10_000_000, fuel_per_byte: 0, ..Limits::default() };
+    let mut rt = DriverRuntime::load(Runtime::Wasm, &wat_driver(1, "(loop $l (br $l))", ""), limits).unwrap();
+    assert_eq!(rt.call("encodeCommand", &json!({})), Err(DriverError::Timeout));
+}
+
+// ---------- manifest ----------
+
+#[test]
+fn manifest_needs_a_stop_sequence() {
+    let base = r#"{"api":1,"transport":{"kinds":["udp"],"port":50200},"capabilities":["status"],"stopSequence":"#;
+    assert!(DriverManifest::from_json(&format!("{base}\"\"}}")).is_err());
+    assert!(DriverManifest::from_json(&format!("{base}\"0\"}}")).is_err());
+    assert!(DriverManifest::from_json(&format!("{base}\"d801\"}}")).is_ok());
+    assert!(DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["udp"]},"capabilities":[]}"#).is_err());
+}
+
+#[test]
+fn manifest_rejects_newer_api_and_bad_framing() {
+    let m = |extra: &str| DriverManifest::from_json(&format!(r#"{{"api":1,"transport":{{"kinds":["serial"]}},"capabilities":[],"stopSequence":"18"{extra}}}"#));
+    assert!(m("").is_ok());
+    assert!(m(r#","framing":{"ack":"cccc"}"#).is_err());
+    assert!(m(r#","pollMs":1"#).is_err());
+    assert!(m(r#","unknown":1"#).is_err());
+    assert!(DriverManifest::from_json(r#"{"api":2,"transport":{"kinds":["serial"]},"capabilities":[],"stopSequence":"18"}"#).is_err());
+}
+
+// ---------- streamer ----------
+
+#[derive(Default)]
+struct Ctl {
+    sent: Vec<Vec<u8>>,
+    job: Vec<u8>,
+    /// Status polls left that report Run after a job arrived
+    running: usize,
+    pos: (i32, i32),
+    ack: bool,
+    reply: Vec<u8>,
+}
+
+#[derive(Clone, Default)]
+struct FakeCtl(Arc<Mutex<Ctl>>);
+
+impl DriverTransport for FakeCtl {
+    fn send(&mut self, data: &[u8]) -> Result<(), String> {
+        let mut c = self.0.lock().unwrap();
+        c.sent.push(data.to_vec());
+        match data.first() {
+            Some(0xa5) if data.len() == 1 => c.reply = vec![0x5a],
+            Some(0xb1) if data.len() == 1 => {
+                let st = if c.running > 0 {
+                    c.running -= 1;
+                    1
+                } else {
+                    0
+                };
+                let (x, y) = c.pos;
+                let mut r = vec![st];
+                r.extend_from_slice(&x.to_le_bytes());
+                r.extend_from_slice(&y.to_le_bytes());
+                c.reply = r;
+            }
+            Some(0x11) if data.len() == 9 => {
+                c.pos = (i32::from_le_bytes(data[1..5].try_into().unwrap()), i32::from_le_bytes(data[5..9].try_into().unwrap()));
+            }
+            Some(0x10 | 0x12 | 0x13 | 0x14) => {}
+            Some(0x00) if data == [0x00, 0xff] => c.running = 0,
+            _ => {
+                c.job.extend_from_slice(data);
+                c.running = 2;
+                if c.ack {
+                    c.reply = vec![0xcc];
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn recv(&mut self, want: usize, _wait: Duration) -> Result<Vec<u8>, String> {
+        let mut c = self.0.lock().unwrap();
+        let n = if want == 0 { c.reply.len() } else { want.min(c.reply.len()) };
+        Ok(c.reply.drain(..n).collect())
+    }
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<String>>>);
+
+impl Events for Log {
+    fn line(&self, l: &str) {
+        self.0.lock().unwrap().push(l.to_string());
+    }
+    fn progress(&self, _: usize, _: usize, _: usize, _: usize) {}
+    fn done(&self, ok: bool, m: &str) {
+        self.0.lock().unwrap().push(format!("done {ok} {m}"));
+    }
+    fn closed(&self, _: Option<String>) {
+        self.0.lock().unwrap().push("closed".into());
+    }
+}
+
+impl Log {
+    fn has(&self, s: &str) -> bool {
+        self.0.lock().unwrap().iter().any(|l| l.contains(s))
+    }
+    fn last(&self) -> String {
+        self.0.lock().unwrap().last().cloned().unwrap_or_default()
+    }
+}
+
+fn cfg(laser: bool) -> DriverConfig {
+    DriverConfig { bed_w: 400.0, bed_h: 300.0, laser_enabled: laser, device: json!({ "name": "test" }) }
+}
+
+fn streamer(src: &str, ack: bool, laser: bool) -> (DriverStreamer<FakeCtl, Log>, FakeCtl, Log) {
+    let ctl = FakeCtl::default();
+    ctl.0.lock().unwrap().ack = ack;
+    let log = Log::default();
+    let s = DriverStreamer::connect(js(src), manifest(ack), ctl.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(laser)).unwrap();
+    (s, ctl, log)
+}
+
+fn sent_hex(ctl: &FakeCtl) -> Vec<String> {
+    ctl.0.lock().unwrap().sent.iter().map(|b| to_hex(b)).collect()
+}
+
+fn job(points: &[(f64, f64, f64)]) -> String {
+    json!({ "api": 1, "moves": {
+        "x": points.iter().map(|p| p.0).collect::<Vec<_>>(),
+        "y": points.iter().map(|p| p.1).collect::<Vec<_>>(),
+        "s": points.iter().map(|p| p.2).collect::<Vec<_>>(),
+    }, "layers": [] })
+    .to_string()
+}
+
+#[test]
+fn connect_runs_the_handshake() {
+    let (_, ctl, _) = streamer(JS_DRIVER, false, false);
+    assert_eq!(sent_hex(&ctl), vec!["a5"]);
+}
+
+#[test]
+fn connect_fails_on_a_wrong_reply() {
+    let bad = JS_DRIVER.replace("d.rx === '5a'", "d.rx === '77'");
+    let r = DriverStreamer::connect(js(&bad), manifest(false), FakeCtl::default(), Log::default(), Arc::new(AtomicBool::new(false)), cfg(false));
+    assert!(r.is_err());
+}
+
+#[test]
+fn status_is_reported_like_grbl() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, false);
+    ctl.0.lock().unwrap().pos = (12_500, 3_000);
+    s.poll();
+    assert_eq!(log.last(), "<Idle|MPos:12.500,3.000,0.000|WPos:12.500,3.000,0.000>");
+}
+
+#[test]
+fn jog_and_move_lines_are_translated() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, false);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("$J=G91 X1.5 Y-2 F3000".into()), &rx);
+    assert_eq!(log.last(), "ok");
+    s.handle_cmd(Cmd::Line("G0 X10 Y20".into()), &rx);
+    assert_eq!(sent_hex(&ctl)[1..], ["10dc05000030f8ffff", "1110270000204e0000"]);
+    s.handle_cmd(Cmd::Line("$H".into()), &rx);
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "12");
+}
+
+#[test]
+fn lines_that_fire_are_refused() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("G1 X10 Y10 S500 F1000".into()), &rx);
+    s.handle_cmd(Cmd::Line("M3 S10".into()), &rx);
+    assert!(log.last().starts_with("error:"));
+    assert_eq!(sent_hex(&ctl).len(), 1, "only the handshake went out");
+}
+
+#[test]
+fn moves_outside_the_work_area_are_refused() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, false);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("G0 X500 Y10".into()), &rx);
+    assert!(log.last().starts_with("error:"));
+    assert_eq!(sent_hex(&ctl).len(), 1);
+}
+
+#[test]
+fn locked_laser_refuses_jobs() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, false);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5)])), &rx);
+    assert!(log.last().starts_with("done false Laser für diesen Treiber gesperrt"));
+    assert!(ctl.0.lock().unwrap().job.is_empty());
+}
+
+#[test]
+fn jobs_outside_the_work_area_never_reach_the_driver() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (420.0, 10.0, 0.5)])), &rx);
+    assert!(log.last().starts_with("done false Job liegt außerhalb"));
+    assert!(ctl.0.lock().unwrap().job.is_empty());
+}
+
+#[test]
+fn job_is_sent_in_acknowledged_chunks_and_waits_for_the_controller() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, true, true);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    let c = ctl.0.lock().unwrap();
+    // two records of 10 bytes, written in chunks of 8
+    assert_eq!(to_hex(&c.job), "2010270000102700000020204e00001027000032");
+    assert!(c.sent.iter().filter(|b| b.len() <= 8 && b.first() != Some(&0xb1) && b.first() != Some(&0xa5)).count() >= 3);
+}
+
+#[test]
+fn stop_needs_no_working_driver() {
+    // Every call after the handshake fails; Stop still reaches the controller
+    let src = r#"let n = 0; globalThis.plugin = {
+        encodeCommand(c) { if (c.cmd === 'connect') return null; for (;;) {} },
+        decode() { return {}; } };"#;
+    let ctl = FakeCtl::default();
+    let log = Log::default();
+    let limits = Limits { call_fuel: 20_000_000, fuel_per_byte: 0, ..Limits::default() };
+    let rt = DriverRuntime::load(Runtime::Js, src.as_bytes(), limits).unwrap();
+    let mut s = DriverStreamer::connect(rt, manifest(false), ctl.clone(), log.clone(), Arc::new(AtomicBool::new(true)), cfg(true)).unwrap();
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("G0 X1 Y1".into()), &rx);
+    assert!(log.last().contains("plugin-timeout"));
+    s.handle_cmd(Cmd::Stop, &rx);
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+    assert!(!s.busy.load(Ordering::SeqCst));
+}
+
+#[test]
+fn driver_failure_during_a_job_sends_stop() {
+    let broken = JS_DRIVER.replace("case 'status': return { send: 'b1', replyBytes: 9 };", "case 'status': if (globalThis.sent) throw new Error('lost-sync'); return { send: 'b1', replyBytes: 9 };")
+        .replace("return { data: hex(out) };", "globalThis.sent = true; return { data: hex(out) };");
+    let (mut s, ctl, log) = streamer(&broken, false, true);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert!(log.last().starts_with("done false Statusabfrage gescheitert"), "{}", log.last());
+    assert!(log.last().contains("lost-sync"));
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+    assert!(!s.busy.load(Ordering::SeqCst));
+}
+
+#[test]
+fn queued_stop_ends_a_job_with_the_stop_sequence() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
+    let (tx, rx) = channel();
+    tx.send(Cmd::Stop).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5), (20.0, 20.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done false Abgebrochen");
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+}
+
+#[test]
+fn frame_moves_one_corner_at_a_time() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, false);
+    let (_tx, rx) = channel();
+    let lines: Vec<String> = ["G90", "G0 X10 Y10 F6000", "G0 X50 Y10", "G0 X50 Y30", "G0 X10 Y10"].iter().map(|s| s.to_string()).collect();
+    s.handle_cmd(Cmd::Frame(lines.clone(), lines.len()), &rx);
+    assert_eq!(log.last(), "done true ");
+    let moves: Vec<String> = sent_hex(&ctl).into_iter().filter(|h| h.starts_with("11")).collect();
+    assert_eq!(moves.len(), 4);
+    assert!(log.has("MPos:10.000,10.000"));
+}

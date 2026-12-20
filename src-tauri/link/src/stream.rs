@@ -70,6 +70,8 @@ pub enum Cmd {
     Job(Vec<String>),
     Frame(Vec<String>, usize),
     RuidaJob(Vec<u8>),
+    /// Job for a driver plugin: JSON input of its encodeJob (moves, layers), see driver/streamer.rs
+    DriverJob(String),
     Pause,
     Resume,
     Stop,
@@ -292,7 +294,7 @@ impl<P: Read + Write, E: Events> Streamer<P, E> {
                 }
                 self.synthetic("Idle");
             }
-            Cmd::Close | Cmd::FireClose { .. } | Cmd::RuidaJob(_) => {}
+            Cmd::Close | Cmd::FireClose { .. } | Cmd::RuidaJob(_) | Cmd::DriverJob(_) => {}
         }
         Ok(())
     }
