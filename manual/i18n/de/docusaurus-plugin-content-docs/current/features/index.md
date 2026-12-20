@@ -39,6 +39,7 @@ Dieses Kapitel beschreibt jeden Teil von KizamuBeam, eine Seite pro Thema. Bist 
 | [Print and Cut und Jigs](print-and-cut.md) | Gedruckte Bögen ausschneiden, Halteplatten für Serien |
 | [Fernsteuerung](remote-control.md) | Einen Laser an einem anderen Rechner nutzen |
 | [Virtuelle Maschine](virtual-machine.md) | Ein simulierter Laser zum Ausprobieren ohne Hardware |
+| [Treiber-Plugins](driver-plugins.md) | Steuerungen, die KizamuBeam noch nicht kennt, mit einem Treiber aus einer Erweiterung anbinden |
 
 ## KizamuBeam anpassen
 

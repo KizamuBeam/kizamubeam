@@ -183,7 +183,7 @@ Mit einer FluidNC-Steuerung bietet **Laser → FluidNC**:
 
 ## Steuerungen
 
-KizamuBeam arbeitet mit FluidNC, GRBL 1.1, grblHAL, Marlin, Smoothieware, der xTool-D1-Familie über USB und Ruida-DSP-Steuerungen. Die Schaltflächen für Referenzfahrt, Verfahren, Ursprung und Konsole passen sich der Steuerung an. Einzelheiten und getestete Laser stehen unter [Maschinenkompatibilität](../reference/machine-compatibility.md).
+KizamuBeam arbeitet mit FluidNC, GRBL 1.1, grblHAL, Marlin, Smoothieware, der xTool-D1-Familie über USB und Ruida-DSP-Steuerungen. Die Schaltflächen für Referenzfahrt, Verfahren, Ursprung und Konsole passen sich der Steuerung an. Einzelheiten und getestete Laser stehen unter [Maschinenkompatibilität](../reference/machine-compatibility.md). Weitere Steuerungen lassen sich mit einem [Treiber-Plugin](driver-plugins.md) anbinden.
 
 ## Drehachse und entfernte Laser
 

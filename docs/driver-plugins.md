@@ -4,7 +4,9 @@ A driver plugin adds a controller the app doesn't know, without new Rust code in
 port, the stop, the bounds checks and the laser lock; the plugin only translates between the app's commands and
 the controller's bytes.
 
-**Status: stage 3 of #616.** The runtime, the manifest and the machine thread live in
+**Status: #616 stages 1–4 done.** User manual: [Driver plugins](../manual/docs/features/driver-plugins.md). Step-by-step guide for driver authors (templates, testing, publishing): [driver-development.md](https://github.com/KizamuBeam/kizamubeam-plugins/blob/main/docs/driver-development.md) in kizamubeam-plugins. This page is the exact contract.
+
+The runtime, the manifest and the machine thread live in
 `src-tauri/link/src/driver/`. Installed driver plugins (type `driver` in a `.kzp`, see [plugins.md](plugins.md))
 appear in the device dialog under the firmware **Driver plugin**; the app builds the job input, starts jobs, sends
 live commands and can save a job as the controller's file. The reference driver
@@ -200,7 +202,12 @@ It connects over UDP, reads status, moves, frames corner by corner and runs a sm
 1. Runtime, manifest, machine thread, tests.
 2. Device dialog (installed drivers as firmware profiles), laser lock and unlock, job input from the app,
    save job as file, `.kzp` delivery; catalog-signed drivers fire without the unlock.
-3. (this) Ruida as a reference driver plugin, tested against kizamubeam-vm with byte-identical jobs; contract
+3. Ruida as a reference driver plugin, tested against kizamubeam-vm with byte-identical jobs; contract
    additions it needed (steps, session, packets, settings, localPort); `plugin:check` rules; SDK templates (TS and
    Rust) in kizamubeam-plugins.
-4. Manual and developer guide.
+4. Manual page (`manual/docs/features/driver-plugins.md`, en/de/it) and the driver guide in kizamubeam-plugins.
+
+Drivers for further controllers come from their authors as plugins, not as stages of #616 (for example TopWisdom,
+see #642).
+
+Known limits: the stop sequence is sent once; `startFrom: "user"` gets no move to the user origin; no test fire.

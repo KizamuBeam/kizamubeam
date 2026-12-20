@@ -53,20 +53,7 @@ Manche Plugins brauchen Daten aus dem Internet, etwa der Stadtplan, der Orte und
 
 ### Treiber-Plugins
 
-Ein Treiber-Plugin bindet eine Lasersteuerung an, die KizamuBeam noch nicht kennt. Nach der Installation öffnest
-du die **Geräteeinstellungen**, wählst die Firmware **Treiber-Plugin** und dann den Treiber. Trage den seriellen
-Port und die Baudrate oder die Netzwerkadresse und den Port ein; meist füllt der Treiber die richtigen Werte vor.
-Manche Treiber bringen darunter eigene Einstellungen mit, etwa den Maschinen-Nullpunkt einer Ruida-Steuerung.
-
-Die Sicherheit bleibt bei KizamuBeam: Stopp sendet immer eine feste Bytefolge aus der Beschreibung des Treibers,
-auch wenn der Treiber hängt, jeder Job wird gegen die Arbeitsfläche geprüft, und Testfeuer gibt es nicht. Ein
-Treiber, der nicht aus dem signierten Katalog stammt, läuft **ohne Laser**: Verbinden, Joggen, Verfahren und
-Rahmen gehen, Jobs mit Laserleistung werden abgelehnt. Wenn du dem Treiber vertraust, hake **Laser freigeben** für
-dieses Gerät an und bestätige die Warnung. Die Freigabe gilt nur für dieses Gerät und wird nie aus einer
-Gerätevorlage übernommen.
-
-Makros und eigener G-Code entfallen bei Treiber-Plugins. Wenn der Treiber es kann, schreibt **Speichern** eine
-Jobdatei im eigenen Format der Steuerung.
+Ein Treiber-Plugin bindet eine Lasersteuerung an, die KizamuBeam noch nicht kennt. Es erscheint in den **Geräteeinstellungen** unter der Firmware **Treiber-Plugin**. Die Sicherheit (Stopp, Prüfung der Arbeitsfläche) bleibt bei KizamuBeam, und ein Treiber, der nicht aus dem signierten Katalog stammt, läuft **ohne Laser**, bis du ihn für dieses Gerät freigibst. Siehe [Treiber-Plugins](../features/driver-plugins.md).
 
 ## Der Katalog
 

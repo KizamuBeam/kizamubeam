@@ -53,21 +53,7 @@ Alcuni plugin hanno bisogno di dati da internet, per esempio la mappa stradale, 
 
 ### Plugin driver
 
-Un plugin driver aggiunge il supporto per un controller laser che KizamuBeam non conosce ancora. Dopo
-l'installazione apri le **Impostazioni dispositivo**, scegli il firmware **Plugin driver** e seleziona il driver.
-Inserisci la porta seriale e il baud rate, oppure l'indirizzo di rete e la porta; di solito il driver propone i
-valori giusti. Alcuni driver aggiungono sotto impostazioni proprie, come l'origine macchina di un controller
-Ruida.
-
-La sicurezza resta a KizamuBeam: Stop invia sempre una sequenza fissa presa dalla descrizione del driver, anche se
-il driver si blocca, ogni lavoro viene controllato rispetto all'area di lavoro e lo sparo di prova non è
-disponibile. Un driver che non proviene dal catalogo firmato funziona **a laser spento**: puoi connetterti,
-muovere la testa e fare il riquadro, ma i lavori che accenderebbero il laser vengono rifiutati. Quando ti fidi
-del driver, spunta **Sblocca laser** per quel dispositivo e conferma l'avviso. Lo sblocco vale solo per quel
-dispositivo e non viene mai preso da un modello di dispositivo.
-
-Macro e G-code personalizzato non si applicano ai plugin driver. Se il driver lo supporta, **Salva** scrive un
-file di lavoro nel formato del controller.
+Un plugin driver aggiunge il supporto per un controller laser che KizamuBeam non conosce ancora. Compare nelle **Impostazioni dispositivo** sotto il firmware **Plugin driver**. La sicurezza (Arresta, controllo dell'area di lavoro) resta a KizamuBeam, e un driver che non proviene dal catalogo firmato funziona **a laser spento** finché non lo sblocchi per quel dispositivo. Vedi [Plugin driver](../features/driver-plugins.md).
 
 ## Il catalogo
 
