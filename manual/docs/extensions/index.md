@@ -53,19 +53,7 @@ Some plugins need data from the internet, for example the street map, which look
 
 ### Driver plugins
 
-A driver plugin adds support for a laser controller that KizamuBeam doesn't know yet. After installing it, open
-**Device Settings**, choose the firmware **Driver plugin** and pick the driver. Enter the serial port and baud rate,
-or the network address and port; the driver usually fills in the right values. Some drivers add settings of
-their own below, such as the machine origin of a Ruida controller.
-
-KizamuBeam keeps control of the safety parts: Stop always sends a fixed sequence from the driver's description,
-even when the driver hangs, every job is checked against the work area, and test fire isn't offered. A driver
-that doesn't come from the signed catalogue runs **with the laser off**: you can connect, jog, move and frame, but
-jobs that would fire are refused. Once you trust the driver, tick **Unlock laser** for that device and confirm the
-warning. The unlock applies to this device only and is never taken from a device preset.
-
-Macros and custom G-code don't apply to driver plugins. If the driver supports it, **Save** writes a job file in
-the controller's own format.
+A driver plugin adds support for a laser controller that KizamuBeam doesn't know yet. It appears in **Device Settings** under the firmware **Driver plugin**. KizamuBeam keeps control of the safety parts (Stop, the work-area check), and a driver that doesn't come from the signed catalogue runs **with the laser off** until you unlock it for that device. See [Driver plugins](../features/driver-plugins.md).
 
 ## The catalogue
 

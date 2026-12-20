@@ -181,7 +181,7 @@ Con un controller FluidNC, **Laser → FluidNC** offre:
 
 ## Controller
 
-KizamuBeam funziona con FluidNC, GRBL 1.1, grblHAL, Marlin, Smoothieware, la famiglia xTool D1 via USB e i controller Ruida DSP. I pulsanti per azzeramento, movimento, origine e console si adattano al controller. Dettagli e laser provati in [Compatibilità delle macchine](../reference/machine-compatibility.md).
+KizamuBeam funziona con FluidNC, GRBL 1.1, grblHAL, Marlin, Smoothieware, la famiglia xTool D1 via USB e i controller Ruida DSP. I pulsanti per azzeramento, movimento, origine e console si adattano al controller. Dettagli e laser provati in [Compatibilità delle macchine](../reference/machine-compatibility.md). Altri controller si possono aggiungere con un [plugin driver](driver-plugins.md).
 
 ## Asse rotante e laser remoti
 

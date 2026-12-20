@@ -26,7 +26,7 @@ Quando crei un dispositivo, i modelli per i laser più diffusi compilano area di
 
 ## Non (ancora) supportati
 
-- **Altri controller DSP** (come Trocen/AWC, TopWisdom o Leetro): non ancora supportati.
+- **Altri controller DSP** (come Trocen/AWC, TopWisdom o Leetro): non integrati. Si possono aggiungere con un [plugin driver](../features/driver-plugins.md) quando qualcuno ne scrive uno.
 - **Laser galvo**: non supportati.
 - **Laser con protocolli proprietari**, come alcuni modelli xTool che comunicano solo con il protocollo di rete del produttore.
 
