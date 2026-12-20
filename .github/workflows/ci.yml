@@ -58,6 +58,9 @@ jobs:
       - name: Scanning offset tests (#631)
         run: npm run test:scan-offset
 
+      - name: Effect fill and fill pattern plugins (#639)
+        run: npm run test:effect-fill
+
       - name: Macro button tests (#506)
         run: npm run test:macros
 

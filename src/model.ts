@@ -583,8 +583,10 @@ export interface CutSettings {
   kerf: number;
   /** Nur Linie: Haltestege */
   tabs: TabSettings;
-  /** Füllen: 'scan' = Zeile für Zeile, 'offset' = Ringe, die der Kontur nach innen folgen */
+  /** Füllen: 'scan' = Zeile für Zeile, 'offset' = Ringe, die der Kontur nach innen folgen, 'effect' = Pfad eines Füllmusters (#639) */
   fillStyle: FillStyle;
+  /** Effektfüllung (nur fillStyle 'effect'): Muster, seine Parameter und Leistungsvariation; fehlt = Standard */
+  effect?: EffectFill;
   /** Zeilenfüllen: welche Bereiche gemeinsam in einem Durchgang gefüllt werden (nur 'scan'; 'offset' füllt immer Insel für Insel) */
   fillOrder: FillOrder;
   /** Zeilenfüllen: Flutfüllung — Pfadplanung über leere Bereiche hinweg statt Zeile für Zeile (nur 'scan', erzwingt Einzel-Reihenfolge) */
@@ -627,7 +629,52 @@ export interface CutSettings {
   layerType?: LayerType;
 }
 
-export type FillStyle = 'scan' | 'offset';
+export type FillStyle = 'scan' | 'offset' | 'effect';
+
+/** Leistungsvariation entlang des Pfads einer Effektfüllung */
+export type EffectMod = 'off' | 'noise' | 'pulse' | 'radial' | 'gradient';
+export const EFFECT_MODS: readonly EffectMod[] = ['off', 'noise', 'pulse', 'radial', 'gradient'];
+
+/**
+ * Effektfüllung (#639): Der Laser folgt dem Pfad eines Füllmusters (Plugin vom Typ „fill“, z. B. Labyrinth,
+ * Hilbert-Kurve, Spirale). Mit Leistungsvariation liegt die Leistung zwischen Min. und Max. Leistung des Layers.
+ */
+export interface EffectFill {
+  /** Kennung des Füllmusters (Plugin) */
+  pattern: string;
+  /** Parameter des Musters nach seinem Schema */
+  params: Record<string, number | string | boolean>;
+  /** Zufallswert für Muster mit Zufall: gleicher Wert, gleiches Ergebnis */
+  seed: number;
+  mod: EffectMod;
+  /** Größe der Variation in mm: Rauschen = Zellgröße, Puls = Periode entlang des Pfads, Ringe = Ringabstand */
+  modSize: number;
+  /** Richtung des Verlaufs in Grad (0 = von links nach rechts) */
+  modAngle: number;
+}
+
+/** Füllmuster, das eine neue Effektfüllung bekommt */
+export const DEFAULT_EFFECT_PATTERN = 'org.kizamubeam.fill.maze';
+export const defaultEffect = (): EffectFill => ({ pattern: DEFAULT_EFFECT_PATTERN, params: {}, seed: 1, mod: 'off', modSize: 10, modAngle: 0 });
+
+/** Gespeicherte Effektfüllung prüfen und fehlende Werte auffüllen */
+export function cleanEffect(v: unknown): EffectFill {
+  const d = defaultEffect();
+  if (!v || typeof v !== 'object') return d;
+  const o = v as Record<string, unknown>;
+  const num = (x: unknown, def: number) => (typeof x === 'number' && Number.isFinite(x) ? x : def);
+  const params: EffectFill['params'] = {};
+  if (o.params && typeof o.params === 'object' && !Array.isArray(o.params))
+    for (const [k, x] of Object.entries(o.params as Record<string, unknown>)) if (typeof x === 'number' || typeof x === 'string' || typeof x === 'boolean') params[k] = x;
+  return {
+    pattern: typeof o.pattern === 'string' && o.pattern ? o.pattern : d.pattern,
+    params,
+    seed: Math.round(num(o.seed, d.seed)),
+    mod: EFFECT_MODS.includes(o.mod as EffectMod) ? (o.mod as EffectMod) : d.mod,
+    modSize: Math.max(0.1, num(o.modSize, d.modSize)),
+    modAngle: num(o.modAngle, d.modAngle),
+  };
+}
 
 /** Reihenfolge der Füllbereiche im Zeilenfüllen: alles zusammen, gruppenweise, einzeln */
 export type FillOrder = 'all' | 'group' | 'shape';
@@ -683,7 +730,7 @@ export interface DwellSettings {
 export type SubLayer = Omit<CutSettings, 'air' | 'look' | 'sub' | 'layerType'> & { output: boolean; name: string };
 
 export const CUT_KEYS: (keyof CutSettings)[] = [
-  'mode', 'speed', 'power', 'minPower', 'passes', 'air', 'kerf', 'tabs', 'fillStyle', 'fillOrder', 'floodFill', 'interval', 'maxRings', 'angle', 'crossHatch', 'bidirectional', 'overscan', 'overscanOn',
+  'mode', 'speed', 'power', 'minPower', 'passes', 'air', 'kerf', 'tabs', 'fillStyle', 'effect', 'fillOrder', 'floodFill', 'interval', 'maxRings', 'angle', 'crossHatch', 'bidirectional', 'overscan', 'overscanOn',
   'perf', 'lead', 'ramp', 'dwell', 'dedup', 'dedupTol', 'zOffset', 'zStep', 'sub', 'look', 'layerType',
 ];
 
@@ -705,7 +752,8 @@ export function defaultSubLayer(mode: LayerMode = 'line'): SubLayer {
 function normalizeSub(s: SubLayer): SubLayer {
   const d = defaultSubLayer(s.mode === 'fill' ? 'fill' : 'line');
   const hasOn = (s as unknown as Record<string, unknown>).overscanOn !== undefined;
-  for (const k of SUB_KEYS) if (k !== 'overscanOn' && s[k] === undefined) (s as unknown as Record<string, unknown>)[k] = d[k];
+  for (const k of SUB_KEYS) if (k !== 'overscanOn' && k !== 'effect' && s[k] === undefined) (s as unknown as Record<string, unknown>)[k] = d[k];
+  if (s.effect !== undefined || s.fillStyle === 'effect') s.effect = cleanEffect(s.effect);
   if (!hasOn) s.overscanOn = (s.overscan ?? 0) > 0;
   if ((s as unknown as Record<string, unknown>).fillOrder === undefined) s.fillOrder = 'all';
   if ((s as unknown as Record<string, unknown>).floodFill === undefined) s.floodFill = false;
@@ -811,7 +859,8 @@ export function normalizeCut<T extends CutSettings>(L: T): T {
   const d = defaultCutSettings(L.mode);
   // Überfahrweg-Schalter vorab sichern: alte Dateien kennen nur die Menge (an = Menge > 0).
   const hasOn = (L as unknown as Record<string, unknown>).overscanOn !== undefined;
-  for (const k of CUT_KEYS) if (k !== 'overscanOn' && L[k] === undefined && k !== 'sub' && k !== 'look' && k !== 'layerType') (L as unknown as Record<string, unknown>)[k] = d[k];
+  for (const k of CUT_KEYS) if (k !== 'overscanOn' && L[k] === undefined && k !== 'sub' && k !== 'look' && k !== 'layerType' && k !== 'effect') (L as unknown as Record<string, unknown>)[k] = d[k];
+  if (L.effect !== undefined || L.fillStyle === 'effect') L.effect = cleanEffect(L.effect);
   if (!hasOn) L.overscanOn = (L.overscan ?? 0) > 0;
   if ((L as unknown as Record<string, unknown>).fillOrder === undefined) L.fillOrder = 'all';
   if ((L as unknown as Record<string, unknown>).floodFill === undefined) L.floodFill = false;

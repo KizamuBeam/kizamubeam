@@ -6,6 +6,8 @@
 // plugin shows the same dialog and the same messages as the built-in generator.
 //
 // Output: plugins/core/dist/org.kizamubeam.core-generators.kzp (one pack with all listed generators).
+// The built-in fill patterns (#639) are an ordinary plugin folder, plugins/core-fills, packed with the same recipe
+// as any extension (scripts/plugin-pack.mjs) into plugins/core/dist/org.kizamubeam.core-fills.kzp.
 // Usage: node scripts/build-core-plugins.mjs [id …]   (default: all in CORE)
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -13,6 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildPluginPack, buildPluginSources } from './plugin-pack.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SHIM = join(ROOT, 'plugins/core/i18n-shim.ts');
@@ -273,4 +276,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   writeFileSync(out, text);
   for (const p of pack.plugins) console.log(`${p.id}: ${(p.code.length / 1024).toFixed(0)} KB code, ${p.params.length} parameters, ${Object.keys(p.texts.en).length} texts`);
   console.log(`${out} (${(text.length / 1024).toFixed(0)} KB)`);
+  if (!ids.length) console.log(await coreFills());
+}
+
+/** Build the built-in fill patterns (plugins/core-fills) into plugins/core/dist; returns the output path */
+export async function coreFills() {
+  const dir = join(ROOT, 'plugins/core-fills');
+  await buildPluginSources(dir);
+  const text = buildPluginPack(dir);
+  const out = join(ROOT, 'plugins/core/dist', `${JSON.parse(text).id}.kzp`);
+  mkdirSync(join(ROOT, 'plugins/core/dist'), { recursive: true });
+  writeFileSync(out, text);
+  return `${out} (${(text.length / 1024).toFixed(0)} KB)`;
 }

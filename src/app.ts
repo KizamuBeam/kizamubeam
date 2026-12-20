@@ -11,7 +11,8 @@ import { setContextSource, setPluginSpawn, setResourceSource } from './plugins/g
 import { editorContext } from './plugins/context';
 import type { PluginManifest } from './plugins/manifest';
 import { useCoreGenerators } from './plugins/core';
-import { CORE_PACK_TEXT } from './plugins/corePack';
+import { CORE_FILLS_TEXT, CORE_PACK_TEXT } from './plugins/corePack';
+import { useCoreFills, useFillPatterns } from './plugins/fills';
 import { initPluginNet } from './plugins/netUi';
 import { meshData } from './model3d/store';
 import { imageResource } from './plugins/imageResource';
@@ -23,6 +24,9 @@ canvas.tabIndex = 0;
 const spawn = (m: PluginManifest) => workerProcess(m.runtime, m.code, m.host ?? []);
 setPluginSpawn(spawn);
 useCoreGenerators(CORE_PACK_TEXT);
+// Fill patterns for effect fills (#639): the built-in ones, and jobs compute effect fills through them
+useCoreFills(CORE_FILLS_TEXT);
+useFillPatterns();
 // Schriftgruppen laden und am Dokument anwenden, bevor Editor und UI entstehen
 initTypographyDom();
 const editor = new Editor(canvas);

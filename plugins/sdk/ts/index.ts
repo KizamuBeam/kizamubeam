@@ -685,3 +685,33 @@ export function random(seed: number): () => number {
 }
 
 export { strokeText, textWidth, hasGlyph, type TextOptions } from './font';
+
+/**
+ * What a fill pattern gets (#639): the areas of one fill operation as islands (an outline and its holes, each a
+ * closed polygon [x0, y0, x1, y1, …] in mm, holes by even-odd), the line interval in mm and a seed for random
+ * patterns. The same input must give the same paths.
+ */
+export interface FillInput<P extends Params = Params> {
+  params: P;
+  areas: number[][][];
+  interval: number;
+  seed: number;
+}
+/** A laser path: points [x0, y0, x1, y1, …] in mm, optional power weight 0 … 1 per point (1 = full power) */
+export interface FillPath {
+  pts: number[];
+  w?: number[];
+}
+/** Paths may run over the edge of the areas: the app clips them to the areas and orders them */
+export interface FillResult {
+  paths?: FillPath[];
+  issues?: Issue[];
+  info?: [Text, Text][];
+}
+export interface Fill<P extends Params = Params> {
+  apply(input: FillInput<P>): FillResult;
+}
+/** Register a fill pattern's functions with the app */
+export function defineFill<P extends Params = Params>(fill: Fill<P>) {
+  (globalThis as unknown as { plugin: Fill<P> }).plugin = fill;
+}
