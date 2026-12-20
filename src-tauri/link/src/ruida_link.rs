@@ -594,6 +594,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
                     }
                 }
             }
+            Cmd::DriverJob(_) => self.events.done(false, "Treiber-Plugin-Daten passen nicht zu Ruida"),
             Cmd::RuidaJob(raw) => {
                 let file_magic = ruida::magic_for_file(&raw);
                 let plain = unswizzle(&raw, file_magic);
