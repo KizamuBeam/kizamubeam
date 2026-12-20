@@ -55,7 +55,8 @@ Some plugins need data from the internet, for example the street map, which look
 
 A driver plugin adds support for a laser controller that KizamuBeam doesn't know yet. After installing it, open
 **Device Settings**, choose the firmware **Driver plugin** and pick the driver. Enter the serial port and baud rate,
-or the network address and port; the driver usually fills in the right values.
+or the network address and port; the driver usually fills in the right values. Some drivers add settings of
+their own below, such as the machine origin of a Ruida controller.
 
 KizamuBeam keeps control of the safety parts: Stop always sends a fixed sequence from the driver's description,
 even when the driver hangs, every job is checked against the work area, and test fire isn't offered. A driver

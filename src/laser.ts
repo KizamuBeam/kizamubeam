@@ -24,7 +24,7 @@ import { loadCutSelectedDefault, loadJobOriginDefault } from './editor/document'
 import { openCheck } from './checkPanel';
 import { presetList } from './packs';
 import { laserTypeLabel, presetPicker } from './packsDialog';
-import { dec, locale, t, tBackend, tn } from './i18n';
+import { dec, lang, locale, t, tBackend, tn } from './i18n';
 import { getTypography, groupFactor, onTypographyChange, resolveTypography } from './uiTypography';
 import { isNightly } from './updates';
 import { version as APP_VERSION } from '../package.json';
@@ -42,6 +42,7 @@ import { fireControls, fireSettings, installFireOverlay } from './fireUi';
 import { macroRow, macroRunning, macroSettings, onMacroChange } from './macroUi';
 import { confirmAsync } from './confirmDialog';
 import { getPluginDriver, pluginDrivers } from './plugins/registry';
+import { driverSettingValues, pluginText } from './plugins/manifest';
 import { fwLabel } from './gcode';
 
 const store = loadDevices();
@@ -1549,8 +1550,9 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
         const tr = getPluginDriver(d.driver)?.manifest.driver?.transport;
         if (tr?.baud) ((d.baud = tr.baud), (baudIn.value = String(tr.baud)));
         if (tr?.port) ((d.tcpPort = tr.port), (portIn2.value = String(tr.port)));
-        // A different driver is a different program: its unlock doesn't carry over
+        // A different driver is a different program: its unlock and settings don't carry over
         d.driverLaser = undefined;
+        d.driverSettings = undefined;
         syncDriver();
       },
     },
@@ -1582,13 +1584,38 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
       },
     }) as HTMLInputElement;
     const state = h('div', { class: 'note wide' });
-    rows.push(drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, laserLab2, laserBox, state);
-    driverEls.push(drvHead, drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, laserLab2, laserBox, state);
+    // The driver's own device settings (manifest driver.settings), rebuilt when the driver changes
+    const settingsBox = h('div', { class: 'wide', style: 'display:grid;grid-template-columns:max-content 1fr;gap:6px 10px;align-items:center' });
+    const buildSettings = () => {
+      settingsBox.replaceChildren();
+      const m = getPluginDriver(d.driver)?.manifest;
+      const spec = m?.driver?.settings ?? [];
+      if (!m || !spec.length) return;
+      const vals = driverSettingValues(spec, d.driverSettings);
+      const txt = (key: string) => pluginText(m.texts, lang, key) ?? key;
+      const set = (key: string, v: number | string | boolean) => (d.driverSettings = { ...driverSettingValues(spec, d.driverSettings), [key]: v });
+      for (const p of spec) {
+        let el: HTMLElement;
+        if (p.type === 'bool') el = h('input', { type: 'checkbox', checked: vals[p.key] === true, onchange: (e: Event) => set(p.key, (e.target as HTMLInputElement).checked) });
+        else if (p.type === 'enum')
+          el = h('select', { onchange: (e: Event) => set(p.key, (e.target as HTMLSelectElement).value) }, ...p.options.map(([k, label]) => h('option', { value: k, selected: vals[p.key] === k }, txt(label))));
+        else if ('min' in p) {
+          const lo = p.min, hi = p.max;
+          el = numInput('', (v) => v >= lo && v <= hi && set(p.key, p.type === 'int' ? Math.round(v) : v));
+          (el as HTMLInputElement).value = String(vals[p.key]);
+        } else continue;
+        settingsBox.append(h('label', {}, txt(p.label)), el);
+      }
+    };
+    rows.push(drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, settingsBox, laserLab2, laserBox, state);
+    driverEls.push(drvHead, drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, settingsBox, laserLab2, laserBox, state);
     return () => {
       const plugin = d.fw === 'plugin';
       const drv = getPluginDriver(d.driver);
       for (const el of driverEls) el.hidden = !plugin;
       if (!plugin) return;
+      buildSettings();
+      settingsBox.hidden = !settingsBox.childElementCount;
       const verified = drv?.verified ?? false;
       laserLab2.hidden = laserBox.hidden = !drv || verified;
       state.textContent = !drivers.length

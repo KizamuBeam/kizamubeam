@@ -92,7 +92,7 @@ await test('job input: moves, layers in 0 … 1 and the work area', () => {
   mv.push(20, 20, 900, 0.25, 2, MOVE_CUT);
   const layer = (i: number) => ({ ...defaultLayer(i), name: `L${i}`, speed: 1200, power: 50, minPower: 10, passes: 2, air: true });
   const inp = driverJobInput(mv, d, 'job', layer);
-  assert.deepEqual(inp.moves.x, [10, 20.123, 20]);
+  assert.deepEqual(inp.moves.x, [10, 20.12345, 20]);
   assert.deepEqual(inp.moves.s, [0, 0.5, 0.25]);
   assert.deepEqual(inp.moves.f, [0, 1200, 900]);
   assert.deepEqual(inp.layers.map((l) => [l.index, l.name, l.power, l.minPower, l.passes, l.air]), [[0, 'L0', 0.5, 0.1, 2, true], [2, 'L2', 0.5, 0.1, 2, true]]);
@@ -122,6 +122,123 @@ await test('device presets keep a valid driver id and never the laser unlock', (
   assert.equal(dev.driverLaser, undefined);
   const bad = P.sanitizeDevice({ name: 'TL', fw: 'plugin', bedW: 400, bedH: 300, driver: '../evil' }, 'x') as unknown as Record<string, unknown>;
   assert.equal((bad.preset as Record<string, unknown>).driver, undefined);
+});
+
+// ---------- Reference driver: Ruida (plugins/ruida-driver) ----------
+
+// Built by the npm script: node scripts/plugin-pack.mjs --build plugins/ruida-driver
+const ruidaPack = P.parsePack(readFileSync(new URL('../plugins/ruida-driver/dist/org.kizamubeam.ruida-driver.kzp', import.meta.url), 'utf8'));
+const ruida = ruidaPack.plugins[0];
+const { createEngine, unwrap } = await import('../src/plugins/engine');
+const { buildJob, newDevice: newDev } = await import('../src/gcode');
+const { writeRuida, ruidaParamsForJob, swizzle, unswizzle, magicByte, checkedPayload } = await import('../src/ruida');
+const { loadDoc } = await import('../src/model');
+const hexOf = (b: Uint8Array) => Buffer.from(b).toString('hex');
+
+await test('Ruida reference driver: manifest, settings and plugin:check', async () => {
+  assert.equal(ruida.type, 'driver');
+  assert.deepEqual(ruida.driver?.settings?.map((x) => x.key), ['origin', 'magic', 'laser']);
+  assert.equal(ruida.driver?.transport.localPort, 40200);
+  const rep = await checkPlugin(ruida);
+  assert.deepEqual(rep.errors, []);
+});
+
+await test('Ruida reference driver writes the same job bytes as the built-in Ruida output', async () => {
+  const objs = [
+    { id: 1, m: [1, 0, 0, 1, 100, 50], layer: 2, shape: { kind: 'rect', w: 80, h: 40, r: 3 } },
+    { id: 2, m: [1, 0, 0, 1, 300, 200], layer: 0, shape: { kind: 'ellipse', rx: 25, ry: 15 } },
+    { id: 3, m: [1, 0, 0, 1, 20, 300], layer: 5, shape: { kind: 'rect', w: 500, h: 60, r: 0 } },
+  ];
+  const doc = loadDoc({ bed: { w: 600, h: 400 }, objs, layers: {} });
+  const layerFn = (i: number) => ({
+    ...defaultLayer(i),
+    ...(i === 0 ? { speed: 6000, power: 30.07, minPower: 7 } : i === 2 ? { speed: 1234.5, power: 65, minPower: 20, air: true } : { speed: 900, power: 100, minPower: 0, passes: 2 }),
+  });
+  const engine = await createEngine(ruida.runtime, ruida.code);
+  let cases = 0;
+  try {
+    const variants: [string, string, string, 'absolute' | 'current', boolean][] = [
+      ['top-right', '88', '1', 'absolute', true],
+      ['top-left', '11', '2', 'absolute', false],
+      ['bottom-left', '38', 'both', 'current', true],
+      ['bottom-right', '88', '1', 'current', false],
+    ];
+    for (const [origin, magic, laser, startFrom, returnHome] of variants) {
+      const common = { bedW: 600, bedH: 400, startFrom, returnHome, optInnerFirst: false, optTravel: false, optGroup: false };
+      const devR = newDev({ fw: 'ruida', ruidaOrigin: origin as never, ruidaMagic: magic as never, ruidaLaser: laser as never, ...common });
+      const job = await buildJob({ doc, layer: layerFn, imgLayer: (await import('../src/model')).defaultImageLayer, device: devR, only: null, position: null, forPreview: false });
+      assert.ok(job.moves.n > 100, 'a job with fills and long moves');
+      const want = writeRuida(job.moves, ruidaParamsForJob(job, devR, layerFn));
+      const devP = newDev({ fw: 'plugin', driver: ruida.id, ...common });
+      const input = driverJobInput(job.moves, devP, 'test', layerFn);
+      const device = (transport: string) => ({ name: 'Ruida', bedW: 600, bedH: 400, baud: 115200, laser: null, transport, settings: { origin, magic, laser } });
+      for (const transport of ['file', 'serial']) {
+        const out = unwrap(engine.call('encodeJob', JSON.stringify({ ...input, device: device(transport) }), 20000)) as { data: string };
+        assert.equal(out.data, hexOf(want), `${transport} ${origin} ${magic} ${laser} ${startFrom}`);
+        cases++;
+      }
+      // UDP: packets with a checksum, cut between commands, at most 1000 bytes of payload each
+      const udp = unwrap(engine.call('encodeJob', JSON.stringify({ ...input, device: device('udp') }), 20000)) as { packets: string[] };
+      assert.ok(udp.packets.length > 1, 'the job takes several packets');
+      const payloads = udp.packets.map((x) => {
+        const pkt = new Uint8Array(Buffer.from(x, 'hex'));
+        const body = checkedPayload(pkt);
+        assert.ok(body && body.length <= 1000, 'checksum and size');
+        assert.ok(unswizzle(body!, magicByte(magic as never))[0] >= 0x80, 'a packet starts with a command');
+        return body!;
+      });
+      assert.equal(hexOf(new Uint8Array(payloads.flatMap((b) => [...b]))), hexOf(want));
+      cases++;
+      assert.ok(input.layers.filter((l) => l.index >= 0).length >= 3, 'three layers');
+    }
+  } finally {
+    engine.dispose();
+  }
+  assert.equal(cases, 12);
+});
+
+await test('Ruida reference driver: live commands, session and status replies', async () => {
+  const engine = await createEngine(ruida.runtime, ruida.code);
+  const call = (fn: string, v: unknown) => unwrap(engine.call(fn, JSON.stringify(v), 2000)) as Record<string, unknown>;
+  const m = 0x88;
+  const sw = (bytes: number[]) => hexOf(swizzle(new Uint8Array(bytes), m));
+  try {
+    // USB: scrambled bytes, no acknowledgement, stop = scrambled D8 01
+    const usb = call('encodeCommand', { cmd: 'connect', device: { name: 'R', bedW: 600, bedH: 400, baud: 115200, transport: 'serial', settings: { origin: 'top-right', magic: '88', laser: '1' } } });
+    assert.deepEqual(usb.session, { stop: sw([0xd8, 0x01]), ack: null, nak: null });
+    assert.equal((usb.steps as { send: string }[])[0].send, sw([0xda, 0x00, 0x05, 0x7e]));
+    const reply = (addr: number, v: number[]) => sw([0xda, 0x01, (addr >> 7) & 0x7f, addr & 0x7f, ...v]);
+    const enc35 = (v: number) => [(v >>> 28) & 0x7f, (v >>> 21) & 0x7f, (v >>> 14) & 0x7f, (v >>> 7) & 0x7f, v & 0x7f];
+    assert.deepEqual(call('decode', { cmd: 'connect', rx: '', rxs: [reply(0x02fe, enc35(0x6500_6500))] }), { ok: true, message: 'Ruida RDC6442G' });
+    assert.equal(call('decode', { cmd: 'connect', rx: '', rxs: [''] }).ok, false);
+    // Move 100,50 with origin top-right on a 600 × 400 bed: Ruida 500,350 at 50 mm/s
+    const mv = call('encodeCommand', { cmd: 'move', x: 100, y: 50, feed: 3000 });
+    assert.equal(mv.send, sw([0xc9, 0x02, ...enc35(50000), 0xd9, 0x10, 0x00, ...enc35(500000), ...enc35(350000)]));
+    assert.equal(mv.replyBytes, undefined);
+    // Status: three reads; the head at Ruida 500,350 is 100,50 in the app; bit 0 = job running
+    const st = call('encodeCommand', { cmd: 'status' });
+    assert.equal((st.steps as unknown[]).length, 3);
+    const d = call('decode', { cmd: 'status', rx: '', rxs: [reply(0x0200, enc35(1)), reply(0x0221, enc35(500000)), reply(0x0231, enc35(350000))] });
+    assert.deepEqual(d, { state: 'Run', pos: [100, 50] });
+    assert.equal(call('decode', { cmd: 'status', rx: '', rxs: ['', '', ''] }), null);
+    // UDP: packets with a checksum, acknowledged; the acknowledgement byte comes before the reply
+    const udp = call('encodeCommand', { cmd: 'connect', device: { name: 'R', bedW: 600, bedH: 400, baud: 115200, transport: 'udp', settings: { origin: 'top-right', magic: '88', laser: '1' } } });
+    const ack = hexOf(swizzle(new Uint8Array([0xcc]), m));
+    assert.deepEqual(udp.session, { stop: hexOf(checkedPayloadPacket([0xd8, 0x01])), ack, nak: hexOf(swizzle(new Uint8Array([0xcf]), m)) });
+    const pkt = (bytes: number[]) => hexOf(checkedPayloadPacket(bytes));
+    const home = call('encodeCommand', { cmd: 'home' });
+    assert.deepEqual(home, { send: pkt([0xd8, 0x2a]), replyBytes: 1, replyMs: 4000 });
+    const d2 = call('decode', { cmd: 'status', rx: '', rxs: [ack + pkt([0xda, 0x01, 0x04, 0x00, ...enc35(0)]), ack + pkt([0xda, 0x01, 0x04, 0x21, ...enc35(10000)]), ack + pkt([0xda, 0x01, 0x04, 0x31, ...enc35(20000)])] });
+    assert.deepEqual(d2, { state: 'Idle', pos: [590, 380] });
+  } finally {
+    engine.dispose();
+  }
+  function checkedPayloadPacket(bytes: number[]) {
+    const data = swizzle(new Uint8Array(bytes), m);
+    let sum = 0;
+    for (const b of data) sum = (sum + b) & 0xffff;
+    return new Uint8Array([(sum >> 8) & 0xff, sum & 0xff, ...data]);
+  }
 });
 
 if (failed) {

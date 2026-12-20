@@ -188,6 +188,16 @@ pub async fn machine_connect(
             device: d.device,
         };
         let offers = |k: driver::TransportKind| manifest.transport.kinds.contains(&k);
+        // The driver learns how it is reached (e.g. Ruida: packets with a checksum only over UDP)
+        let via = match kind.as_str() {
+            "serial" => "serial",
+            "tcp" if offers(driver::TransportKind::Tcp) => "tcp",
+            _ => "udp",
+        };
+        let mut cfg = cfg;
+        if let serde_json::Value::Object(m) = &mut cfg.device {
+            m.insert("transport".into(), via.into());
+        }
         match kind.as_str() {
             "serial" if offers(driver::TransportKind::Serial) => {
                 if port.trim().is_empty() {
@@ -212,7 +222,7 @@ pub async fn machine_connect(
                 std::thread::spawn(move || s.run(rx));
             }
             "tcp" if offers(driver::TransportKind::Udp) => {
-                let tr = driver::UdpTransport::connect(host.trim(), tcp_port)?;
+                let tr = driver::UdpTransport::connect(host.trim(), tcp_port, manifest.transport.local_port)?;
                 let s = driver::DriverStreamer::connect(rt, manifest, tr, events, busy, cfg)?;
                 std::thread::spawn(move || s.run(rx));
             }
@@ -363,11 +373,15 @@ pub async fn driver_encode(driver: DriverArgs, input: String, bed_w: f64, bed_h:
         let cfg = driver::DriverConfig { bed_w, bed_h, laser_enabled: true, device: driver.device.clone() };
         driver::check_job(&job, &cfg)?;
         if let serde_json::Value::Object(m) = &mut job {
-            m.insert("device".into(), driver.device.clone());
+            let mut device = driver.device.clone();
+            if let serde_json::Value::Object(d) = &mut device {
+                d.insert("transport".into(), "file".into());
+            }
+            m.insert("device".into(), device);
         }
         let out = rt.call("encodeJob", &job).map_err(|e| format!("Treiber-Fehler: {e}"))?;
-        let hex = out.get("data").and_then(|v| v.as_str()).ok_or("Treiber-Fehler: data fehlt")?;
-        let bytes = driver::manifest::parse_hex(hex).filter(|b| !b.is_empty()).ok_or("Treiber-Fehler: data ist kein Hex")?;
+        // The app passes device.transport "file": a driver answers with the file's bytes (packets are joined)
+        let bytes: Vec<u8> = driver::job_parts(&out, usize::MAX).map_err(|e| format!("Treiber-Fehler: {e}"))?.concat();
         Ok(tauri::ipc::Response::new(bytes))
     })
     .await

@@ -94,13 +94,36 @@ export type DriverCapability = (typeof DRIVER_CAPABILITIES)[number];
 
 export interface DriverSection {
   api: number;
-  transport: { kinds: (typeof DRIVER_TRANSPORTS)[number][]; baud?: number; port?: number };
+  transport: { kinds: (typeof DRIVER_TRANSPORTS)[number][]; baud?: number; port?: number; localPort?: number };
   framing?: { chunkBytes?: number; ack?: string; nak?: string; ackTimeoutMs?: number; retries?: number };
   pollMs?: number;
   stopSequence: string;
   capabilities: DriverCapability[];
   file?: { ext: string; label: string };
+  /** Device settings shown in the device dialog (number, length, int, enum, bool); labels are text keys */
+  settings?: ParamSpec[];
 }
+
+/**
+ * Values of a driver's device settings: the stored value where it fits the setting (numbers clamped to min … max,
+ * enum values among the options), otherwise the default
+ */
+export function driverSettingValues(spec: readonly ParamSpec[] | undefined, stored: Record<string, unknown> | undefined): Record<string, number | string | boolean> {
+  const out: Record<string, number | string | boolean> = {};
+  for (const p of spec ?? []) {
+    const v = stored?.[p.key];
+    if (p.type === 'bool') out[p.key] = typeof v === 'boolean' ? v : p.def;
+    else if (p.type === 'enum') out[p.key] = typeof v === 'string' && p.options.some(([k]) => k === v) ? v : p.def;
+    else if ('min' in p) {
+      const n = typeof v === 'number' && Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
+      out[p.key] = p.type === 'int' ? Math.round(n) : n;
+    }
+  }
+  return out;
+}
+
+/** Most device settings a driver may declare (as in Rust) */
+export const MAX_DRIVER_SETTINGS = 20;
 
 const HEX_BYTES = /^(?:[0-9a-fA-F]{2})+$/;
 
@@ -110,19 +133,19 @@ function driverSection(v: unknown): DriverSection {
     throw new ManifestError(t('ungültige Angabe „{key}“', { key: `driver.${key}` }));
   };
   if (!isObj(v)) return bad('');
-  const known = ['api', 'transport', 'framing', 'pollMs', 'stopSequence', 'capabilities', 'file'];
+  const known = ['api', 'transport', 'framing', 'pollMs', 'stopSequence', 'capabilities', 'file', 'settings'];
   for (const k of Object.keys(v)) if (!known.includes(k)) bad(k);
   if (!isNum(v.api) || !Number.isInteger(v.api) || v.api < 1) bad('api');
   if ((v.api as number) > DRIVER_API) throw new ManifestError(t('braucht eine neuere Version von KizamuBeam'));
   const tr = v.transport;
   if (!isObj(tr) || !Array.isArray(tr.kinds) || !tr.kinds.length || !tr.kinds.every((k) => (DRIVER_TRANSPORTS as readonly unknown[]).includes(k))) bad('transport');
   const trx = tr as Record<string, unknown>;
-  for (const k of Object.keys(trx)) if (!['kinds', 'baud', 'port'].includes(k)) bad(`transport.${k}`);
+  for (const k of Object.keys(trx)) if (!['kinds', 'baud', 'port', 'localPort'].includes(k)) bad(`transport.${k}`);
   if (trx.baud !== undefined && (!isNum(trx.baud) || !Number.isInteger(trx.baud) || trx.baud < 300 || trx.baud > 4_000_000)) bad('transport.baud');
-  if (trx.port !== undefined && (!isNum(trx.port) || !Number.isInteger(trx.port) || trx.port < 1 || trx.port > 65535)) bad('transport.port');
+  for (const k of ['port', 'localPort']) if (trx[k] !== undefined && (!isNum(trx[k]) || !Number.isInteger(trx[k]) || (trx[k] as number) < 1 || (trx[k] as number) > 65535)) bad(`transport.${k}`);
   const out: DriverSection = {
     api: v.api as number,
-    transport: { kinds: [...new Set(trx.kinds as DriverSection['transport']['kinds'])], ...(trx.baud !== undefined ? { baud: trx.baud as number } : {}), ...(trx.port !== undefined ? { port: trx.port as number } : {}) },
+    transport: { kinds: [...new Set(trx.kinds as DriverSection['transport']['kinds'])], ...(trx.baud !== undefined ? { baud: trx.baud as number } : {}), ...(trx.port !== undefined ? { port: trx.port as number } : {}), ...(trx.localPort !== undefined ? { localPort: trx.localPort as number } : {}) },
     stopSequence: '',
     capabilities: [],
   };
@@ -150,6 +173,13 @@ function driverSection(v: unknown): DriverSection {
     const f = v.file;
     if (!isObj(f) || typeof f.ext !== 'string' || !/^[a-zA-Z0-9]{1,8}$/.test(f.ext) || typeof f.label !== 'string' || !f.label || f.label.length > 60 || Object.keys(f).some((k) => k !== 'ext' && k !== 'label')) bad('file');
     out.file = { ext: (f as { ext: string }).ext.toLowerCase(), label: (f as { label: string }).label };
+  }
+  if (v.settings !== undefined) {
+    if (!Array.isArray(v.settings) || v.settings.length > MAX_DRIVER_SETTINGS) bad('settings');
+    const list = (v.settings as unknown[]).map((p, i) => param(p, i));
+    if (list.some((p) => p.type === 'text' || p.type === 'data' || p.type === 'angle' || p.showIf)) bad('settings');
+    if (new Set(list.map((p) => p.key)).size !== list.length) bad('settings');
+    out.settings = list;
   }
   return out;
 }
