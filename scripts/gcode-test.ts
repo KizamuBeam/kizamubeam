@@ -2150,6 +2150,21 @@ await test('Lead: negativer Winkel spiegelt auf die Materialseite', () => {
   }
 });
 
+await test('Ruida: Weg zum Rahmenstart mit dem Eilgang des Geräts statt fester 100 mm/s (#631)', () => {
+  const d = { ...newDevice({ fw: 'ruida' }), rapid: 18000, frameSpeed: 9000 };
+  const job = { ...jobOf(new Moves(0, 0)), bounds: { x0: 10, y0: 10, x1: 20, y1: 20 } };
+  const g = frameGCode(job, d, false)!.lines;
+  const first = g.find((l) => l.startsWith('G0 X'))!;
+  assert.ok(first.endsWith(' F18000'), first);
+  assert.ok(g.some((l) => l.startsWith('G1 ') && l.includes('F9000')), g.join('\n'));
+  // Kein Eilgang bekannt: ohne F, der Link nimmt dann seinen Standard
+  const none = frameGCode(job, { ...d, rapid: 0 }, false)!.lines.find((l) => l.startsWith('G0 X'))!;
+  assert.ok(!none.includes('F'), none);
+  // Andere Firmware bleibt unverändert (G0 fährt dort ohnehin im Eilgang)
+  const grbl = frameGCode(job, { ...newDevice({ fw: 'grbl' }), frameSpeed: 9000 }, false)!.lines.find((l) => l.startsWith('G0 X'))!;
+  assert.ok(!grbl.includes('F'), grbl);
+});
+
 await test('Ruida exportiert und schätzt denselben Auftrag trotz Schnittpausen', async () => {
   const doc = loadDoc({ bed: { w: 400, h: 400 }, objs: [{ id: 1, m: [1, 0, 0, 1, 60, 100], layer: 1, shape: { kind: 'rect', w: 20, h: 20, r: 0 } }], layers: {} });
   const device = { ...newDevice({ fw: 'ruida' }), returnHome: false };
