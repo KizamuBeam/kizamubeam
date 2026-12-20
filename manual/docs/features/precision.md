@@ -13,6 +13,8 @@ description: Snap to nodes and grid, use guides, measure, apply relations and dr
 - **Ctrl** while dragging switches snapping off (or on) for the moment.
 - **Alt** while dragging snaps more strongly and shows alignment guides on other objects.
 
+**Tracking points:** rest the pointer on a snap point for about half a second and KizamuBeam remembers it. It is marked with a small square and a cross; up to 7 points are kept, and the oldest drops out. While you draw shapes, lines or sketches or drag nodes, the pointer then snaps to horizontal, vertical and 45° lines through the remembered points, and to the spot where two such lines cross. This lets you continue straight from a chosen midpoint, or line up with two corners at once, without drawing a helper line. In the sketch tool the points stay until you press Esc; in the other tools they end with the shape you are drawing. Switching tools or changing the page forgets them too. With Alt held, the alignment guides on other objects are shown instead.
+
 How close the pointer has to come before it snaps is set under **Edit → Settings → Workspace and snapping → Snap distance (px)**, separately for normal snapping and with Alt.
 
 Circles and arcs are also recognised inside paths, for example holes in a plate or imported DXF circles, so their true centre snaps. **View → Show centers** shows centre crosses always, for the selection only, or not at all.

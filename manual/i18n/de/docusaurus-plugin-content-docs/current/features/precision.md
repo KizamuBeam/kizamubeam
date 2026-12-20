@@ -13,6 +13,8 @@ description: An Knoten und Raster fangen, Hilfslinien nutzen, messen, Beziehunge
 - **Ctrl** beim Ziehen schaltet das Fangen vorübergehend aus (oder ein).
 - **Alt** beim Ziehen fängt stärker und zeigt Ausrichtungshilfen an anderen Objekten.
 
+**Spurpunkte:** Bleibt der Zeiger etwa eine halbe Sekunde auf einem Fangpunkt, merkt sich KizamuBeam ihn. Er wird mit einem kleinen Quadrat und einem Kreuz markiert; bis zu 7 Punkte bleiben, der älteste fällt dann heraus. Beim Zeichnen von Formen, Linien oder Skizzen und beim Ziehen von Knoten fängt der Zeiger danach an waagrechten, senkrechten und 45°-Linien durch die gemerkten Punkte und an der Stelle, wo sich zwei solche Linien kreuzen. So geht es von einem gewählten Mittelpunkt aus gerade weiter, oder du richtest dich an zwei Ecken gleichzeitig aus, ohne eine Hilfslinie zu zeichnen. Im Skizzen-Werkzeug bleiben die Punkte, bis du Esc drückst; in den anderen Werkzeugen enden sie mit der Form, die du gerade zeichnest. Auch ein Werkzeug- oder Seitenwechsel verwirft sie. Mit gedrückter Alt-Taste erscheinen stattdessen die Ausrichtungshilfen an anderen Objekten.
+
 Wie nah der Zeiger kommen muss, bevor er fängt, stellst du unter **Bearbeiten → Einstellungen → Arbeitsfläche und Fangen → Fangdistanz (px)** ein, getrennt für normales Fangen und mit Alt.
 
 Kreise und Bögen werden auch innerhalb von Pfaden erkannt, etwa Löcher in einer Platte oder importierte DXF-Kreise, sodass ihr echter Mittelpunkt fängt. **Ansicht → Mittelpunkte zeigen** zeigt Mittelpunktkreuze immer, nur für die Auswahl oder gar nicht.
