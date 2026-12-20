@@ -5448,6 +5448,8 @@
   "Rahmen und Kontur laufen in einer Schleife, bis man sie erneut anklickt oder stoppt. Jede Runde wird neu berechnet, verschobene Objekte sind also gleich in der nächsten Runde zu sehen.": "Frame and Contour run in a loop until you click them again or stop. Every lap is recomputed, so moved objects show up on the next lap.",
   "Wiederholen höchstens (min)": "Repeat for at most (min)",
   "„Rahmen wiederholen“ endet nach dieser Zeit von selbst": "“Repeat frame” ends by itself after this time",
+  "Nach dem Rahmen zum Start zurückfahren": "Return to start after framing",
+  "Aus: der Kopf bleibt nach dem Rahmen an der ersten Ecke stehen": "Off: the head stays at the first corner after framing",
   "Rahmen wiederholen: Rahmen und Kontur laufen in einer Schleife, bis man sie erneut anklickt oder stoppt": "Repeat frame: Frame and Contour run in a loop until you click them again or stop",
   "Gespeichert: {name}": "Saved: {name}",
   "Speichern unter …": "Save as…",

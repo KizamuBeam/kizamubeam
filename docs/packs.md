@@ -68,6 +68,7 @@ The presets built into KizamuBeam use exactly this format, one file per device i
 | `vendor` | no | Localised manufacturer, e.g. `"Ortur"`; groups the list |
 | `frameSpeed` | no | Speed for framing (mm/min) |
 | `scanOffset` | no | Scanning offset table: `{ "enabled": true, "rows": [{ "speed": 6000, "offset": 0.6 }] }`, speed in mm/min, offset in mm (−20 … 20), at most 50 rows |
+| `frameReturn` | no | `false`: the head stays at the first corner after framing (default: returns to where it was) |
 | `host` | no | Only `localhost` or `127.x.x.x` (a program on the same computer, like the KizamuBeam Virtual Machine); other addresses are dropped |
 | `source` | no | Where the values come from (shown below the list). Please always give one. |
 | `sourceUrl` | no | Link to the source; only `https://` |

@@ -99,6 +99,9 @@ await test('Gerätevorlagen: id, vendor, frameSpeed und nur Loopback-Adressen', 
   assert.equal(d.id, 'acme.l1');
   assert.equal(d.vendor, 'Acme');
   assert.equal(d.preset.frameSpeed, 1500);
+  assert.equal(d.preset.frameReturn, undefined);
+  assert.equal(dev({ frameReturn: false }).preset.frameReturn, false);
+  assert.equal(dev({ frameReturn: 'no' }).preset.frameReturn, undefined);
   assert.equal(d.preset.host, '127.0.0.1');
   // id and vendor never reach the device itself
   assert.equal((d.preset as Record<string, unknown>).vendor, undefined);
