@@ -11,4 +11,4 @@ pub mod streamer;
 
 pub use manifest::{Capability, DriverManifest, TransportKind};
 pub use runtime::{DriverError, DriverRuntime, Limits, Runtime};
-pub use streamer::{check_job, DriverConfig, DriverStreamer, DriverTransport, IoTransport, UdpTransport};
+pub use streamer::{check_job, job_parts, DriverConfig, DriverStreamer, DriverTransport, IoTransport, UdpTransport};

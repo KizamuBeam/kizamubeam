@@ -411,3 +411,139 @@ fn frame_moves_one_corner_at_a_time() {
     assert_eq!(moves.len(), 4);
     assert!(log.has("MPos:10.000,10.000"));
 }
+
+// ---------- contract additions for real protocols (stage 3) ----------
+
+#[test]
+fn connect_session_sets_stop_and_acknowledgement() {
+    // The manifest names no acknowledgement and stop 00ff; the driver's session asks for both
+    let src = JS_DRIVER.replace("case 'connect': return { send: 'a5', replyBytes: 1 };", "case 'connect': return { send: 'a5', replyBytes: 1, session: { stop: 'dead', ack: 'cc' } };");
+    let ctl = FakeCtl::default();
+    ctl.0.lock().unwrap().ack = true;
+    let log = Log::default();
+    let mut s = DriverStreamer::connect(js(&src), manifest(false), ctl.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    // Every chunk was answered with cc and that answer was read (none left over)
+    assert!(ctl.0.lock().unwrap().reply.is_empty());
+    s.handle_cmd(Cmd::Stop, &rx);
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "dead");
+}
+
+#[test]
+fn bad_or_misplaced_sessions_are_refused() {
+    let empty = JS_DRIVER.replace("case 'connect': return { send: 'a5', replyBytes: 1 };", "case 'connect': return { send: 'a5', replyBytes: 1, session: { stop: '' } };");
+    assert!(DriverStreamer::connect(js(&empty), manifest(false), FakeCtl::default(), Log::default(), Arc::new(AtomicBool::new(false)), cfg(false)).is_err());
+    let unknown = JS_DRIVER.replace("case 'connect': return { send: 'a5', replyBytes: 1 };", "case 'connect': return { send: 'a5', replyBytes: 1, session: { laser: true } };");
+    assert!(DriverStreamer::connect(js(&unknown), manifest(false), FakeCtl::default(), Log::default(), Arc::new(AtomicBool::new(false)), cfg(false)).is_err());
+    // A session after connect would change the stop in the middle of a job
+    let late = JS_DRIVER.replace("case 'home': return { send: '12' };", "case 'home': return { send: '12', session: { stop: 'beef' } };");
+    let (mut s, ctl, log) = streamer(&late, false, false);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("$H".into()), &rx);
+    assert!(log.last().contains("session only in the answer to connect"), "{}", log.last());
+    s.handle_cmd(Cmd::Stop, &rx);
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+}
+
+#[test]
+fn status_in_steps_reads_each_reply() {
+    // Two reads; the driver takes the position from the second reply
+    let src = JS_DRIVER
+        .replace("case 'status': return { send: 'b1', replyBytes: 9 };", "case 'status': return { steps: [{ send: 'b1', replyBytes: 9 }, { send: 'b1', replyBytes: 9 }] };")
+        .replace("if (d.rx.length < 18) return {};", "if (d.rxs.length !== 2 || d.rx !== d.rxs.join('')) return { message: 'bad rxs' }; d = { rx: d.rxs[1] };");
+    let (mut s, ctl, log) = streamer(&src, false, false);
+    ctl.0.lock().unwrap().pos = (1_000, 2_000);
+    s.poll();
+    assert_eq!(log.last(), "<Idle|MPos:1.000,2.000,0.000|WPos:1.000,2.000,0.000>");
+    assert_eq!(sent_hex(&ctl).iter().filter(|h| *h == "b1").count(), 2);
+}
+
+#[test]
+fn packets_are_written_whole_and_acknowledged() {
+    let src = JS_DRIVER.replace("return { data: hex(out) };", "return { packets: [hex(out.slice(0, 10)), hex(out.slice(10))] };");
+    let (mut s, ctl, log) = streamer(&src, true, true);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    let c = ctl.0.lock().unwrap();
+    // Not cut into chunkBytes (8): two writes of 10 bytes
+    let parts: Vec<usize> = c.sent.iter().filter(|b| b.first() == Some(&0x20)).map(|b| b.len()).collect();
+    assert_eq!(parts, vec![10, 10]);
+}
+
+#[test]
+fn job_parts_reads_data_or_packets() {
+    assert_eq!(job_parts(&json!({ "data": "0102030405" }), 2).unwrap(), vec![vec![1, 2], vec![3, 4], vec![5]]);
+    assert_eq!(job_parts(&json!({ "packets": ["0102", "03"] }), 1).unwrap(), vec![vec![1, 2], vec![3]]);
+    assert!(job_parts(&json!({ "packets": [] }), 1).is_err());
+    assert!(job_parts(&json!({ "packets": ["zz"] }), 1).is_err());
+    assert!(job_parts(&json!({ "data": "" }), 1).is_err());
+}
+
+#[test]
+fn manifest_accepts_local_port_and_settings() {
+    let m = DriverManifest::from_json(
+        r#"{"api":1,"transport":{"kinds":["udp"],"port":50200,"localPort":40200},"stopSequence":"d209","capabilities":[],
+            "settings":[{"key":"origin","type":"enum","options":["a","b"],"def":"a"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(m.transport.local_port, Some(40200));
+    assert_eq!(m.settings.len(), 1);
+    let many = format!(r#"{{"api":1,"transport":{{"kinds":["udp"]}},"stopSequence":"00","capabilities":[],"settings":[{}]}}"#, vec!["{}"; 21].join(","));
+    assert!(DriverManifest::from_json(&many).is_err());
+}
+
+/// Against the virtual machine (kizamubeam-vm, Ruida mode): runs the Ruida reference driver from
+/// plugins/ruida-driver over UDP. Not in CI; run by hand:
+///   (vm) cargo run -- --headless            # Ruida on UDP 50200
+///   node scripts/plugin-pack.mjs --build plugins/ruida-driver
+///   KZB_VM_RUIDA=127.0.0.1:50200 KZB_RUIDA_DRIVER=plugins/ruida-driver/dist/driver.js \
+///     cargo test -p kizamubeam-link driver::tests::ruida_driver_against_the_vm -- --ignored --nocapture
+#[test]
+#[ignore]
+fn ruida_driver_against_the_vm() {
+    let addr = std::env::var("KZB_VM_RUIDA").expect("KZB_VM_RUIDA=host:port");
+    let path = std::env::var("KZB_RUIDA_DRIVER").expect("KZB_RUIDA_DRIVER=path to driver.js");
+    let code = std::fs::read(&path).unwrap();
+    let (host, port) = addr.rsplit_once(':').unwrap();
+    let manifest = DriverManifest::from_json(
+        r#"{"api":1,"transport":{"kinds":["udp","serial"],"port":50200,"localPort":40200},"framing":{"ackTimeoutMs":4000},
+            "pollMs":250,"stopSequence":"d209","capabilities":["status","jog","move","home","pause","job"]}"#,
+    )
+    .unwrap();
+    let tr = UdpTransport::connect(host, port.parse().unwrap(), None).unwrap();
+    let rt = DriverRuntime::load(Runtime::Js, &code, Limits::default()).unwrap();
+    let log = Log::default();
+    let device = json!({ "name": "VM", "bedW": 600, "bedH": 400, "baud": 0, "transport": "udp",
+        "settings": { "origin": "top-right", "magic": "88", "laser": "1" } });
+    let cfg = DriverConfig { bed_w: 600.0, bed_h: 400.0, laser_enabled: true, device: device.clone() };
+    let mut s = DriverStreamer::connect(rt, manifest, tr, log.clone(), Arc::new(AtomicBool::new(false)), cfg).expect("connect");
+    let (_tx, rx) = channel();
+    assert!(log.has("[Treiber] Ruida"), "card name: {:?}", log.0.lock().unwrap());
+    s.poll();
+    println!("status: {}", log.last());
+    s.handle_cmd(Cmd::Line("G0 X100 Y80 F6000".into()), &rx);
+    s.handle_cmd(Cmd::Frame(["G90", "G0 X50 Y50 F6000", "G0 X150 Y50", "G0 X150 Y120", "G0 X50 Y120"].iter().map(|l| l.to_string()).collect(), 5), &rx);
+    assert_eq!(log.last(), "done true ", "frame: {:?}", log.0.lock().unwrap());
+    assert!(log.has("MPos:50.000,120.000"), "frame corners reached");
+    // A square at 30 % on one layer
+    let j = json!({ "api": 1, "name": "vm", "moves": {
+        "x": [50.0, 90.0, 90.0, 50.0, 50.0], "y": [50.0, 50.0, 90.0, 90.0, 50.0], "s": [0.0, 0.3, 0.3, 0.3, 0.3],
+        "f": [0.0, 1200.0, 1200.0, 1200.0, 1200.0], "layer": [0, 0, 0, 0, 0], "z": [0, 0, 0, 0, 0], "dwell": [0, 0, 0, 0, 0], "dwellS": [0, 0, 0, 0, 0] },
+        "layers": [{ "index": 0, "name": "C00", "color": "#000000", "speed": 1200, "power": 0.3, "minPower": 0.1, "passes": 1, "air": false }],
+        "bed": { "w": 600, "h": 400 }, "start": { "x": 50.0, "y": 120.0 }, "startFrom": "absolute", "returnHome": true });
+    s.handle_cmd(Cmd::DriverJob(j.to_string()), &rx);
+    let lines = log.0.lock().unwrap().clone();
+    assert_eq!(log.last(), "done true ", "job: {lines:?}");
+    assert!(lines.iter().any(|l| l.starts_with("<Run")), "the VM ran the job");
+    println!("{}", lines.join("\n"));
+}
+#[test]
+fn js_source_needs_no_terminator_of_its_own() {
+    // The last byte of the source used to be followed by whatever was in memory; QuickJS reads up to a NUL
+    for src in ["globalThis.plugin = { a() { return { s: '' }; } };", &JS_DRIVER.replace("replyBytes: 1 };", "replyBytes: 1, session: { stop: '' } };")] {
+        assert!(DriverRuntime::load(Runtime::Js, src.as_bytes(), Limits::default()).is_ok());
+    }
+}

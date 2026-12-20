@@ -193,6 +193,12 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   if (r.ruidaLaser === '1' || r.ruidaLaser === '2' || r.ruidaLaser === 'both') p.ruidaLaser = r.ruidaLaser;
   // Driver plugin (#616) by id; the laser unlock (driverLaser) never comes from a file
   if (typeof r.driver === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}$/.test(r.driver)) p.driver = r.driver;
+  // Its device settings: checked against the driver's manifest when used (driverSettingValues)
+  const ds = r.driverSettings;
+  if (p.driver && ds && typeof ds === 'object' && !Array.isArray(ds)) {
+    const ok = Object.entries(ds as Record<string, unknown>).filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k) && (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 80))).slice(0, 20);
+    if (ok.length) p.driverSettings = Object.fromEntries(ok) as Record<string, number | string | boolean>;
+  }
   // Scan-Versatz-Tabelle: Maschinenkalibrierung, Geschwindigkeit in mm/min
   const so = r.scanOffset as Record<string, unknown> | undefined;
   if (so && typeof so === 'object' && Array.isArray(so.rows)) {

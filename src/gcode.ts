@@ -3,7 +3,7 @@
 // Laufzeit schätzen und Rahmenfahrten erzeugen. Alles in Maschinenkoordinaten (mm, Ursprung unten links, y nach oben).
 import ClipperLib from 'clipper-lib';
 import type { EnergySettings } from './energy';
-import { apply, cleanEffect, CutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
+import { apply, cleanEffect, CutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PALETTE, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
 import { bezierPt, segments, shapeSubs } from './geom';
 import { loadFont, textToSubs } from './fonts';
 import { ImageProcessingError, imageRasterGeometry, nativeScanLines, outputGrid, processImage } from './images';
@@ -342,6 +342,8 @@ export interface Device {
    * Never taken from packs or device files: only the device dialog sets it.
    */
   driverLaser?: boolean;
+  /** Values of the driver's device settings (manifest driver.settings), by key */
+  driverSettings?: Record<string, number | string | boolean>;
   /**
    * Scan-Versatz: jede Füll- und Bildzeile wird in ihrer Fahrtrichtung um einen Versatz (mm) verschoben,
    * gegen doppelte Kanten beim bidirektionalen Scannen. Tabelle Geschwindigkeit → Versatz, siehe scanOffsetAt.
@@ -3609,6 +3611,8 @@ export async function prepareGCode(
 export interface DriverJobLayer {
   index: number;
   name: string;
+  /** The layer's colour in the app (#rrggbb), for controllers that store one */
+  color: string;
   /** mm/min */
   speed: number;
   /** 0 … 1 */
@@ -3626,38 +3630,35 @@ export interface DriverJobInput {
   moves: { x: number[]; y: number[]; s: number[]; f: number[]; layer: number[]; z: number[]; dwell: number[]; dwellS: number[] };
   layers: DriverJobLayer[];
   bed: { w: number; h: number };
+  /** Head position when the job was planned (mm, work area), the start for startFrom user/current */
+  start: { x: number; y: number };
+  /** Device setting „Start from“: absolute coordinates, user origin or current position */
+  startFrom: StartFrom;
+  /** Device setting: return to the start when the job is done */
+  returnHome: boolean;
 }
 
-const round = (v: number, k = 1000) => Math.round(v * k) / k;
 
 export function driverJobInput(mv: Moves, d: Device, name: string, layerOf?: (i: number) => Layer): DriverJobInput {
   const n = mv.n;
-  const moves: DriverJobInput['moves'] = { x: [], y: [], s: [], f: [], layer: [], z: [], dwell: [], dwellS: [] };
-  const used = new Set<number>();
-  for (let i = 0; i < n; i++) {
-    moves.x.push(round(mv.x[i]));
-    moves.y.push(round(mv.y[i]));
-    moves.s.push(round(mv.s[i], 10000));
-    moves.f.push(Math.round(mv.f[i]));
-    moves.layer.push(mv.layer[i]);
-    moves.z.push(round(mv.z[i]));
-    moves.dwell.push(round(mv.dwell[i]));
-    moves.dwellS.push(round(mv.dwellS[i], 10000));
-    used.add(mv.layer[i]);
-  }
-  const layers = [...used].sort((a, b) => a - b).map((index): DriverJobLayer => {
+  // Unrounded: the driver gets the same numbers the built-in encoders use (Float32 values stay exact in JSON)
+  const list = <T extends Float64Array | Float32Array | Int16Array>(a: T) => Array.from(a.subarray(0, n) as ArrayLike<number>);
+  const moves: DriverJobInput['moves'] = { x: list(mv.x), y: list(mv.y), s: list(mv.s), f: list(mv.f), layer: list(mv.layer), z: list(mv.z), dwell: list(mv.dwell), dwellS: list(mv.dwellS) };
+  const used = [...new Set(moves.layer)].sort((a, b) => a - b);
+  const layers = used.map((index): DriverJobLayer => {
     const L = layerOf?.(index);
     return {
       index,
       name: L?.name ?? String(index),
+      color: PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length] ?? '#000000',
       speed: L ? L.speed : 0,
-      power: L ? round(L.power / 100, 10000) : 0,
-      minPower: L ? round((L.minPower ?? 0) / 100, 10000) : 0,
+      power: L ? L.power / 100 : 0,
+      minPower: L ? (L.minPower ?? 0) / 100 : 0,
       passes: L?.passes ?? 1,
       air: L?.air ?? false,
     };
   });
-  return { api: 1, name, moves, layers, bed: { w: d.bedW, h: d.bedH } };
+  return { api: 1, name, moves, layers, bed: { w: d.bedW, h: d.bedH }, start: { x: mv.x0, y: mv.y0 }, startFrom: d.startFrom, returnHome: d.returnHome };
 }
 
 /** Bewegungen für den Rust-Kern: u32 n, u32 JSON-Länge, JSON, Auffüllung auf 8 Byte, x, y, t (f64), f, s (f32), layer (i16) */

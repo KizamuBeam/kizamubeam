@@ -56,7 +56,8 @@ Alcuni plugin hanno bisogno di dati da internet, per esempio la mappa stradale, 
 Un plugin driver aggiunge il supporto per un controller laser che KizamuBeam non conosce ancora. Dopo
 l'installazione apri le **Impostazioni dispositivo**, scegli il firmware **Plugin driver** e seleziona il driver.
 Inserisci la porta seriale e il baud rate, oppure l'indirizzo di rete e la porta; di solito il driver propone i
-valori giusti.
+valori giusti. Alcuni driver aggiungono sotto impostazioni proprie, come l'origine macchina di un controller
+Ruida.
 
 La sicurezza resta a KizamuBeam: Stop invia sempre una sequenza fissa presa dalla descrizione del driver, anche se
 il driver si blocca, ogni lavoro viene controllato rispetto all'area di lavoro e lo sparo di prova non è

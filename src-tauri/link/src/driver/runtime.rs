@@ -43,7 +43,8 @@ impl Default for Limits {
             memory_bytes: 256 * 1024 * 1024,
             output_bytes: 64 * 1024 * 1024,
             load_fuel: 5_000_000_000,
-            call_fuel: 500_000_000,
+            // A job's setup (header, layer table, packets) costs a few hundred million in a JavaScript driver
+            call_fuel: 2_000_000_000,
             fuel_per_byte: 200_000,
             max_fuel: 600_000_000_000,
         }
@@ -261,8 +262,12 @@ impl DriverRuntime {
             .map_err(|_| DriverError::BadCode("quickjs: missing kzb_load".into()))?;
         let mut rt = Self::from_instance(store, inst, limits)?;
         rt.store.set_fuel(rt.limits.load_fuel).map_err(|e| DriverError::Crash(e.to_string()))?;
-        let (p, n) = rt.put(src.as_bytes())?;
-        let packed = load.call(&mut rt.store, (p, n)).map_err(map_trap)?;
+        // QuickJS's JS_Eval reads the source as a C string: it needs a NUL after the last byte, which len leaves out
+        let mut z = Vec::with_capacity(src.len() + 1);
+        z.extend_from_slice(src.as_bytes());
+        z.push(0);
+        let (p, n) = rt.put(&z)?;
+        let packed = load.call(&mut rt.store, (p, n - 1)).map_err(map_trap)?;
         let out = rt.take(packed)?;
         match unwrap(&out) {
             Ok(_) => Ok(rt),

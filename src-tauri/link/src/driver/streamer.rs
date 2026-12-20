@@ -2,14 +2,15 @@
 //! streamers and reports through `stream::Events`, so the app treats a plugin driver like any firmware.
 //!
 //! The host keeps everything that makes a laser safe; the plugin only translates:
-//! - Stop writes the manifest's stop sequence straight to the port and never calls the plugin, so it works
-//!   when the driver hangs, crashed or ran out of fuel.
+//! - Stop writes the stop sequence straight to the port and never calls the plugin, so it works when the
+//!   driver hangs, crashed or ran out of fuel. The sequence comes from the manifest, or from the driver's
+//!   answer to `connect` (kept for the whole connection).
 //! - Every job is checked against the work area before the plugin sees it, and refused while the device is
 //!   in laser-off mode (unsigned drivers until the user unlocks them per device).
 //! - Live lines that would fire the laser (S > 0) and test fire are refused outright.
 //! - A driver error during a job sends the stop sequence and ends the job.
 
-use super::manifest::{parse_hex, to_hex, Capability, DriverManifest};
+use super::manifest::{parse_hex, to_hex, Capability, DriverManifest, Session};
 use super::runtime::{DriverError, DriverRuntime};
 use crate::stream::{Cmd, Events};
 use kizamubeam_core::ruida::{parse_feed, parse_jog_or_move};
@@ -73,8 +74,12 @@ impl<P: Read + Write + Send> DriverTransport for IoTransport<P> {
 pub struct UdpTransport(pub UdpSocket);
 
 impl UdpTransport {
-    pub fn connect(host: &str, port: u16) -> Result<Self, String> {
-        let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+    /// `local_port`: receive on this port (falls back to any port when it is taken)
+    pub fn connect(host: &str, port: u16, local_port: Option<u16>) -> Result<Self, String> {
+        let sock = match local_port.map(|p| UdpSocket::bind(("0.0.0.0", p))) {
+            Some(Ok(s)) => s,
+            _ => UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?,
+        };
         sock.connect((host, port)).map_err(|e| e.to_string())?;
         sock.set_read_timeout(Some(Duration::from_millis(20))).map_err(|e| e.to_string())?;
         Ok(UdpTransport(sock))
@@ -111,12 +116,22 @@ pub struct DriverConfig {
     pub device: Value,
 }
 
-/// A command the driver encoded: bytes to write and how to read the reply
-struct Encoded {
+/// One write of an encoded command and how to read its reply
+struct Step {
     send: Vec<u8>,
     reply_bytes: usize,
     reply_wait: Duration,
 }
+
+/// A command the driver encoded: one step (`send`) or several (`steps`), e.g. three memory reads for a status
+struct Encoded {
+    steps: Vec<Step>,
+    multi: bool,
+    session: Option<Value>,
+}
+
+/// Most steps one command may have
+const MAX_STEPS: usize = 16;
 
 enum End {
     Stopped,
@@ -134,6 +149,10 @@ pub struct DriverStreamer<T: DriverTransport, E: Events> {
     state: String,
     mpos: Option<[f64; 2]>,
     poll_errors: u32,
+    /// Stop sequence and acknowledgement bytes of this connection (manifest, or the driver's `session`)
+    stop_bytes: Vec<u8>,
+    ack: Option<u8>,
+    nak: Option<u8>,
 }
 
 fn hex_field(v: &Value, key: &str) -> Result<Vec<u8>, String> {
@@ -192,7 +211,8 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     /// accept the reply in `decode`.
     pub fn connect(rt: DriverRuntime, manifest: DriverManifest, port: T, events: E, busy: Arc<AtomicBool>, cfg: DriverConfig) -> Result<Self, String> {
         manifest.validate()?;
-        let mut s = DriverStreamer { rt, manifest, port, events, busy, cfg, state: "Idle".into(), mpos: None, poll_errors: 0 };
+        let (stop_bytes, ack, nak) = (manifest.stop_bytes(), manifest.ack_byte(), manifest.nak_byte());
+        let mut s = DriverStreamer { rt, manifest, port, events, busy, cfg, state: "Idle".into(), mpos: None, poll_errors: 0, stop_bytes, ack, nak };
         let device = s.cfg.device.clone();
         match s.command(json!({ "cmd": "connect", "device": device })) {
             Ok(Some(reply)) if reply.get("ok") == Some(&Value::Bool(false)) => {
@@ -236,7 +256,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
 
     /// Host-owned stop: manifest bytes, no plugin call
     fn stop(&mut self) {
-        let bytes = self.manifest.stop_bytes();
+        let bytes = self.stop_bytes.clone();
         if let Err(e) = self.port.send(&bytes) {
             self.events.line(&format!("[Treiber] Stopp konnte nicht gesendet werden: {e}"));
         }
@@ -254,14 +274,22 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         if out.is_null() {
             return Ok(None);
         }
-        let send = hex_field(&out, "send").map_err(Self::driver_err_str)?;
-        let reply_bytes = out.get("replyBytes").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-        let reply_ms = out.get("replyMs").and_then(|v| v.as_u64());
-        Ok(Some(Encoded {
-            send,
-            reply_bytes: reply_bytes.min(MAX_REPLY_BYTES),
-            reply_wait: reply_ms.map(Duration::from_millis).unwrap_or(REPLY_WAIT).min(MAX_REPLY_WAIT),
-        }))
+        let step = |v: &Value| -> Result<Step, String> {
+            let send = hex_field(v, "send").map_err(Self::driver_err_str)?;
+            let reply_bytes = v.get("replyBytes").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+            let reply_ms = v.get("replyMs").and_then(|v| v.as_u64());
+            Ok(Step {
+                send,
+                reply_bytes: reply_bytes.min(MAX_REPLY_BYTES),
+                reply_wait: reply_ms.map(Duration::from_millis).unwrap_or(REPLY_WAIT).min(MAX_REPLY_WAIT),
+            })
+        };
+        let (steps, multi) = match out.get("steps") {
+            Some(Value::Array(list)) if !list.is_empty() && list.len() <= MAX_STEPS => (list.iter().map(step).collect::<Result<Vec<_>, _>>()?, true),
+            Some(_) => return Err(Self::driver_err_str(format!("steps: 1 … {MAX_STEPS} entries expected"))),
+            None => (vec![step(&out)?], false),
+        };
+        Ok(Some(Encoded { steps, multi, session: out.get("session").cloned() }))
     }
 
     fn driver_err_str(e: String) -> String {
@@ -272,15 +300,41 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     /// `Ok(None)`: the driver doesn't support the command.
     fn command(&mut self, cmd: Value) -> Result<Option<Value>, String> {
         let Some(enc) = self.encode(&cmd)? else { return Ok(None) };
-        if !enc.send.is_empty() {
-            self.port.send(&enc.send)?;
+        let name = cmd.get("cmd").and_then(|c| c.as_str());
+        if let Some(v) = &enc.session {
+            if name != Some("connect") {
+                return Err(Self::driver_err_str("session only in the answer to connect".into()));
+            }
+            let s = Session::from_value(v).map_err(Self::driver_err_str)?;
+            if let Some(stop) = s.stop {
+                self.stop_bytes = stop;
+            }
+            if let Some(a) = s.ack {
+                self.ack = a;
+            }
+            if let Some(n) = s.nak {
+                self.nak = n;
+            }
         }
-        let wants_reply = enc.reply_bytes > 0 || cmd.get("cmd").and_then(|c| c.as_str()) == Some("status");
-        if !wants_reply {
+        let mut rxs = Vec::with_capacity(enc.steps.len());
+        let mut any_reply = false;
+        for st in &enc.steps {
+            if !st.send.is_empty() {
+                self.port.send(&st.send)?;
+            }
+            // A single-step status always reads (the driver may leave replyBytes out); steps say what they want
+            if st.reply_bytes > 0 || (!enc.multi && name == Some("status")) {
+                any_reply = true;
+                rxs.push(to_hex(&self.port.recv(st.reply_bytes, st.reply_wait)?));
+            } else {
+                rxs.push(String::new());
+            }
+        }
+        if !any_reply {
             return Ok(Some(Value::Null));
         }
-        let rx = self.port.recv(enc.reply_bytes, enc.reply_wait)?;
-        let decoded = self.rt.call("decode", &json!({ "cmd": cmd.get("cmd"), "rx": to_hex(&rx) })).map_err(Self::driver_err)?;
+        let rx: String = rxs.concat();
+        let decoded = self.rt.call("decode", &json!({ "cmd": name, "rx": rx, "rxs": rxs })).map_err(Self::driver_err)?;
         self.apply(&decoded);
         Ok(Some(decoded))
     }
@@ -583,13 +637,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         if let Value::Object(m) = &mut input {
             m.insert("device".into(), self.cfg.device.clone());
         }
-        let data = match self.rt.call("encodeJob", &input) {
-            Ok(out) => match hex_field(&out, "data") {
-                Ok(d) if !d.is_empty() => d,
-                Ok(_) => {
-                    self.events.done(false, "Treiber-Fehler: leerer Job");
-                    return true;
-                }
+        let parts = match self.rt.call("encodeJob", &input) {
+            Ok(out) => match job_parts(&out, self.manifest.framing.chunk_bytes) {
+                Ok(p) => p,
                 Err(e) => {
                     self.events.done(false, &Self::driver_err_str(e));
                     return true;
@@ -602,7 +652,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         };
         self.busy.store(true, Ordering::SeqCst);
         self.state = "Run".into();
-        if let Err(e) = self.send_chunks(&data, rx) {
+        if let Err(e) = self.send_parts(&parts, rx) {
             return self.end(e);
         }
         // The controller runs the job on its own; wait for it like the Ruida streamer does
@@ -617,33 +667,60 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         }
     }
 
-    fn send_chunks(&mut self, data: &[u8], rx: &Receiver<Cmd>) -> Result<(), End> {
-        let chunk = self.manifest.framing.chunk_bytes.max(1);
-        let ack = self.manifest.ack_byte();
-        let nak = self.manifest.nak_byte();
+    /// Writes the job part by part; with an acknowledgement byte, each part waits for it (NAK: again, up to
+    /// `retries`). Other bytes that arrive meanwhile (late status replies) are skipped.
+    fn send_parts(&mut self, parts: &[Vec<u8>], rx: &Receiver<Cmd>) -> Result<(), End> {
+        let (ack, nak) = (self.ack, self.nak);
         let wait = Duration::from_millis(self.manifest.framing.ack_timeout_ms);
-        let total = data.len().div_ceil(chunk);
-        for (i, part) in data.chunks(chunk).enumerate() {
+        let total = parts.len();
+        for (i, part) in parts.iter().enumerate() {
             if let Some(e) = self.interrupted(rx) {
                 return Err(e);
             }
             let mut tries = 0;
-            loop {
+            'part: loop {
                 self.port.send(part).map_err(End::Failed)?;
                 let Some(ack) = ack else { break };
-                let reply = self.port.recv(1, wait).map_err(End::Failed)?;
-                match reply.first() {
-                    Some(&b) if b == ack => break,
-                    Some(&b) if Some(b) == nak && tries < self.manifest.framing.retries => tries += 1,
-                    Some(&b) if Some(b) == nak => return Err(End::Failed("Steuerung lehnt die Daten ab (NAK)".into())),
-                    Some(&b) => return Err(End::Failed(format!("Unerwartete Antwort 0x{b:02x} statt Bestätigung"))),
-                    None => return Err(End::Failed("Keine Bestätigung von der Steuerung".into())),
+                let deadline = Instant::now() + wait;
+                while Instant::now() < deadline {
+                    let reply = self.port.recv(1, deadline.saturating_duration_since(Instant::now())).map_err(End::Failed)?;
+                    if reply.contains(&ack) {
+                        break 'part;
+                    }
+                    if nak.is_some_and(|n| reply.contains(&n)) {
+                        if tries < self.manifest.framing.retries {
+                            tries += 1;
+                            continue 'part;
+                        }
+                        return Err(End::Failed("Steuerung lehnt die Daten ab (NAK)".into()));
+                    }
                 }
+                return Err(End::Failed("Keine Bestätigung von der Steuerung".into()));
             }
             self.events.progress(i + 1, i + 1, total, 0);
         }
         Ok(())
     }
+}
+
+/// The job as written: `packets` (each written whole, e.g. one UDP datagram with its own checksum) or
+/// `data` cut into chunks of `framing.chunkBytes`
+pub fn job_parts(out: &Value, chunk: usize) -> Result<Vec<Vec<u8>>, String> {
+    if let Some(list) = out.get("packets") {
+        let Some(list) = list.as_array().filter(|l| !l.is_empty()) else { return Err("packets: list of hex expected".into()) };
+        return list
+            .iter()
+            .map(|p| match p.as_str().and_then(parse_hex) {
+                Some(b) if !b.is_empty() && b.len() <= 65536 => Ok(b),
+                _ => Err("packets: 1 … 65536 bytes in hex each".into()),
+            })
+            .collect();
+    }
+    let data = hex_field(out, "data")?;
+    if data.is_empty() {
+        return Err("leerer Job".into());
+    }
+    Ok(data.chunks(chunk.max(1)).map(|c| c.to_vec()).collect())
 }
 
 #[cfg(test)]

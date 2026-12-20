@@ -4,16 +4,20 @@ A driver plugin adds a controller the app doesn't know, without new Rust code in
 port, the stop, the bounds checks and the laser lock; the plugin only translates between the app's commands and
 the controller's bytes.
 
-**Status: stage 2 of #616.** The runtime, the manifest and the machine thread live in
+**Status: stage 3 of #616.** The runtime, the manifest and the machine thread live in
 `src-tauri/link/src/driver/`. Installed driver plugins (type `driver` in a `.kzp`, see [plugins.md](plugins.md))
 appear in the device dialog under the firmware **Driver plugin**; the app builds the job input, starts jobs, sends
-live commands and can save a job as the controller's file. A reference driver and SDK templates follow in stage 3.
+live commands and can save a job as the controller's file. The reference driver
+[`plugins/ruida-driver`](../plugins/ruida-driver) speaks Ruida over USB and UDP and writes the same job bytes as
+the built-in Ruida output. Types and helpers for TypeScript drivers: `defineDriver`, `hex`, `fromHex` in
+`plugins/sdk/ts`.
 
 ## In the app
 
 - **Device dialog:** firmware *Driver plugin*, then the driver (all installed `driver` plugins), the baud rate for
   serial and the network port. Choosing a driver fills in the manifest's `transport.baud` and `transport.port`.
-  Over the network the app uses TCP when the driver offers `tcp`, otherwise UDP.
+  Over the network the app uses TCP when the driver offers `tcp`, otherwise UDP. Below them come the driver's own
+  settings (`driver.settings`, e.g. Ruida's origin and magic byte), stored per device in `driverSettings`.
 - **Laser lock:** a driver from the signed catalog may fire. Any other driver runs laser-off (frames, jog, moves,
   status) until the user ticks *Unlock laser* for that device and confirms a warning. The unlock is stored per
   device (`driverLaser`) and never read from a device preset or pack.
@@ -21,9 +25,12 @@ live commands and can save a job as the controller's file. A reference driver an
   lines are skipped with a note, as for Ruida.
 - **Save job as file:** with the capability `job`, *Save* runs `encodeJob` in Rust (work area checked) and writes
   the bytes with the manifest's `file.ext` (default `.bin`).
-- **Device presets** (`.kzp`, device files) may name a driver by plugin id in `driver`.
-- `npm run plugin:check` smoke-tests a driver in the editor's engines: `encodeCommand` for `connect` and every
-  declared capability must return hex or `null`, `encodeJob` must return `{ data: hex }` for a two-point job.
+- **Device presets** (`.kzp`, device files) may name a driver by plugin id in `driver`, and its settings in
+  `driverSettings`.
+- `npm run plugin:check` runs a driver in the editor's engines, once per declared transport: `connect` (and its
+  `session`), every declared capability, `decode` of a status without any reply (must not crash), and a two-point
+  job for every transport and for `file`, as `data` or `packets`. Warnings for a driver without `status` (the app
+  can't see when a job ends) and for a job driver without `file`.
 
 ## Where the code runs
 
@@ -49,8 +56,9 @@ itself without any file descriptor (`runtime.rs`, `link_wasi`).
 
 Every call gets fuel: `callFuel` plus `fuelPerByte` per input byte, at most `maxFuel` (`runtime.rs`, `Limits`).
 Out of fuel is `plugin-timeout`. Linear memory is capped at 256 MB, QuickJS's heap at 64 MB, an answer at 64 MB.
-Rough cost on a desktop: loading a JavaScript driver 10 ms, a live command 2 ms, encoding a 20 000-point job
-in JavaScript under 0.1 s.
+Rough cost on a desktop (release build): loading a JavaScript driver 10 ms, a live command under 1 ms. A job costs
+a few ms plus about 0.1 ms per move in JavaScript, mostly reading the JSON input (the Ruida driver: 5 000 moves
+in 0.5 s). A WebAssembly driver is much faster.
 
 ## Calls
 
@@ -65,20 +73,31 @@ Encodes one live command. Returns `null` when the driver doesn't support it, oth
 `replyBytes` > 0) reads up to `replyBytes` bytes for at most `replyMs` (default 500, max 10000) and passes them
 to `decode`.
 
+A command that needs several exchanges (Ruida reads status, X and Y from three memory addresses) answers
+`{ steps: [{ send, replyBytes?, replyMs? }, …] }` (1 … 16 steps): the host writes and reads them in turn and calls
+`decode` once with every reply.
+
+The answer to `connect` may carry `session: { stop?: "hex", ack?: "hex" | null, nak?: "hex" | null }`: stop and
+acknowledgement bytes for this connection, for protocols where they depend on the device settings or the
+transport (Ruida: scrambled with the magic byte; a checksum and an acknowledgement only over UDP). The host keeps
+them for the whole connection and uses them without calling the driver again; `session` in any other answer is an
+error.
+
 | `cmd` | Fields | Capability |
 | --- | --- | --- |
-| `connect` | `device` (device settings) | always asked once on connect; `null` = no handshake |
+| `connect` | `device`: `{ name, bedW, bedH, baud, laser, transport, settings }`; `transport` is `serial`, `tcp` or `udp` (`file` when encoding a job for saving), `settings` the values of `driver.settings` | always asked once on connect; `null` = no handshake |
 | `status` | | `status` |
 | `jog` | `dx`, `dy` (mm, relative), `feed` (mm/min) | `jog` |
 | `move` | `x`, `y` (mm, absolute, work area: front left = 0,0), `feed` | `move` |
 | `home` | | `home` |
 | `pause`, `resume` | | `pause` |
 
-There is no `stop` and no `fire` command: stop is the manifest's `stopSequence`, test fire isn't offered.
+There is no `stop` and no `fire` command: stop is the manifest's `stopSequence` (or the session's), test fire
+isn't offered. The driver may keep state between calls (the Ruida driver keeps the settings from `connect`).
 
-### `decode({ cmd, rx })`
+### `decode({ cmd, rx, rxs })`
 
-Reads a reply (`rx`, hex) to command `cmd`. Returns any of
+Reads a reply to command `cmd`: `rx` all bytes read (hex), `rxs` the bytes of each step. Returns `null` or any of
 `{ state: "Idle" | "Run" | "Hold" | "Alarm" | "Home", pos: [x, y], message: "text", ok: bool }`.
 State and position become the GRBL-style status line the app already shows; `message` goes to the console;
 `ok: false` to `connect` refuses the connection.
@@ -91,48 +110,63 @@ Encodes a whole laser job. Input (built by `driverJobInput` in `src/gcode.ts`):
 { "api": 1,
   "name": "file name",
   "moves": { "x": [], "y": [], "s": [], "f": [], "layer": [], "z": [], "dwell": [], "dwellS": [] },
-  "layers": [{ "index": 0, "name": "C00", "speed": 1200, "power": 0.5, "minPower": 0.1, "passes": 1, "air": true }],
+  "layers": [{ "index": 0, "name": "C00", "color": "#000000", "speed": 1200, "power": 0.5, "minPower": 0.1, "passes": 1, "air": true }],
   "bed": { "w": 400, "h": 300 },
+  "start": { "x": 0, "y": 0 },
+  "startFrom": "absolute",
+  "returnHome": true,
   "device": {} }
 ```
 
 One entry per move, as in the app's `Moves`: `x`, `y` in mm (work area, front left = 0,0, rotary already applied),
 `s` power 0 … 1, `f` feed mm/min (0 = rapid), `layer` the index into `layers`, `z` the focus offset in mm, `dwell`
-a pause in s before the move with power `dwellS`. Passes are already in the moves; `layers` only lists the
-settings of the layers used, for controllers that store them per layer (power 0 … 1, speed mm/min). `device` is
-`{ name, bedW, bedH, baud, laser }`, added by the host.
+a pause in s before the move with power `dwellS`. The numbers are not rounded: they are the ones the built-in
+encoders use. Passes are already in the moves; `layers` lists the settings of the layers used, for controllers
+that store them per layer (power 0 … 1, speed mm/min, the layer's colour in the app). `start` is where the head
+was when the job was planned, the reference for the device settings `startFrom` (`absolute`, `user`, `current`)
+and `returnHome`. With `user` the built-in Ruida output first moves the head to the user origin; the driver host
+doesn't (yet), so a driver should treat `user` like `current`. `device` as for `connect`, added by the host.
 
-Returns `{ data: "hex" }`. The host writes it in chunks (see `framing`) and then polls status until the
-controller is idle again. The host checks `x`, `y` and `s` itself (work area, laser lock) before the driver sees
-the job.
+Returns `{ data: "hex" }`, which the host writes in chunks of `framing.chunkBytes`, or
+`{ packets: ["hex", …] }`, each written whole (one UDP datagram, e.g. with its own checksum). With an
+acknowledgement byte (manifest or session) each chunk or packet waits for it. Then the host polls status until
+the controller is idle again. The host checks `x`, `y` and `s` itself (work area, laser lock) before the driver
+sees the job.
 
 ## Manifest: `driver` section
 
 ```json
 "driver": {
   "api": 1,
-  "transport": { "kinds": ["serial", "tcp", "udp"], "baud": 19200, "port": 50200 },
+  "transport": { "kinds": ["serial", "tcp", "udp"], "baud": 19200, "port": 50200, "localPort": 40200 },
   "framing": { "chunkBytes": 1024, "ack": "cc", "nak": "cf", "ackTimeoutMs": 4000, "retries": 3 },
   "pollMs": 250,
   "stopSequence": "d801",
   "capabilities": ["status", "jog", "move", "home", "pause", "job", "upload"],
-  "file": { "ext": "out", "label": "AutoLaser" }
+  "file": { "ext": "out", "label": "AutoLaser" },
+  "settings": [{ "key": "origin", "type": "enum", "options": ["top-right", "bottom-left"], "def": "top-right" }]
 }
 ```
 
 A driver plugin has no `params`, host functions or `network`.
 
+- `transport.localPort`: UDP port to receive replies on, for controllers that answer a fixed port rather than the
+  sender (Ruida: 40200). When another program holds it, the host takes any port.
 - `framing.ack`: when set, every chunk must be answered with this byte; `nak` sends the chunk again (up to
-  `retries`), anything else or silence ends the job with the stop sequence.
+  `retries`); other bytes are skipped, and no acknowledgement within `ackTimeoutMs` ends the job with the stop
+  sequence.
 - `stopSequence`: 1 … 256 bytes. Required.
 - `file`: extension (1 … 8 letters or digits) and label for *Save job as file*. Optional.
+- `settings`: up to 20 device settings, written like plugin parameters (`number`, `int`, `length`, `enum`, `bool`;
+  labels from `texts`). The device dialog shows them; the driver gets the values in `device.settings`.
 - Unknown fields are refused, so a typo doesn't silently change behaviour.
 
 ## Safety
 
 The host does all of this itself, before or without asking the driver (`streamer.rs`):
 
-- **Stop** writes `stopSequence` straight to the port. It works when the driver hangs, crashed or ran out of fuel.
+- **Stop** writes the stop sequence (manifest, or the session from `connect`) straight to the port, once. It
+  works when the driver hangs, crashed or ran out of fuel.
 - **Work area:** every point of a job and every `move` target is checked against the bed before the driver sees it.
 - **Laser lock:** a device whose driver isn't from the signed catalog starts with the laser locked until the
   per-device unlock (see above). While locked, any job with power > 0 is refused.
@@ -146,13 +180,27 @@ The host does all of this itself, before or without asking the driver (`streamer
 `cd src-tauri && cargo test -p kizamubeam-link driver` (in CI). The tests use a made-up byte protocol with a
 JavaScript driver and WebAssembly drivers written as WAT, against a scripted controller (`driver/tests.rs`).
 The editor side (manifest, `plugin:check`, job input, presets) is `scripts/plugin-driver-test.ts`, part of
-`npm run test:plugins`.
+`npm run test:plugins`; it also builds the Ruida reference driver and checks that its job bytes equal the built-in
+Ruida output for four device setups, as a file, over USB and over UDP (packets with checksums), and its live
+commands, session and status replies.
+
+Against the virtual machine (kizamubeam-vm in Ruida mode, not in CI): start the VM headless, then
+
+```sh
+node scripts/plugin-pack.mjs --build plugins/ruida-driver
+cd src-tauri
+KZB_VM_RUIDA=127.0.0.1:50200 KZB_RUIDA_DRIVER=../plugins/ruida-driver/dist/driver.js \
+  cargo test -p kizamubeam-link driver::streamer::tests::ruida_driver_against_the_vm -- --ignored --nocapture
+```
+
+It connects over UDP, reads status, moves, frames corner by corner and runs a small job.
 
 ## Stages
 
 1. Runtime, manifest, machine thread, tests.
-2. (this) Device dialog (installed drivers as firmware profiles), laser lock and unlock, job input from the app,
+2. Device dialog (installed drivers as firmware profiles), laser lock and unlock, job input from the app,
    save job as file, `.kzp` delivery; catalog-signed drivers fire without the unlock.
-3. Ruida as a reference driver plugin, tested against kizamubeam-vm with byte-identical jobs; SDK templates
-   (TS and Rust) in kizamubeam-plugins, `plugin:check` rules.
+3. (this) Ruida as a reference driver plugin, tested against kizamubeam-vm with byte-identical jobs; contract
+   additions it needed (steps, session, packets, settings, localPort); `plugin:check` rules; SDK templates (TS and
+   Rust) in kizamubeam-plugins.
 4. Manual and developer guide.

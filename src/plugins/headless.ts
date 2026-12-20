@@ -403,31 +403,79 @@ export async function runTool(m: PluginManifest, params: Record<string, unknown>
 
 /** Check a path tool or image filter: the defaults give a result on the sample, every choice runs, runs repeat */
 /**
- * Driver plugins (#616) run in the machine link (Rust), not here; this smoke test runs the same code in the editor's
- * engines, which share the ABI: status and the live commands give hex bytes or null, a two-point job gives data.
+ * Driver plugins (#616) run in the machine link (Rust), not here; this check runs the same code in the editor's
+ * engines, which share the ABI, with the answers the host accepts: per transport, `connect` (with an optional
+ * `session`), every declared capability, `decode` without a reply, and a two-point job as `data` or `packets`.
  */
-async function checkDriver(m: PluginManifest, errors: string[]) {
+async function checkDriver(m: PluginManifest, errors: string[], warnings: string[]) {
   const { createEngine, unwrap } = await import('./engine');
+  const { driverSettingValues } = await import('./manifest');
   const engine = await createEngine(m.runtime, m.code);
-  const isHex = (v: unknown) => typeof v === 'string' && /^(?:[0-9a-f]{2})*$/.test(v);
+  const isHex = (v: unknown, min = 0) => typeof v === 'string' && /^(?:[0-9a-f]{2})*$/.test(v) && v.length >= min * 2;
+  const drv = m.driver!;
+  const caps = new Set(drv.capabilities);
+  const call = (fn: string, input: unknown, ms: number) => {
+    try {
+      return { ok: true as const, out: unwrap(engine.call(fn, JSON.stringify(input), ms)) };
+    } catch (e) {
+      return { ok: false as const, err: (e as Error).message };
+    }
+  };
+  /** A live command's answer: null, { send } or { steps: [{ send, replyBytes?, replyMs? }] } */
+  const commandShape = (out: unknown, name: string): string | null => {
+    if (out === null) return name === 'connect' ? null : 'null, but the capability is declared';
+    if (typeof out !== 'object') return 'expected an object or null';
+    const o = out as Record<string, unknown>;
+    if (o.session !== undefined) {
+      if (name !== 'connect') return 'session is only allowed in the answer to connect';
+      const ss = o.session as Record<string, unknown>;
+      if (!ss || typeof ss !== 'object') return 'session: expected an object';
+      for (const [k, v] of Object.entries(ss)) {
+        if (k === 'stop' ? !isHex(v, 1) || (v as string).length > 512 : k === 'ack' || k === 'nak' ? v !== null && !(isHex(v, 1) && (v as string).length === 2) : true) return `session.${k}: invalid`;
+      }
+    }
+    const step = (x: unknown) => !!x && typeof x === 'object' && isHex((x as Record<string, unknown>).send ?? '') && ['replyBytes', 'replyMs'].every((k) => (x as Record<string, unknown>)[k] === undefined || (Number.isInteger((x as Record<string, unknown>)[k]) && ((x as Record<string, unknown>)[k] as number) >= 0));
+    if (o.steps !== undefined) return Array.isArray(o.steps) && o.steps.length >= 1 && o.steps.length <= 16 && o.steps.every(step) ? null : 'steps: 1 … 16 entries of { send: "hex", replyBytes?, replyMs? }';
+    return step(o) ? null : 'expected { send: "hex" }, { steps: [...] } or null';
+  };
   try {
-    const caps = new Set(m.driver?.capabilities ?? []);
-    const cmds: [string, Record<string, unknown>][] = [['connect', { cmd: 'connect', device: {} }]];
-    if (caps.has('status')) cmds.push(['status', { cmd: 'status' }]);
-    if (caps.has('jog')) cmds.push(['jog', { cmd: 'jog', dx: 1, dy: -1, feed: 3000 }]);
-    if (caps.has('move')) cmds.push(['move', { cmd: 'move', x: 10, y: 10, feed: 3000 }]);
-    if (caps.has('home')) cmds.push(['home', { cmd: 'home' }]);
-    for (const [name, cmd] of cmds) {
-      const out = unwrap(engine.call('encodeCommand', JSON.stringify(cmd), 2000)) as { send?: unknown } | null;
-      if (out === null) {
-        if (name !== 'connect') errors.push(`encodeCommand ${name}: null, but the capability is declared`);
-      } else if (typeof out !== 'object' || !isHex(out.send ?? '')) errors.push(`encodeCommand ${name}: expected { send: "hex" } or null`);
+    const settings = driverSettingValues(drv.settings, undefined);
+    for (const via of drv.transport.kinds) {
+      const device = { name: 'Check', bedW: 400, bedH: 300, baud: drv.transport.baud ?? 115200, laser: null, settings, transport: via };
+      const cmds: [string, Record<string, unknown>][] = [['connect', { cmd: 'connect', device }]];
+      if (caps.has('status')) cmds.push(['status', { cmd: 'status' }]);
+      if (caps.has('jog')) cmds.push(['jog', { cmd: 'jog', dx: 1, dy: -1, feed: 3000 }]);
+      if (caps.has('move')) cmds.push(['move', { cmd: 'move', x: 10, y: 10, feed: 3000 }]);
+      if (caps.has('home')) cmds.push(['home', { cmd: 'home' }]);
+      if (caps.has('pause')) cmds.push(['pause', { cmd: 'pause' }], ['resume', { cmd: 'resume' }]);
+      for (const [name, cmd] of cmds) {
+        const r = call('encodeCommand', cmd, 2000);
+        const bad = r.ok ? commandShape(r.out, name) : r.err;
+        if (bad) errors.push(`${via}: encodeCommand ${name}: ${bad}`);
+      }
+      if (caps.has('status')) {
+        // No reply at all (controller off, cable pulled): decode must answer, not crash
+        const r = call('decode', { cmd: 'status', rx: '', rxs: [''] }, 2000);
+        if (!r.ok) errors.push(`${via}: decode without a reply: ${r.err}`);
+        else if (r.out !== null && typeof r.out !== 'object') errors.push(`${via}: decode: expected an object or null`);
+      }
     }
     if (caps.has('job')) {
-      const job = { api: 1, name: 'check', moves: { x: [10, 20], y: [10, 10], s: [0, 0.5], f: [0, 1200], layer: [0, 0], z: [0, 0], dwell: [0, 0], dwellS: [0, 0] }, layers: [{ index: 0, name: 'Cut', speed: 1200, power: 0.5, minPower: 0, passes: 1, air: false }], bed: { w: 400, h: 300 }, device: {} };
-      const out = unwrap(engine.call('encodeJob', JSON.stringify(job), 10000)) as { data?: unknown } | null;
-      if (!out || !isHex(out.data) || !(out.data as string).length) errors.push('encodeJob: expected { data: "hex" } with at least one byte');
+      const job = {
+        api: 1, name: 'check', moves: { x: [10, 20], y: [10, 10], s: [0, 0.5], f: [0, 1200], layer: [0, 0], z: [0, 0], dwell: [0, 0], dwellS: [0, 0] },
+        layers: [{ index: 0, name: 'Cut', speed: 1200, power: 0.5, minPower: 0, passes: 1, air: false }], bed: { w: 400, h: 300 },
+        start: { x: 0, y: 0 }, startFrom: 'absolute', returnHome: true,
+      };
+      for (const via of [...drv.transport.kinds, 'file']) {
+        const device = { name: 'Check', bedW: 400, bedH: 300, baud: drv.transport.baud ?? 115200, laser: null, settings, transport: via };
+        const r = call('encodeJob', { ...job, device }, 10000);
+        const out = r.ok ? (r.out as Record<string, unknown> | null) : null;
+        const ok = !!out && (Array.isArray(out.packets) ? out.packets.length > 0 && out.packets.every((x) => isHex(x, 1)) : isHex(out.data, 1));
+        if (!ok) errors.push(`${via}: encodeJob: ${r.ok ? 'expected { data: "hex" } or { packets: ["hex", …] } with at least one byte' : r.err}`);
+      }
     }
+    if (!caps.has('status')) warnings.push('no status capability: the app cannot see when a job ends or where the head is');
+    if (caps.has('job') && !drv.file) warnings.push('no driver.file: jobs are saved as .bin');
   } finally {
     engine.dispose();
   }
@@ -522,7 +570,7 @@ export async function checkPlugin(m: PluginManifest, opts: { net?: readonly NetA
   };
   try {
     if (isToolType(m.type)) await checkTool(m, errors, codes);
-    else if (m.type === 'driver') await checkDriver(m, errors);
+    else if (m.type === 'driver') await checkDriver(m, errors, warnings);
     else await checkGenerator(m, errors, note);
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
@@ -531,6 +579,7 @@ export async function checkPlugin(m: PluginManifest, opts: { net?: readonly NetA
   for (const c of codes) if (c !== 'plugin-text' && !c.startsWith('net-') && !c.startsWith('check-') && !c.startsWith('joint-') && !c.startsWith('hinge-') && pluginText(m.texts, 'en', c) === undefined) warnings.push(`no English text for code "${c}"`);
   for (const s of m.schema) if (pluginText(m.texts, 'en', s.key) === undefined) warnings.push(`no English label for parameter "${s.key}"`);
   if (m.type === 'driver' && pluginText(m.texts, 'en', 'name') === undefined) warnings.push('no English text "name" (firmware list in the device dialog)');
-  if (pluginText(m.texts, 'en', 'desc') === undefined) warnings.push('no English text "desc" (toolbox tooltip)');
+  // Drivers are chosen in the device dialog, not the toolbox: no tooltip
+  if (m.type !== 'driver' && pluginText(m.texts, 'en', 'desc') === undefined) warnings.push('no English text "desc" (toolbox tooltip)');
   return { id: m.id, errors, warnings };
 }

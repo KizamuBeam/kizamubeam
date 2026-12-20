@@ -14,7 +14,7 @@ import { FireSession, fireLockMessage, fireRequest } from './fire';
  */
 export async function driverArgs(d: Device): Promise<{ manifest: string; runtime: string; code: number[]; laser: boolean; device: Record<string, unknown> }> {
   // Loaded on demand: the plugin registry pulls in the generators, which the machine module doesn't need otherwise
-  const [{ getPluginDriver }, { codeBytes }] = await Promise.all([import('./plugins/registry'), import('./plugins/manifest')]);
+  const [{ getPluginDriver }, { codeBytes, driverSettingValues }] = await Promise.all([import('./plugins/registry'), import('./plugins/manifest')]);
   const drv = getPluginDriver(d.driver);
   if (!drv) throw new Error(d.driver ? t('Das Treiber-Plugin „{id}“ ist nicht installiert oder ausgeschaltet.', { id: d.driver }) : t('Kein Treiber-Plugin gewählt.'));
   const m = drv.manifest;
@@ -23,7 +23,8 @@ export async function driverArgs(d: Device): Promise<{ manifest: string; runtime
     runtime: m.runtime,
     code: Array.from(codeBytes(m.code)),
     laser: drv.verified || d.driverLaser === true,
-    device: { name: d.name, bedW: d.bedW, bedH: d.bedH, baud: d.baud, laser: d.laser ?? null },
+    // The host adds transport (serial, tcp, udp, or file when saving)
+    device: { name: d.name, bedW: d.bedW, bedH: d.bedH, baud: d.baud, laser: d.laser ?? null, settings: driverSettingValues(m.driver?.settings, d.driverSettings) },
   };
 }
 

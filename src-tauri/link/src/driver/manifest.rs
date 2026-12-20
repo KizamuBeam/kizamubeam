@@ -6,6 +6,8 @@ use serde::Deserialize;
 
 /// Largest stop sequence (bytes)
 pub const MAX_STOP_BYTES: usize = 256;
+/// Most device settings a driver may declare
+pub const MAX_SETTINGS: usize = 20;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -26,6 +28,10 @@ pub struct Transport {
     /// TCP or UDP: default port on the controller
     #[serde(default)]
     pub port: Option<u16>,
+    /// UDP: local port to receive replies on, for controllers that answer a fixed port instead of the
+    /// sender (e.g. Ruida 40200). Falls back to any port when another program holds it.
+    #[serde(default)]
+    pub local_port: Option<u16>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -101,6 +107,9 @@ pub struct DriverManifest {
     /// File type for "save job" (the bytes of encodeJob); none = .bin
     #[serde(default)]
     pub file: Option<FileType>,
+    /// Device settings the dialog shows for this driver (checked by the app; passed in `device.settings`)
+    #[serde(default)]
+    pub settings: Vec<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -182,6 +191,9 @@ impl DriverManifest {
                 return Err("file.label: 1 … 60 characters".into());
             }
         }
+        if self.settings.len() > MAX_SETTINGS {
+            return Err(format!("settings: at most {MAX_SETTINGS} entries"));
+        }
         match parse_hex(&self.stop_sequence) {
             Some(b) if !b.is_empty() && b.len() <= MAX_STOP_BYTES => {}
             _ => return Err(format!("stopSequence: 1 … {MAX_STOP_BYTES} bytes in hex expected")),
@@ -203,5 +215,49 @@ impl DriverManifest {
 
     pub fn can(&self, c: Capability) -> bool {
         self.capabilities.contains(&c)
+    }
+}
+
+/// Values a driver may set for one connection in its answer to `encodeCommand({cmd: "connect"})`, for
+/// protocols whose stop or acknowledgement bytes depend on the device settings or the transport (e.g. Ruida:
+/// scrambled with the controller's magic byte, packets with a checksum only over UDP). The host keeps them and
+/// uses them without calling the plugin again.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Session {
+    pub stop: Option<Vec<u8>>,
+    /// `Some(None)`: no acknowledgement on this connection, although the manifest names one
+    pub ack: Option<Option<u8>>,
+    pub nak: Option<Option<u8>>,
+}
+
+impl Session {
+    pub fn from_value(v: &serde_json::Value) -> Result<Self, String> {
+        let Some(m) = v.as_object() else { return Err("session: object expected".into()) };
+        let mut s = Session::default();
+        for (k, val) in m {
+            match k.as_str() {
+                "stop" => match val.as_str().and_then(parse_hex) {
+                    Some(b) if !b.is_empty() && b.len() <= MAX_STOP_BYTES => s.stop = Some(b),
+                    _ => return Err(format!("session.stop: 1 … {MAX_STOP_BYTES} bytes in hex expected")),
+                },
+                "ack" | "nak" => {
+                    let byte = match val {
+                        serde_json::Value::Null => None,
+                        serde_json::Value::String(h) => match parse_hex(h).as_deref() {
+                            Some([b]) => Some(*b),
+                            _ => return Err(format!("session.{k}: one byte in hex expected")),
+                        },
+                        _ => return Err(format!("session.{k}: one byte in hex expected")),
+                    };
+                    if k == "ack" {
+                        s.ack = Some(byte);
+                    } else {
+                        s.nak = Some(byte);
+                    }
+                }
+                _ => return Err(format!("session.{k}: unknown field")),
+            }
+        }
+        Ok(s)
     }
 }
