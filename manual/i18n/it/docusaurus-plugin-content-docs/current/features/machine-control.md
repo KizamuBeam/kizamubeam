@@ -149,6 +149,27 @@ Ogni laser è un **dispositivo** con connessione, area di lavoro e impostazioni 
 - **prova di accensione** (vedi sopra),
 - funzioni extra **FluidNC** (vedi sotto).
 
+### Offset di scansione
+
+Quando un riempimento o un’immagine viene inciso in entrambe le direzioni, il laser si accende con un attimo di ritardo e le righe di una direzione risultano spostate rispetto a quelle dell’altra. I bordi appaiono allora doppi o sfrangiati, tanto più quanto maggiore è la velocità. L’**offset di scansione** lo corregge: ogni riga di scansione viene spostata nella propria direzione di avanzamento di una distanza che dipende dalla velocità del livello.
+
+La tabella si trova nelle impostazioni del dispositivo, scheda **Generali**, sezione **Offset di scansione**:
+
+![Impostazioni del dispositivo, scheda Generali: offset di scansione attivo, con una tabella di cinque velocità e i relativi offset in mm](/img/scanning-offset-en.png)
+
+1. Incidi un piccolo rettangolo pieno con **Bidirezionale** attivo, alle velocità che usi. Se i bordi a sinistra e a destra appaiono doppi, misura la distanza tra i due bordi.
+2. Spunta **Applica offset di scansione** e scegli **Aggiungi riga**. Inserisci la velocità e, come offset, metà della distanza misurata in mm. Aggiungi una riga per ogni velocità misurata.
+3. Incidi di nuovo il rettangolo e ritocca i valori finché i bordi coincidono.
+
+Tra due righe l’offset viene interpolato; sopra l’ultima e sotto la prima riga prosegue lungo la retta che passa per le due righe più vicine e non supera mai i 20 mm in nessuna direzione. Una sola riga dà lo stesso offset a ogni velocità. Una riga accetta offset da −20 a 20 mm e una tabella contiene al massimo 50 righe.
+
+Da sapere:
+
+- L’offset vale per il riempimento a scansione, il riempimento a inondazione e le immagini. Tagli, linee e riempimento a offset non cambiano.
+- Vale anche per il riempimento in una sola direzione. Lì sposta l’intero riempimento rispetto ai contorni dello stesso disegno; se riempimento e contorno non coincidono più, riduci i valori o disattiva la tabella per quel lavoro.
+- L’anteprima mostra sempre il disegno senza offset. Lo ricevono solo i lavori inviati o salvati.
+- Un file dispositivo di LightBurn (`.lbdev`, `.lbzip`) che contiene una tabella di offset di scansione la porta con sé all’importazione. Arriva disattivata: controlla i valori e spunta **Applica offset di scansione**.
+
 ## Funzioni extra FluidNC
 
 Con un controller FluidNC, **Laser → FluidNC** offre:
