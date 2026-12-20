@@ -28,6 +28,13 @@ near(scanOffsetAt(bent, 50), 0.9, 'unten: Steigung der zwei ersten');
 near(scanOffsetAt(bent, 400), 2.8, 'oben: Steigung der zwei letzten');
 near(scanOffsetAt({ enabled: true, rows: [{ speed: 100, offset: 0.7 }] }, 400), 0.7, 'eine Zeile = konstant');
 near(scanOffsetAt({ enabled: true, rows: [{ speed: 100, offset: 0.5 }, { speed: 100, offset: 0.9 }, { speed: 200, offset: 1 }] }, 150), 0.75, 'doppelte Geschwindigkeit');
+// #637: außerhalb der Tabelle wird weiter linear fortgesetzt, das Ergebnis aber auf ±20 mm begrenzt
+const steep = { enabled: true, rows: [{ speed: 6000, offset: 1 }, { speed: 12000, offset: 11 }] };
+near(scanOffsetAt(steep, 15000), 16, 'steil, noch unter der Grenze');
+assert.equal(scanOffsetAt(steep, 60000), 20, 'oben begrenzt');
+assert.equal(scanOffsetAt(steep, 600), -8, 'unter der ersten Zeile: Vorzeichenwechsel bleibt linear');
+assert.equal(scanOffsetAt({ enabled: true, rows: [{ speed: 6000, offset: -1 }, { speed: 12000, offset: -11 }] }, 60000), -20, 'unten begrenzt');
+assert.equal(scanOffsetAt({ enabled: true, rows: [{ speed: 6000, offset: 99 }] }, 6000), 20, 'eine Zeile über der Grenze (alte gespeicherte Geräte)');
 assert.equal(scanOffsetAt({ ...TABLE, enabled: false }, mmS(100)), 0, 'aus');
 assert.equal(scanOffsetAt({ enabled: true, rows: [] }, mmS(100)), 0, 'leer');
 assert.equal(scanOffsetAt(undefined, mmS(100)), 0, 'fehlt');

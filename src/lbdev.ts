@@ -3,7 +3,7 @@
 // Format knowledge adapted from BurnCraft (GPL-3.0-or-later, https://github.com/DnG-Crafts/BurnCraft),
 // crates/bc-io/src/lbdev.rs and lbzip.rs.
 import { unzipSync } from 'fflate';
-import type { Device, Firmware, RuidaOrigin } from './gcode';
+import { SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, type Device, type Firmware, type RuidaOrigin } from './gcode';
 import { newMacroId, type Macro } from './macros';
 
 /** One machine profile of a device file, as LightBurn stores it */
@@ -33,6 +33,8 @@ export interface LbDevice {
   /** From LightBurn's simulation settings: rapid speed (mm/min) and acceleration (mm/s²) */
   rapid?: number;
   accel?: number;
+  /** LightBurn's "Scanning Offset Adjustment" table: speed in mm/min, line shift in mm */
+  scanOffsets: { speed: number; offset: number }[];
 }
 
 type Json = Record<string, unknown>;
@@ -85,6 +87,14 @@ function lbDevice(d: Json): LbDevice {
   const baud = num(s, 'BaudRate');
   const sMax = num(s, 'S_Scale');
   const rapid = num(s, 'Sim_RapidSpeed');
+  // Scanning offsets: `ScanOffsets: [{ Speed (mm/s), LineShift (mm), StartAdjust }]`, the list LightBurn also
+  // exports as a .lbso file. `StartAdjust` has no counterpart here and is not read.
+  const soList = Array.isArray(s.ScanOffsets) ? s.ScanOffsets : Array.isArray(d.ScanOffsets) ? d.ScanOffsets : [];
+  const scanOffsets = soList.filter(isObj).flatMap((q) => {
+    const speed = num(q, 'Speed');
+    const offset = num(q, 'LineShift');
+    return speed !== undefined && speed > 0 && offset !== undefined && Math.abs(offset) <= SCAN_OFFSET_MAX ? [{ speed: speed * 60, offset }] : [];
+  }).slice(0, SCAN_OFFSET_MAX_ROWS);
   const accels = [num(s, 'Sim_MaxAccelX'), num(s, 'Sim_MaxAccelY')].filter((a): a is number => a !== undefined && a > 0);
   return {
     name: text(d, 'DisplayName') ?? text(d, 'Name') ?? 'LightBurn',
@@ -106,6 +116,7 @@ function lbDevice(d: Json): LbDevice {
     macros,
     rapid: rapid && rapid > 0 ? Math.round(rapid * 60) : undefined,
     accel: accels.length ? Math.min(...accels) : undefined,
+    scanOffsets,
   };
 }
 
@@ -132,7 +143,7 @@ export function readLightBurnDevices(name: string, bytes: Uint8Array): LbDevice[
 }
 
 /** What the user should check after an import */
-export type LbImportNote = 'driver' | 'origin';
+export type LbImportNote = 'driver' | 'origin' | 'scanOffset';
 
 /** KizamuBeam firmware for a LightBurn driver name; null for controllers KizamuBeam can't drive */
 export function firmwareFor(driver: string): Firmware | null {
@@ -176,6 +187,11 @@ export function lbDeviceToPreset(lb: LbDevice): { preset: Partial<Device> & { fw
     if (lb.endGcode) preset.endScript = lb.endGcode;
     if (lb.airM7) preset.airCmd = 'M7';
     if (lb.macros.length) preset.macros = lb.macros.map((m): Macro => ({ id: newMacroId(), name: m.label, gcode: m.gcode }));
+  }
+  // Brought over switched off: the file doesn't say whether LightBurn had the table enabled.
+  if (lb.scanOffsets.length) {
+    preset.scanOffset = { enabled: false, rows: lb.scanOffsets.map((r) => ({ ...r })) };
+    notes.push('scanOffset');
   }
   if (lb.address) preset.host = lb.address;
   if (lb.port) preset.port = lb.port;

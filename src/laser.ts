@@ -8,7 +8,7 @@ import { lbDeviceToPreset, readLightBurnDevices } from './lbdev';
 import { native } from './native';
 import {
   anchorOf, BedCheck, Box, buildJob, burns, checkBed, DEFAULT_DEVICE, DEFAULT_ROTARY, Device, DirOrder, effOrderOf, estimate, Firmware, FinishMode, FIRMWARES, liveStatus, formatDuration, frameGCode, isManualOrder, Job, jogHoldLines, jogHoldSupported, jogLines, jogToLines, LASER_TYPES, moveLines, LaserModule, LaserType, loadDevices, Moves, newDevice, OrderOpts, OrderOverride,
-  posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, scanOffsetAt, StartFrom, startHere, zJogLines,
+  posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, scanOffsetAt, StartFrom, startHere, zJogLines,
 } from './gcode';
 import { isTauri, machine, PortInfo } from './machine';
 import type { PreparedGCode } from './gcode';
@@ -1569,13 +1569,19 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     syncFinishXY();
   }
   {
-    const tip = t('Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.');
+    const tip = t('Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz. Der Versatz ist auf ±20 mm begrenzt. Er gilt auch für unidirektionales Füllen: dort verschiebt sich die ganze Füllung gegenüber den Umrissen.');
     head(t('Scan-Versatz'));
     const so = () => (d.scanOffset ??= { enabled: false, rows: [] });
     bool(t('Scan-Versatz anwenden'), () => d.scanOffset?.enabled ?? false, (v) => (so().enabled = v), tip);
     const list = h('div', { class: 'scan-offset' });
     const cell = (value: number, set: (v: number) => void) => {
-      const el = numInput('', (v) => Number.isFinite(v) && set(v));
+      // gleiche Grenzen wie Gerätepakete (#637)
+      const el = numInput('', (v) => {
+        if (!Number.isFinite(v)) return;
+        const c = Math.max(-SCAN_OFFSET_MAX, Math.min(SCAN_OFFSET_MAX, v));
+        set(c);
+        if (c !== v) el.value = String(c);
+      });
       el.value = String(value);
       el.style.width = '6em';
       return el;
@@ -1594,7 +1600,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
           cell(r.offset, (v) => (r.offset = v)), h('span', {}, 'mm'),
           h('button', { class: 'btn small', title: t('Zeile entfernen'), onclick: () => (rs.splice(i, 1), render()) }, '×'),
         )));
-      list.append(h('button', {
+      if (rs.length < SCAN_OFFSET_MAX_ROWS) list.append(h('button', {
         class: 'btn small',
         onclick: () => {
           const last = rs[rs.length - 1];
@@ -2191,6 +2197,7 @@ export function openDevicesDialog(ed: Editor) {
       store.devices.push(last);
       if (n.includes('driver')) notes.push(t('„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.', { name: lb.name, driver: lb.driver }));
       if (n.includes('origin')) notes.push(t('„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.', { name: lb.name }));
+      if (n.includes('scanOffset')) notes.push(t('„{name}“: Die Scan-Versatz-Tabelle aus LightBurn wurde übernommen ({n} Zeilen), ist aber ausgeschaltet. Bitte in den Geräteeinstellungen prüfen und einschalten.', { name: lb.name, n: preset.scanOffset?.rows.length ?? 0 }));
     }
     deviceChanged();
     fill();

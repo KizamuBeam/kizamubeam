@@ -130,6 +130,35 @@ test('turns profiles into devices', () => {
   assert.equal(odd.preset.fw, 'grbl');
 });
 
+test('brings over the scanning offset table, switched off', () => {
+  // List shaped like LightBurn's own .lbso export: Speed in mm/s, LineShift in mm
+  const file = (where: 'device' | 'settings') => {
+    const ScanOffsets = [
+      { LineShift: 0.20000000298023224, Speed: 50, StartAdjust: 0 },
+      { LineShift: 0.5, Speed: 200, StartAdjust: 0 },
+      { LineShift: 99, Speed: 300, StartAdjust: 0 },
+      { LineShift: 0.3, Speed: 0, StartAdjust: 0 },
+      'x',
+    ];
+    const dev = { Name: 'Ruida', DisplayName: 'CO2', Type: 'Serial', Width: 1300, Height: 900, Settings: {} as Record<string, unknown> } as Record<string, unknown>;
+    if (where === 'device') dev.ScanOffsets = ScanOffsets;
+    else (dev.Settings as Record<string, unknown>).ScanOffsets = ScanOffsets;
+    return JSON.stringify({ DeviceList: [dev] });
+  };
+  for (const where of ['device', 'settings'] as const) {
+    const lb = parseLbdev(file(where))[0];
+    assert.deepEqual(lb.scanOffsets, [{ speed: 3000, offset: 0.20000000298023224 }, { speed: 12000, offset: 0.5 }], `${where}: mm/s → mm/min, rows out of range dropped`);
+    const { preset, notes } = lbDeviceToPreset(lb);
+    assert.deepEqual(notes, ['scanOffset']);
+    const d = newDevice(preset);
+    assert.equal(d.scanOffset?.enabled, false, 'never switched on by the import');
+    assert.equal(d.scanOffset?.rows.length, 2);
+  }
+  const many = JSON.stringify({ DeviceList: [{ Name: 'GRBL', Settings: { ScanOffsets: Array.from({ length: 80 }, (_, i) => ({ Speed: i + 1, LineShift: 0.1 })) } }] });
+  assert.equal(parseLbdev(many)[0].scanOffsets.length, 50);
+  assert.equal(lbDeviceToPreset(parseLbdev(LBDEV)[0]).preset.scanOffset, undefined, 'no table in the file = nothing set');
+});
+
 test('reads device files from an .lbzip bundle', () => {
   const zip = zipSync({
     'LightBurnSoftware.json': strToU8('{"Version":"1.7"}'),
