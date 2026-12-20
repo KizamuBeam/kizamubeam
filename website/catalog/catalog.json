@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-20T18:39:59.433Z",
+ "generated": "2026-12-20T18:43:56.860Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -34,8 +34,41 @@
    "codeSize": 40726,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/box-composer",
    "file": "org.kizamubeam.box-composer.kzp",
-   "sha256": "1241d7628aad27cd1e3ab6ff1acba31f22a1c67b94e411d170c3f8ea9618a7f2",
+   "sha256": "55d94c739b81ba4c2a75453c8f6a5fbb26f747c6c10df9afea3b826a47931263",
    "size": 78484
+  },
+  {
+   "id": "org.kizamubeam.core-fills",
+   "version": "1.0.0",
+   "name": {
+    "en": "Built-in fill patterns",
+    "de": "Eingebaute Füllmuster",
+    "it": "Motivi di riempimento integrati",
+    "es": "Patrones de relleno integrados",
+    "fr": "Motifs de remplissage intégrés",
+    "pt-BR": "Padrões de preenchimento integrados"
+   },
+   "description": {
+    "en": "Patterns for the effect fill of fill layers: maze, space-filling curves, spirals, waves and Truchet arcs.",
+    "de": "Muster für die Effektfüllung von Fülllayern: Labyrinth, raumfüllende Kurven, Spiralen, Wellen und Truchet-Bögen.",
+    "it": "Motivi per il riempimento effetto dei livelli di riempimento: labirinto, curve che riempiono lo spazio, spirali, onde e archi di Truchet."
+   },
+   "author": "KizamuBeam",
+   "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
+   "devices": 0,
+   "templates": 0,
+   "materials": 0,
+   "assets": 0,
+   "plugins": 5,
+   "runtimes": [
+    "js"
+   ],
+   "pluginApi": 1,
+   "codeSize": 12246,
+   "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
+   "file": "org.kizamubeam.core-fills.kzp",
+   "sha256": "2f97e6e6568f7ac266e2bcacec0d882dca0c9c04284d06809a5172b584b1debd",
+   "size": 28896
   },
   {
    "id": "org.kizamubeam.example",
@@ -89,7 +122,7 @@
    "codeSize": 5644,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/game-board",
    "file": "org.kizamubeam.game-board.kzp",
-   "sha256": "25d3d6c9662decbd3d195ef9f513fc623f67f8537467bdc8d53b4445168c9529",
+   "sha256": "af7ac82c17a0f566c127eac4be1734577e791955c1d53b98673bd6bd2d5d393d",
    "size": 14490
   },
   {
@@ -151,7 +184,7 @@
    "codeSize": 6149,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/jigsaw",
    "file": "org.kizamubeam.jigsaw.kzp",
-   "sha256": "044b0a02ea8dcb15a8ee117321df4f0ea29cb3f957cc1e6610410fa40c198054",
+   "sha256": "3bef1b0357bb004674ef940a47ff95a8ad27b28a118e162cdd91f0aaa523c809",
    "size": 14060
   },
   {
@@ -181,7 +214,7 @@
    "codeSize": 12700,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/layered-art",
    "file": "org.kizamubeam.layered-art.kzp",
-   "sha256": "7ce0d85660df8261195c17b89f6169ffe2ea5b08cbf6fe706b0def6635a4ed18",
+   "sha256": "26fdd843970f8c73ca6fe8574b71f55e7e89dfdefba9f83b0d0c168ed26d0f0c",
    "size": 25812
   },
   {
@@ -213,7 +246,7 @@
    "codeSize": 7441,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruler",
    "file": "org.kizamubeam.ruler.kzp",
-   "sha256": "21e2e3afa634d47629a5f5a7168019b0879438e263c0b2061d73581cbb3e3966",
+   "sha256": "978aaa14a9ee759fc876e65791c930dbdc0786f7ba5f7ad565fb8b58070b550f",
    "size": 21288
   },
   {
@@ -247,7 +280,7 @@
    "codeSize": 3350,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/stencil-bridges",
    "file": "org.kizamubeam.stencil-bridges.kzp",
-   "sha256": "a6216e730d36b5d146aa0d9e173295bafe4a6feb02cb95674bd2e4fa240ce6b8",
+   "sha256": "90f06f5a3688c6c525622f32b95442cebe8e593b6c2babd3d04adff588037f63",
    "size": 12980
   },
   {
@@ -289,7 +322,7 @@
    ],
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/street-map",
    "file": "org.kizamubeam.street-map.kzp",
-   "sha256": "cbbc0a6ad20503e56f748d014d5281f1824bcd16f0ee4c3ada0087427ae1b2cf",
+   "sha256": "c8eab9807cafc6ffbe164dc2b89d99bf854dae37040f6858508b595102896d10",
    "size": 28569
   }
  ]
