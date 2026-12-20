@@ -460,6 +460,25 @@ await test('Rechteck und Kontur kehren mit ausgeschaltetem Laser zur Werkstückp
   assert.equal(ruida.lines[ruida.returnAt!], 'G0');
 });
 
+await test('Rahmen: „Nach dem Rahmen zum Start zurückfahren“ aus lässt den Kopf an der ersten Ecke (#631)', () => {
+  const job = { ...jobOf(new Moves(0, 0)), bounds: { x0: 10, y0: 0, x1: 20, y1: 5 } };
+  const start = { x: 5, y: 6 };
+  for (const fw of ['grbl', 'fluidnc', 'marlin', 'smoothie', 'ruida'] as const) {
+    const on = frameGCode(job, newDevice({ fw }), false, start)!;
+    const off = frameGCode(job, newDevice({ fw, frameReturn: false }), false, start)!;
+    assert.notEqual(on.returnAt, null, `${fw}: Standard fährt zurück`);
+    assert.equal(off.returnAt, null, `${fw}: aus → keine Rückfahrt`);
+    assert.equal(moveLines(off.lines).at(-1), 'G1 X10 Y0', `${fw}: endet an der ersten Ecke`);
+    // sonst unverändert: nur die Rückfahrt (und bei Marlin ihr M400 davor) fehlt
+    const rest = on.lines.filter((_, i) => i !== on.returnAt && !(fw === 'marlin' && i === on.returnAt! - 1));
+    assert.deepEqual(off.lines, rest, fw);
+  }
+  // gespeicherte Geräte ohne das Feld verhalten sich wie bisher
+  const old = { ...newDevice({ fw: 'grbl' }) } as Partial<Device>;
+  delete old.frameReturn;
+  assert.deepEqual(frameGCode(job, old as Device, false, start), frameGCode(job, newDevice({ fw: 'grbl' }), false, start));
+});
+
 await test('Testfeuer: Befehle je Firmware, Leistung in %', () => {
   const grbl = newDevice({ fw: 'grbl' });
   assert.deepEqual(fireLines(grbl, 1), ['G1 F1000', 'M3 S10']);
