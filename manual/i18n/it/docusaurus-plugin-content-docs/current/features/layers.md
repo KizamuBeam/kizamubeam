@@ -85,7 +85,14 @@ Con lo stile **Effetto** il laser segue un lungo percorso nella forma invece di 
 | *Opzioni del motivo* | Dipendono dal motivo, per esempio angoli arrotondati per il labirinto o ampiezza e lunghezza d’onda per le onde. |
 | **Seme** | I motivi casuali (labirinto, archi di Truchet) cambiano con ogni seme e restano uguali con lo stesso seme. **Rigenera** ne sceglie uno nuovo. |
 | **Variazione di potenza** | **Nessuna variazione**, **Rumore** (macchie della dimensione indicata), **Impulso lungo il percorso** (da debole a forte e ritorno sulla distanza indicata), **Anelli** attorno al centro o **Gradiente** in una direzione. La potenza varia allora tra **Potenza min.** e **Potenza max.** del livello. |
-| **Intervallo** | Distanza tra linee vicine del motivo. Il motivo diventa visibile da circa 0,5 mm; passando a **Effetto** un intervallo più fine viene portato a 1 mm. |
+| **Intervallo** | Distanza tra linee vicine del motivo. Per intervalli grossi e fini vedi sotto. |
+
+Ci sono due modi di usare il riempimento effetto:
+
+- **Come motivo visibile** con un intervallo da circa **1 mm**. Il motivo si legge come un disegno; con meno potenza che per un’incisione piena e una variazione di potenza ottiene zone chiare e scure. Esempio su compensato con laser a diodo: labirinto, 1 mm, gradiente a 30°, potenza dal 10 % al 30 %. Al 10 % le linee quasi spariscono, quindi scegli il minimo un po’ sopra la potenza alla quale il materiale inizia appena a marcare.
+- **Come texture superficiale** con un intervallo fine di **0,1–0,2 mm**. Il motivo riempie quasi tutta l’area, ma i molti cambi di direzione lasciano una superficie lucida con una texture percepibile al tatto, diversa da un’incisione riga per riga. Richiede molto più tempo di un intervallo grosso.
+
+Gli intervalli intermedi (circa 0,5 mm) tendono a sembrare sfocati, perché le linee vicine si uniscono.
 
 Sui laser con potenza dinamica (M4) la potenza segue la velocità reale, quindi variare la potenza funziona meglio che cambiare la velocità. Se un motivo manca (un’estensione è stata rimossa), il livello viene inciso riga per riga e il lavoro lo segnala.
 

@@ -331,8 +331,6 @@ export function openLayerDialog(ed: Editor, i: number) {
   };
 
   // ---------- Effect fill (#639) ----------
-  /** Hint shown once after the dialog changed a value for the effect fill */
-  let effectNote = '';
   /** Sample for the preview: a 40 × 30 mm plate with a round hole, so the interval shows at its real density */
   const SAMPLE_W = 40, SAMPLE_H = 30;
   const sampleRings = () => {
@@ -432,11 +430,7 @@ export function openLayerDialog(ed: Editor, i: number) {
     if (ef.mod !== 'off') {
       out.push(h('span', { class: 'sub note' }, modTip + (c.minPower >= c.power ? ' ' + t('Min. Leistung liegt nicht unter Max. Leistung: Es gibt nichts zu variieren.') : '')));
     }
-    out.push(h('span', { class: 'sub note' }, t('Ab etwa 0,5 mm Zeilenabstand wird das Muster sichtbar. Bei Lasern mit dynamischer Leistung (M4) wirkt die Leistungsvariation zuverlässiger als eine andere Geschwindigkeit.')));
-    if (effectNote) {
-      out.push(h('span', { class: 'sub note' }, effectNote));
-      effectNote = '';
-    }
+    out.push(h('span', { class: 'sub note' }, t('Ab etwa 1 mm Zeilenabstand ist das Muster als Zeichnung zu sehen, bei 0,1–0,2 mm wird es zu einer glänzenden, fühlbaren Oberflächenstruktur. Bei Lasern mit dynamischer Leistung (M4) wirkt die Leistungsvariation zuverlässiger als eine andere Geschwindigkeit.')));
     return out;
   };
 
@@ -454,11 +448,6 @@ export function openLayerDialog(ed: Editor, i: number) {
         c.fillStyle = (e.target as HTMLSelectElement).value as FillStyle;
         if (c.fillStyle === 'effect') {
           c.effect = cleanEffect(c.effect);
-          // Patterns need room to show: a scan interval (0.1 mm) would make them a flat fill and a huge job
-          if (c.interval < 0.3) {
-            c.interval = 1;
-            effectNote = t('Zeilenabstand auf 1 mm gesetzt: Bei feinerem Abstand ist das Muster nicht mehr zu sehen.');
-          }
         }
         render();
       },

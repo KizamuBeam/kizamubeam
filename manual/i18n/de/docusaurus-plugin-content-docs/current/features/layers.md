@@ -85,7 +85,14 @@ Mit der Füllart **Effekt** folgt der Laser einem langen Pfad durch die Form, st
 | *Optionen des Musters* | Je nach Muster, zum Beispiel abgerundete Ecken beim Labyrinth oder Amplitude und Wellenlänge bei Wellen. |
 | **Zufallswert** | Muster mit Zufall (Labyrinth, Truchet-Bögen) sehen für jeden Wert anders aus, für denselben Wert gleich. **Neu würfeln** wählt einen neuen. |
 | **Leistungsvariation** | **Keine Variation**, **Rauschen** (Flecken der angegebenen Größe), **Puls entlang des Pfads** (schwach bis stark und zurück über die angegebene Strecke), **Ringe** um die Mitte oder **Verlauf** in eine Richtung. Die Leistung liegt dann zwischen **Min. Leistung** und **Max. Leistung** des Layers. |
-| **Zeilenabstand** | Abstand benachbarter Linien des Musters. Ab etwa 0,5 mm wird das Muster sichtbar; beim Umschalten auf **Effekt** wird ein feinerer Abstand auf 1 mm gesetzt. |
+| **Zeilenabstand** | Abstand benachbarter Linien des Musters. Zu groben und feinen Abständen siehe unten. |
+
+Es gibt zwei Arten, die Effektfüllung zu nutzen:
+
+- **Als sichtbares Muster** mit einem Zeilenabstand ab etwa **1 mm**. Das Muster ist als Zeichnung zu sehen; mit weniger Leistung als für eine flächige Gravur und einer Leistungsvariation bekommt es helle und dunkle Bereiche. Beispiel auf Sperrholz mit Diodenlaser: Labyrinth, 1 mm, Verlauf 30°, 10 % bis 30 % Leistung. Bei 10 % verschwinden die Linien dort fast, wähle das Minimum also etwas über der Leistung, bei der dein Material gerade zu färben beginnt.
+- **Als Oberflächenstruktur** mit einem feinen Abstand von **0,1–0,2 mm**. Das Muster füllt die Fläche dann fast ganz, aber die vielen Richtungswechsel hinterlassen eine glänzende Oberfläche mit fühlbarer Struktur, anders als eine zeilenweise Gravur. Das dauert deutlich länger als ein grober Abstand.
+
+Abstände dazwischen (um 0,5 mm) wirken eher verwaschen, weil benachbarte Linien zusammenwachsen.
 
 Bei Lasern mit dynamischer Leistung (M4) folgt die Leistung der tatsächlichen Geschwindigkeit, deshalb wirkt eine Leistungsvariation zuverlässiger als eine andere Geschwindigkeit. Fehlt ein Muster (eine Erweiterung wurde entfernt), wird der Layer zeilenweise graviert, und der Job weist darauf hin.
 

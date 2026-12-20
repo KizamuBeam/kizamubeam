@@ -85,7 +85,14 @@ With the fill style **Effect** the laser follows one long path through the shape
 | *Pattern options* | Depend on the pattern, for example rounded corners for the maze or amplitude and wavelength for waves. |
 | **Seed** | Patterns with chance (maze, Truchet arcs) look different for every seed and the same for the same seed. **Reroll** picks a new one. |
 | **Power variation** | **No variation**, **Noise** (patches of the given size), **Pulse along the path** (weak to strong and back over the given distance), **Rings** around the middle, or **Gradient** in a direction. The power then varies between **Min. power** and **Max. power** of the layer. |
-| **Line interval** | Distance between neighbouring lines of the pattern. Patterns become visible from about 0.5 mm; switching to **Effect** raises a finer interval to 1 mm. |
+| **Line interval** | Distance between neighbouring lines of the pattern. See below for coarse and fine intervals. |
+
+There are two ways to use an effect fill:
+
+- **As a visible pattern** with a line interval from about **1 mm**. The pattern reads as a drawing; with lower power than for a flat engraving and a power variation it gets light and dark areas. Example on plywood with a diode laser: maze, 1 mm, gradient at 30°, 10 % to 30 % power. At 10 % the lines nearly vanish there, so start the minimum a little above the power where your material just starts to mark.
+- **As a surface texture** with a fine interval of **0.1–0.2 mm**. The pattern then fills the area almost completely, but its many changes of direction leave a glossy surface with a texture you can feel, unlike a line-by-line engraving. This takes much longer than a coarse interval.
+
+Intervals in between (around 0.5 mm) tend to look blurred, because neighbouring lines grow together.
 
 On lasers with dynamic power (M4) the power follows the actual speed, so varying the power works more reliably than a different speed. If a pattern is missing (an extension was removed), the layer is engraved line by line and the job says so.
 
