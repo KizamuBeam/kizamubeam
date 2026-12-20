@@ -22,7 +22,8 @@ export interface PluginManifest {
   /**
    * Plugin kind: a generator (parameters → parts), a path tool (parameters and the selected shapes → shapes that
    * replace them) or an image filter (parameters and a grayscale image → a grayscale image), #205 stage 3, or an
-   * analyzer (parameters and the analysed objects → numbers, warnings and a table; it never changes the document)
+   * analyzer (parameters and the analysed objects → numbers, warnings and a table; it never changes the document),
+   * or a fill pattern (#639: the areas of a fill layer, interval and seed → laser paths with optional power weights)
    */
   type: PluginType;
   /** part = one part, assembly = several parts (generators only) */
@@ -143,7 +144,7 @@ function netHost(v: unknown, at: string): PluginNetHost {
   return out;
 }
 
-export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter', 'analyzer'] as const;
+export const PLUGIN_TYPES = ['generator', 'pathtool', 'imagefilter', 'analyzer', 'fill'] as const;
 export type PluginType = (typeof PLUGIN_TYPES)[number];
 
 /** What an analyzer gets of the analysed objects: shapes as paths (texts as outlines), images */

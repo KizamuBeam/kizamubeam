@@ -357,6 +357,8 @@ export interface ToolState {
   objects?: { from?: string; subs: number; nodes: number }[];
   /** Image filter: size of the new image */
   image?: { width: number; height: number };
+  /** Fill pattern: number of paths and points */
+  paths?: { count: number; points: number };
   /** Analyzer: the table and the marked objects */
   table?: ToolResult['table'];
   marks?: ToolResult['marks'];
@@ -380,7 +382,7 @@ export async function runTool(m: PluginManifest, params: Record<string, unknown>
     const ctx: ToolContext = { ...SAMPLE_CONTEXT, ...opts.context };
     const r = await x.run(p, input ?? sampleInput(x.type, m), ctx);
     // The analyzer's report is its result
-    const result = x.type === 'analyzer' ? [r.info, r.table ?? null, r.marks ?? null] : (r.objects ?? (r.image ? [r.image.width, r.image.height, Array.from(r.image.data)] : null));
+    const result = x.type === 'analyzer' ? [r.info, r.table ?? null, r.marks ?? null] : x.type === 'fill' ? (r.paths ?? null) : (r.objects ?? (r.image ? [r.image.width, r.image.height, Array.from(r.image.data)] : null));
     const out: ToolState = {
       params: p,
       issues: r.issues.map((i) => ({ ...(i.key ? { key: i.key } : {}), level: i.level, ...(i.code ? { code: i.code } : {}), msg: i.msg })),
@@ -390,6 +392,7 @@ export async function runTool(m: PluginManifest, params: Record<string, unknown>
     };
     if (r.objects) out.objects = r.objects.map((o) => ({ ...(o.from ? { from: o.from } : {}), subs: o.subs.length, nodes: o.subs.reduce((n, sp) => n + sp.nodes.length, 0) }));
     if (r.image) out.image = { width: r.image.width, height: r.image.height };
+    if (r.paths) out.paths = { count: r.paths.length, points: r.paths.reduce((n, p) => n + p.pts.length / 2, 0) };
     if (r.table) out.table = r.table;
     if (r.marks) out.marks = r.marks;
     return out;
@@ -409,7 +412,7 @@ async function checkTool(m: PluginManifest, errors: string[], codes: Set<string>
   const d = await runTool(m);
   note(d, 'defaults');
   if (d.issues.some((i) => i.level === 'error')) errors.push(`defaults: ${d.issues.filter((i) => i.level === 'error').map((i) => i.code ?? i.msg).join(', ')}`);
-  else if (m.type === 'analyzer' ? !d.info.length && !d.table : !d.objects && !d.image) errors.push(m.type === 'analyzer' ? 'defaults: no info or table on the sample input' : 'defaults: no result on the sample input');
+  else if (m.type === 'analyzer' ? !d.info.length && !d.table : m.type === 'fill' ? !d.paths?.count : !d.objects && !d.image) errors.push(m.type === 'analyzer' ? 'defaults: no info or table on the sample input' : 'defaults: no result on the sample input');
   if ((await runTool(m)).geometry !== d.geometry) errors.push('defaults: two runs give different results (use a seed parameter instead of randomness or time)');
   for (const s of m.schema) {
     const steps = s.type === 'enum' ? s.options.filter(([v]) => v !== s.def).map(([v]) => ({ [s.key]: v })) : s.type === 'bool' ? [{ [s.key]: !s.def }] : [];

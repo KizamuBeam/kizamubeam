@@ -73,7 +73,21 @@ Double-click a layer (in the table or in the palette) to open its **Cut Settings
 | **Crosshatch** | A second pass rotated by 90°. |
 | **Bi-directional** | Lasers in both directions (faster). |
 | **Overscan (%)** | Runs past the edges with the laser off, so the head is at full speed when it fires. Avoids darker edges. |
-| **Fill style** | **Line by line**, or **Offset fill**: rings that follow the outline inward. |
+| **Fill style** | **Line by line**, **Offset fill** (rings that follow the outline inward) or **Effect** (see below). |
+
+#### Effect fill
+
+With the fill style **Effect** the laser follows one long path through the shape instead of scanning line by line: a **maze**, a **space-filling curve** (Hilbert or Peano), a **spiral** (round, square or double), **waves** (sine, zigzag or square) or **Truchet arcs**. Lower power or higher speed than for a flat engraving gives a visible texture. The preview above the fields shows the pattern on a small sample plate at the real line interval.
+
+| Setting | Meaning |
+|---|---|
+| **Pattern** | The path the laser follows. Extensions can add more patterns. |
+| *Pattern options* | Depend on the pattern, for example rounded corners for the maze or amplitude and wavelength for waves. |
+| **Seed** | Patterns with chance (maze, Truchet arcs) look different for every seed and the same for the same seed. **Reroll** picks a new one. |
+| **Power variation** | **No variation**, **Noise** (patches of the given size), **Pulse along the path** (weak to strong and back over the given distance), **Rings** around the middle, or **Gradient** in a direction. The power then varies between **Min. power** and **Max. power** of the layer. |
+| **Line interval** | Distance between neighbouring lines of the pattern. Patterns become visible from about 0.5 mm; switching to **Effect** raises a finer interval to 1 mm. |
+
+On lasers with dynamic power (M4) the power follows the actual speed, so varying the power works more reliably than a different speed. If a pattern is missing (an extension was removed), the layer is engraved line by line and the job says so.
 
 **Defaults** resets the fields to the defaults of the selected mode.
 

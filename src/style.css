@@ -1704,6 +1704,23 @@ dialog {
   stroke-width: 2.6;
   stroke-linecap: round;
 }
+/* Effect fill (#639): the pattern on a sample plate, darker = more power */
+.effect-preview .fill-preview-svg {
+  width: 240px;
+  border-radius: 4px;
+}
+.fill-preview-svg .ep-frame {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.6;
+  opacity: 0.35;
+}
+.fill-preview-svg .ep-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .overscan-field {
   display: flex;
   align-items: center;

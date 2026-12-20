@@ -316,6 +316,53 @@ export function checkFilterResult(v: unknown): PluginFilterResult {
   return out;
 }
 
+/**
+ * What a fill pattern gets (#639): the areas of one fill operation as islands (an outline and its holes, each a
+ * closed polygon [x0, y0, x1, y1, …] in mm, holes by even-odd), the line interval in mm and a seed for random
+ * patterns. Same input, same answer: the app caches answers by input.
+ */
+export interface PluginFillInput {
+  areas: number[][][];
+  interval: number;
+  seed: number;
+}
+
+/** A path of a fill pattern: points [x0, y0, x1, y1, …] in mm, optional power weight 0 … 1 per point */
+export interface PluginFillPath {
+  pts: number[];
+  w?: number[];
+}
+
+export interface PluginFillResult {
+  paths: PluginFillPath[];
+  issues: PluginIssue[];
+  info: [PluginText, PluginText][];
+}
+
+/** Paths of one fill answer */
+export const FILL_PATHS = 200_000;
+
+/** Check the answer of a fill pattern's apply(): paths with at least two points, weights in 0 … 1 */
+export function checkFillResult(v: unknown): PluginFillResult {
+  if (!isObj(v)) return fail('result');
+  const issues = v.issues === undefined ? [] : checkIssues(v.issues);
+  const raw = v.paths === undefined ? [] : Array.isArray(v.paths) && v.paths.length <= FILL_PATHS ? v.paths : fail('paths');
+  let points = 0;
+  const paths = raw.map((p): PluginFillPath => {
+    if (!isObj(p) || !Array.isArray(p.pts) || p.pts.length < 4 || p.pts.length % 2) return fail('path');
+    points += p.pts.length / 2;
+    if (points > LIMITS.points) fail('too many points');
+    const pts = p.pts.map((x) => num(x, 'path point'));
+    const out: PluginFillPath = { pts };
+    if (p.w !== undefined) {
+      if (!Array.isArray(p.w) || p.w.length !== pts.length / 2) return fail('path weights');
+      out.w = p.w.map((x) => (typeof x === 'number' && x >= 0 && x <= 1 ? x : fail('path weight')));
+    }
+    return out;
+  });
+  return { paths, issues, info: checkInfo(v.info) };
+}
+
 /** An analysed object as an analyzer gets it (page coordinates in mm, y down) */
 export interface PluginAnalyzeObject {
   id: string;

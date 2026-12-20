@@ -142,7 +142,8 @@ export function buildAppsPanel(ed: Editor) {
   const manage = getAction('packs');
   const buildPackState = () => {
     const gens = pluginGenerators();
-    const ptools = pluginTools();
+    // Fill patterns (#639) are chosen in the layer dialog, not in the toolbox
+    const ptools = pluginTools().filter((x) => x.type !== 'fill');
     groups = buildToolboxGroups([...gens, ...ptools], ICONS);
     const groupById = new Map(groups.map((g) => [g.id, g]));
     const packTiles: Tile[] = [

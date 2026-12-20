@@ -18,7 +18,7 @@ A plugin is an entry of `plugins` in an extension pack ([docs/packs.md](packs.md
 ```jsonc
 {
   "id": "org.example.hole-plate",   // generator id, stored in projects; lowercase letters, digits, dots, hyphens
-  "type": "generator",              // generator, pathtool or imagefilter (see "Path tools and image filters")
+  "type": "generator",              // generator, pathtool, imagefilter, analyzer or fill (see the sections below)
   "api": 1,                         // call protocol (PLUGIN_API); a newer one is refused with an update hint
   "version": 1,                     // version of the parameters (Generator.version)
   "kind": "part",                   // part or assembly
@@ -374,6 +374,26 @@ Column titles and plain info labels are looked up as text codes first; numbers i
 **Headless.** `runTool(manifest, params, input?, { context? })` runs an analyzer on `sampleInput('analyzer', manifest)`: the square with a hole and the open line as `path` objects on layer 0 (line, cut, 3 mm plywood) and a 32 × 24 px gray ramp as an image on layer 1 (fill, engrave, interval 0.1 mm), as far as `accepts` allows, with gray pixels when `imagePixels` is set; context from `SAMPLE_CONTEXT` (a fixed estimate, electricity 0.30 EUR per kWh), each name replaceable, `null` for none. `plugin:check` runs the defaults (they must give info or a table), twice (same report), every choice, and once with every declared context `null` (a crash there is an error). The install test runs the defaults once on the sample.
 
 **SDKs.** TypeScript: `defineAnalyzer({ apply })` with `AnalyzeInput`, `AnalyzeObject`, `AnalyzeLayer`, `AnalyzeResult`, `EstimateContext`, `ElectricityContext`, and `host.context('estimate' | 'electricity')`. Rust: `Plugin::apply` gets the input as JSON; `AnalyzeInput` (`serde_json::from_value`), `AnalyzeResult`, `EstimateContext` and `ElectricityContext` are typed.
+
+## Fill patterns
+
+A **fill pattern** (`"type": "fill"`, [#639](https://github.com/KizamuBeam/kizamubeam/issues/639)) computes the laser path of an effect fill: a fill layer with the fill style **Effect** follows this path instead of scanning line by line. Its manifest is a tool manifest (`params`, `texts` with `name` and `desc`, `icon`, `host`, dialog version 1 fields with showIf); lists, actions, the surface, `inputs`, `tile`, `fit` and the analyzer fields are refused. Fill patterns do not appear in the toolbox: the layer dialog lists them under **Pattern** (the built-in ones first, then those of extensions; an extension cannot take the id of a built-in one) and shows their fields. The layer stores the pattern id and its parameters (`effect` in the layer, see `EffectFill` in `src/model.ts`); a project whose pattern is missing is scanned line by line, with a warning in the job.
+
+`apply` gets one fill operation and may run 30 s:
+
+| Input | Answer |
+| --- | --- |
+| `{ params, areas, interval, seed }`: `areas` lists islands, each an outline and its holes as closed polygons `[x0, y0, x1, y1, …]` in mm on the machine bed (curves flattened, kerf applied, holes by even-odd); `interval` is the layer's line interval in mm, `seed` the layer's seed (whole number) | `{ paths?: [{ pts: [x0, y0, x1, y1, …], w?: [w0, w1, …] }], issues?, info? }`: laser paths in mm, at least two points each, and optionally a power weight 0 … 1 per point (1 = the power the layer gives there) |
+
+**What the app does with the answer.** It clips every path exactly to the areas (a pattern may draw over the bounding box, a curve may run through holes), drops pieces shorter than 0.02 mm, orders the pieces nearest first (an open piece may run backwards) and lasers them at the layer's speed. The power is the layer's max. power; with a weight or a power variation of the layer (noise, pulse along the path, rings, gradient) it lies between min. and max. power: `min + (max − min) × variation × weight`, in 1 % steps, with long segments split so the power can change along them. Passes, Z per pass, sub-layers and air assist work as for any fill; scan angle, cross-hatch, overscan and the scanning offset do not apply.
+
+**Rules.** The same input must give the same answer: the app caches answers by input (the layer dialog preview and the job preview ask often), and randomness must come from `seed`. Keep answers within 1 000 000 points and 200 000 paths (`plugin-bad-output` otherwise); a pattern that would get too fine for the area should report an error issue with a text (the built-in ones say „use at least … mm“) instead of a huge answer. Lines one `interval` apart look like the other fills; most patterns become visible from about 0.5 mm. An issue with level `error` makes the job fall back to line scanning and shows the issue text as a warning.
+
+**Built-in patterns.** `plugins/core-fills` holds the patterns that come with the app (maze, space-filling curve, spiral, waves, Truchet arcs). It is an ordinary plugin folder (`plugin.json` with build recipes, TypeScript sources with the SDK) and a good starting point for an own pattern; `scripts/build-core-plugins.mjs` packs it into `plugins/core/dist/org.kizamubeam.core-fills.kzp`, which the app bundles (`src/plugins/corePack.ts`, registered by `src/plugins/fills.ts`).
+
+**Headless and check.** `sampleInput('fill')` is a 40 mm square with a round hole and a separate 10 mm square at 1 mm interval, seed 1. `plugin:check` runs the defaults (they must give paths), twice (same paths) and every choice. **MCP:** a layer gets an effect fill with `set_layer` (`fillStyle: "effect"`, `effectPattern`, `effectParams`, `effectSeed`, `effectMod`, `effectModSize`, `effectModAngle`); `list_extensions` lists installed fill patterns under `tools` with `type: "fill"`. Tests: `npm run test:effect-fill`.
+
+**SDKs.** TypeScript: `defineFill({ apply })` with `FillInput`, `FillPath` and `FillResult`. Rust: `Plugin::apply` gets the input as JSON and answers with the JSON above.
 
 ## JavaScript
 

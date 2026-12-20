@@ -2,8 +2,8 @@
 // Bearbeitet wird eine Kopie; „Übernehmen“ schreibt alles als einen Undo-Schritt zurück.
 // Sub-Layer bearbeiten dieselben Formen nach dem Layer (z. B. erst füllen, dann ausschneiden) und haben eigene Reiter.
 import type { Editor } from './editor';
-import { h, numInput, speedInput } from './dom';
-import { cleanLayerType, CutSettings, cutSettings, cutsThrough, defaultSubLayer, FillOrder, FillStyle, isCutLayer, Layer, LAYER_TYPES, LayerMode, layerLabel, layerTypeName, PALETTE, SubLayer } from './model';
+import { h, numInput, setTrustedSvg, speedInput } from './dom';
+import { cleanEffect, cleanLayerType, CutSettings, cutSettings, cutsThrough, defaultSubLayer, EffectFill, EffectMod, FillOrder, FillStyle, isCutLayer, Layer, LAYER_TYPES, LayerMode, layerLabel, layerTypeName, PALETTE, SubLayer } from './model';
 import { t } from './i18n';
 import { displaySpeedUnit } from './units';
 import { resetSettings } from './layerCategories';
@@ -12,6 +12,9 @@ import { guessLook, lookName, resolveLook } from './view3d/looks';
 import { library } from './materials';
 import { imageLayerFields } from './imageLayerFields';
 import { imageCutSettings, type ImageCut } from './imageCut';
+import { fieldActive } from './generators/index';
+import { computeFill, fillParams, fillPatterns, getFillPattern } from './plugins/fills';
+import { clipFillPaths, effectModulation, modStep, powerAlong } from './effectFill';
 
 /** Opens "Adjust Image" for a layer; set by the UI module (it lives there) */
 let openAdjust: ((ed: Editor, layer: number) => void) | null = null;
@@ -327,6 +330,116 @@ export function openLayerDialog(ed: Editor, i: number) {
     return `<svg viewBox="0 0 160 120" class="fill-preview-svg" aria-hidden="true"><g${rot}>${body}</g></svg>`;
   };
 
+  // ---------- Effect fill (#639) ----------
+  /** Hint shown once after the dialog changed a value for the effect fill */
+  let effectNote = '';
+  /** Sample for the preview: a 40 × 30 mm plate with a round hole, so the interval shows at its real density */
+  const SAMPLE_W = 40, SAMPLE_H = 30;
+  const sampleRings = () => {
+    const outer = [{ x: 0, y: 0 }, { x: SAMPLE_W, y: 0 }, { x: SAMPLE_W, y: SAMPLE_H }, { x: 0, y: SAMPLE_H }];
+    const hole = Array.from({ length: 48 }, (_, k) => ({ x: 27 + 6 * Math.cos((k / 48) * 2 * Math.PI), y: 15 + 6 * Math.sin((k / 48) * 2 * Math.PI) }));
+    return [outer, hole];
+  };
+  let previewTick = 0;
+  /** The pattern on the sample, drawn as it would be lasered: darker = more power */
+  const effectPreview = (c: Entry) => {
+    const el = h('div', { class: 'fill-preview effect-preview', 'aria-hidden': 'true' });
+    const ef = cleanEffect(c.effect);
+    const tick = ++previewTick;
+    const rings = sampleRings();
+    const k = 160 / SAMPLE_W;
+    const frame = `<rect x="0.5" y="0.5" width="159" height="119" class="ep-frame"/><circle cx="${27 * k}" cy="${15 * k}" r="${6 * k}" class="ep-frame"/>`;
+    setTrustedSvg(el, `<svg viewBox="0 0 160 120" class="fill-preview-svg" aria-hidden="true">${frame}</svg>`);
+    const req = { areas: [rings.map((r) => r.flatMap((q) => [q.x, q.y]))], interval: Math.max(0.01, c.interval), seed: ef.seed };
+    void computeFill(ef.pattern, ef.params, req).then((r) => {
+      if (tick !== previewTick || !el.isConnected) return;
+      if ('error' in r) {
+        el.replaceChildren(h('div', { class: 'note' }, r.error));
+        return;
+      }
+      const b = { x0: 0, y0: 0, x1: SAMPLE_W, y1: SAMPLE_H };
+      const mod = effectModulation(ef, b);
+      const sMax = 1, sMin = Math.min(1, c.power > 0 ? Math.max(0, c.minPower) / c.power : 0);
+      // Segments by power in ten steps, one path element per step
+      const byStep = new Map<number, string[]>();
+      const len = { v: 0 };
+      const F = (v: number) => String(Math.round(v * k * 10) / 10);
+      for (const p of clipFillPaths(r.paths, rings)) {
+        const { pts, s: ps } = powerAlong(p, sMin, sMax, mod, modStep(ef, b), len);
+        for (let i = 1; i < pts.length; i++) {
+          const st = Math.round(ps[i - 1] * 10);
+          if (!st) continue;
+          let list = byStep.get(st);
+          if (!list) byStep.set(st, (list = []));
+          // y down on screen
+          list.push(`M${F(pts[i - 1].x)} ${F(SAMPLE_H - pts[i - 1].y)}L${F(pts[i].x)} ${F(SAMPLE_H - pts[i].y)}`);
+        }
+      }
+      const w = Math.max(0.6, Math.min(2.5, c.interval * k * 0.35));
+      let body = '';
+      for (const [st, d] of [...byStep].sort((a, b) => a[0] - b[0])) body += `<path d="${d.join('')}" class="ep-path" stroke-width="${w.toFixed(2)}" opacity="${(0.15 + 0.85 * (st / 10)).toFixed(2)}"/>`;
+      setTrustedSvg(el, `<svg viewBox="0 0 160 120" class="fill-preview-svg" aria-hidden="true">${frame}${body}</svg>`);
+    });
+    return el;
+  };
+
+  /** Pattern choice, its own parameters, seed and power modulation */
+  const effectFields = (c: Entry): HTMLElement[] => {
+    const ef: EffectFill = (c.effect = cleanEffect(c.effect));
+    const patterns = fillPatterns();
+    const x = getFillPattern(ef.pattern);
+    const pick = h('select', {
+      onchange: (e: Event) => {
+        ef.pattern = (e.target as HTMLSelectElement).value;
+        ef.params = {};
+        render();
+      },
+    },
+      ...patterns.map((p) => h('option', { value: p.id, selected: p.id === ef.pattern }, p.name)),
+      ...(x ? [] : [h('option', { value: ef.pattern, selected: true }, t('{id} (nicht installiert)', { id: ef.pattern }))]),
+    );
+    const out: HTMLElement[] = [...row(t('Muster'), pick, x?.desc || undefined)];
+    if (x?.desc) out.push(h('span', { class: 'sub note' }, x.desc));
+    if (x) {
+      const p = fillParams(x, ef.params);
+      for (const sp of x.schema) {
+        if (sp.type === 'data' || sp.type === 'text' || !fieldActive(sp, p)) continue;
+        const set = (v: number | string | boolean) => {
+          ef.params = { ...p, [sp.key]: v };
+          render();
+        };
+        if (sp.type === 'bool') out.push(h('span', { class: 'checks' }, check(sp.label, () => p[sp.key] === true, set, sp.title)));
+        else if (sp.type === 'enum')
+          out.push(...row(sp.label, h('select', { onchange: (e: Event) => set((e.target as HTMLSelectElement).value) }, ...sp.options.map(([v, label]) => h('option', { value: v, selected: p[sp.key] === v }, label))), sp.title));
+        else {
+          const unit = sp.type === 'length' ? ' (mm)' : sp.type === 'angle' ? ' (°)' : '';
+          out.push(...row(sp.label + unit, num(() => Number(p[sp.key]), set, sp.min, sp.max, sp.type === 'int', sp.title), sp.title));
+        }
+      }
+    }
+    const seed = num(() => ef.seed, (v) => ((ef.seed = v), render()), 0, 999999, true, t('Gleicher Zufallswert, gleiches Muster'));
+    out.push(...row(t('Zufallswert'), h('span', { class: 'overscan-field' }, seed,
+      h('button', { type: 'button', class: 'btn small', title: t('Neuen Zufallswert wählen'), onclick: () => ((ef.seed = Math.floor(Math.random() * 1e6)), render()) }, t('Neu würfeln'))),
+    t('Gleicher Zufallswert, gleiches Muster')));
+    const mods: [EffectMod, string][] = [['off', t('Keine Variation')], ['noise', t('Rauschen')], ['pulse', t('Puls entlang des Pfads')], ['radial', t('Ringe')], ['gradient', t('Verlauf')]];
+    const modTip = t('Die Leistung wechselt zwischen Min. und Max. Leistung des Layers.');
+    out.push(...row(t('Leistungsvariation'), h('select', { onchange: (e: Event) => ((ef.mod = (e.target as HTMLSelectElement).value as EffectMod), render()) }, ...mods.map(([v, label]) => h('option', { value: v, selected: ef.mod === v }, label))), modTip));
+    if (ef.mod === 'gradient') out.push(...row(t('Richtung (°)'), num(() => ef.modAngle, (v) => ((ef.modAngle = v), render()), -360, 360, false, t('0° = von links nach rechts'))));
+    else if (ef.mod !== 'off') {
+      const tip = ef.mod === 'noise' ? t('Größe der Flecken') : ef.mod === 'pulse' ? t('Strecke entlang des Pfads für einen Wechsel von schwach zu stark und zurück') : t('Abstand der Ringe');
+      out.push(...row(t('Größe (mm)'), num(() => ef.modSize, (v) => ((ef.modSize = v), render()), 0.1, 1000, false, tip), tip));
+    }
+    if (ef.mod !== 'off') {
+      out.push(h('span', { class: 'sub note' }, modTip + (c.minPower >= c.power ? ' ' + t('Min. Leistung liegt nicht unter Max. Leistung: Es gibt nichts zu variieren.') : '')));
+    }
+    out.push(h('span', { class: 'sub note' }, t('Ab etwa 0,5 mm Zeilenabstand wird das Muster sichtbar. Bei Lasern mit dynamischer Leistung (M4) wirkt die Leistungsvariation zuverlässiger als eine andere Geschwindigkeit.')));
+    if (effectNote) {
+      out.push(h('span', { class: 'sub note' }, effectNote));
+      effectNote = '';
+    }
+    return out;
+  };
+
   const fillSection = (c: Entry) => {
     const interval = num(() => c.interval, (v) => ((c.interval = v), (lpi.value = String(Math.round(25.4 / v))), render()), 0.01, 5, false, t('Abstand der Füllzeilen in mm'));
     const lpi = num(() => Math.round(25.4 / c.interval), (v) => ((c.interval = Math.round((25.4 / v) * 10000) / 10000), (interval.value = String(c.interval)), render()), 5, 2540, false, t('Zeilen pro Zoll'));
@@ -339,13 +452,22 @@ export function openLayerDialog(ed: Editor, i: number) {
     const style = h('select', {
       onchange: (e: Event) => {
         c.fillStyle = (e.target as HTMLSelectElement).value as FillStyle;
+        if (c.fillStyle === 'effect') {
+          c.effect = cleanEffect(c.effect);
+          // Patterns need room to show: a scan interval (0.1 mm) would make them a flat fill and a huge job
+          if (c.interval < 0.3) {
+            c.interval = 1;
+            effectNote = t('Zeilenabstand auf 1 mm gesetzt: Bei feinerem Abstand ist das Muster nicht mehr zu sehen.');
+          }
+        }
         render();
       },
     },
-      h('option', { value: 'scan', selected: c.fillStyle !== 'offset' }, t('Zeilenweise')),
+      h('option', { value: 'scan', selected: c.fillStyle !== 'offset' && c.fillStyle !== 'effect' }, t('Zeilenweise')),
       h('option', { value: 'offset', selected: c.fillStyle === 'offset' }, t('Kontur folgend')),
+      h('option', { value: 'effect', selected: c.fillStyle === 'effect' }, t('Effekt')),
     );
-    const isScan = c.fillStyle !== 'offset';
+    const isScan = c.fillStyle !== 'offset' && c.fillStyle !== 'effect';
     // Anzeige-mm zum Überfahrweg: % × (Vorschub mm/s); reine Darstellung, Formel steht in gcode.ts (emitEntry)
     const overscanMm = ((Math.max(0, c.overscan) / 100) * (c.speed / 60)).toFixed(2);
     const order = h('select', {
@@ -363,7 +485,8 @@ export function openLayerDialog(ed: Editor, i: number) {
     return h('div', {},
       h('div', { class: 'form' },
         ...row(t('Füllart'), style, t('Zeilenweise: Fläche Zeile für Zeile abtasten. Kontur folgend: Ringe, die dem Umriss nach innen folgen (gut für schmale Rahmen, Schrift und Ornamente).')),
-        ...[h('div', { class: 'fill-preview', 'aria-hidden': 'true', svg: fillPreviewSvg(c) })],
+        ...[c.fillStyle === 'effect' ? effectPreview(c) : h('div', { class: 'fill-preview', 'aria-hidden': 'true', svg: fillPreviewSvg(c) })],
+        ...(c.fillStyle === 'effect' ? effectFields(c) : []),
         ...(isScan ? row(t('Füllreihenfolge'), order, t('Alles zusammen: alle Formen in einem Durchgang. Gruppenweise: jede oberste Gruppe (sonst alles Ungruppierte) für sich. Formen einzeln: jede Form für sich — weniger Leerfahrt über Leerräume.')) : []),
         ...(isScan ? [h('span', { class: 'checks' }, check(t('Flutfüllung'), () => c.floodFill, (v) => ((c.floodFill = v), render()), t('Pfadplanung über leere Bereiche hinweg statt Zeile für Zeile (nur Zeilenfüllen, füllt immer Form für Form).')))]: []),
         ...row(t('Zeilenabstand (mm)'), interval),
@@ -374,7 +497,7 @@ export function openLayerDialog(ed: Editor, i: number) {
               h('span', { class: 'sub note' }, maxRingsNote()),
             ]
           : []),
-        ...(c.fillStyle === 'offset'
+        ...(c.fillStyle !== 'scan'
           ? []
           : [
               ...row(t('Scanwinkel (°)'), num(() => c.angle, (v) => ((c.angle = v), render()), -180, 180, false, t('0° = waagerechte Zeilen, 90° = senkrechte'))),

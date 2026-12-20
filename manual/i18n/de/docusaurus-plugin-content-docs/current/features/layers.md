@@ -73,7 +73,21 @@ Ein Doppelklick auf einen Layer (in der Tabelle oder in der Palette) öffnet sei
 | **Kreuzschraffur** | Ein zweiter, um 90° gedrehter Durchgang. |
 | **Bidirektional** | Lasert in beide Richtungen (schneller). |
 | **Überfahrweg (%)** | Fährt mit ausgeschaltetem Laser über die Ränder hinaus, damit der Kopf beim Einschalten volle Geschwindigkeit hat. Vermeidet dunklere Ränder. |
-| **Füllart** | **Zeilenweise** oder **Kontur folgend**: Ringe, die der Kontur nach innen folgen. |
+| **Füllart** | **Zeilenweise**, **Kontur folgend** (Ringe, die der Kontur nach innen folgen) oder **Effekt** (siehe unten). |
+
+#### Effektfüllung
+
+Mit der Füllart **Effekt** folgt der Laser einem langen Pfad durch die Form, statt Zeile für Zeile zu fahren: einem **Labyrinth**, einer **raumfüllenden Kurve** (Hilbert oder Peano), einer **Spirale** (rund, eckig oder doppelt), **Wellen** (Sinus, Zickzack oder Rechteck) oder **Truchet-Bögen**. Mit weniger Leistung oder mehr Geschwindigkeit als bei einer flächigen Gravur entsteht eine sichtbare Struktur. Die Vorschau über den Feldern zeigt das Muster auf einer kleinen Beispielplatte im echten Zeilenabstand.
+
+| Einstellung | Bedeutung |
+|---|---|
+| **Muster** | Der Pfad, dem der Laser folgt. Erweiterungen können weitere Muster mitbringen. |
+| *Optionen des Musters* | Je nach Muster, zum Beispiel abgerundete Ecken beim Labyrinth oder Amplitude und Wellenlänge bei Wellen. |
+| **Zufallswert** | Muster mit Zufall (Labyrinth, Truchet-Bögen) sehen für jeden Wert anders aus, für denselben Wert gleich. **Neu würfeln** wählt einen neuen. |
+| **Leistungsvariation** | **Keine Variation**, **Rauschen** (Flecken der angegebenen Größe), **Puls entlang des Pfads** (schwach bis stark und zurück über die angegebene Strecke), **Ringe** um die Mitte oder **Verlauf** in eine Richtung. Die Leistung liegt dann zwischen **Min. Leistung** und **Max. Leistung** des Layers. |
+| **Zeilenabstand** | Abstand benachbarter Linien des Musters. Ab etwa 0,5 mm wird das Muster sichtbar; beim Umschalten auf **Effekt** wird ein feinerer Abstand auf 1 mm gesetzt. |
+
+Bei Lasern mit dynamischer Leistung (M4) folgt die Leistung der tatsächlichen Geschwindigkeit, deshalb wirkt eine Leistungsvariation zuverlässiger als eine andere Geschwindigkeit. Fehlt ein Muster (eine Erweiterung wurde entfernt), wird der Layer zeilenweise graviert, und der Job weist darauf hin.
 
 **Standardwerte** setzt die Felder auf die Vorgaben des gewählten Modus zurück.
 

@@ -3,7 +3,7 @@
 // Laufzeit schätzen und Rahmenfahrten erzeugen. Alles in Maschinenkoordinaten (mm, Ursprung unten links, y nach oben).
 import ClipperLib from 'clipper-lib';
 import type { EnergySettings } from './energy';
-import { apply, CutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
+import { apply, cleanEffect, CutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
 import { bezierPt, segments, shapeSubs } from './geom';
 import { loadFont, textToSubs } from './fonts';
 import { ImageProcessingError, imageRasterGeometry, nativeScanLines, outputGrid, processImage } from './images';
@@ -19,6 +19,7 @@ import { ruidaParamsForJob, sanitizeRuidaFilename, writeRuida } from './ruida';
 import { normalizeMacroVars, normalizeMacros, type Macro } from './macros';
 import { checkCustomGcode, compileJobGraph, nodeLabel, pauseSupported, stepDeviations, type JobPart, type JobStep, type OpStep, type OrderPreset, type StepOverride } from './jobGraph';
 import { spaceOffsetRings, type OffsetRing } from './offsetSpacing';
+import { boundsOfRings, clipFillPaths, effectFillSource, effectModulation, modStep, orderFillPaths, powerAlong, type WeightedPath } from './effectFill';
 export { sanitizeRuidaFilename };
 
 // ---------- Geräte und Firmware ----------
@@ -2036,7 +2037,40 @@ function countManualViolations(polys: Poly[]): number {
 }
 
 /** Bewegungen einer Bearbeitung; pass(p) setzt vor jedem Durchgang den Z-Versatz */
-function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number, flip: { v: boolean }, pass: (p: number) => void, ord: OrderOpts, travel?: number, scanOff?: ScanOffset) {
+/** Effect fill (#639) of one operation, computed before emitEntry: clipped paths and the power along them */
+interface EffectPrepared {
+  paths: WeightedPath[];
+  mod: ((x: number, y: number, len: number) => number) | null;
+  step: number;
+}
+
+/**
+ * Ask the fill pattern for the paths of an effect fill. null when no pattern can answer (no source, a missing or
+ * failing plugin): the warning says so and the operation is filled line by line instead.
+ */
+async function prepareEffect(e: CutEntry, polys: Poly[], warnings: string[]): Promise<EffectPrepared | null> {
+  const ef = cleanEffect(e.effect);
+  const islands = unionIslands(polys);
+  if (!islands.length) return { paths: [], mod: null, step: 1 };
+  const src = effectFillSource();
+  if (!src) {
+    warnings.push(t('Effektfüllungen sind hier nicht verfügbar; der Layer wird zeilenweise gefüllt.'));
+    return null;
+  }
+  const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+  const parts = islands.map((isl) => islandPolys(isl).map((p) => p.pts));
+  const areas = parts.map((isl) => isl.map((ring) => ring.flatMap((q) => [r4(q.x), r4(q.y)])));
+  const r = await src(ef.pattern, ef.params, { areas, interval: Math.max(0.01, e.interval), seed: ef.seed });
+  if ('error' in r) {
+    warnings.push(t('Effektfüllung: {message} Der Layer wird zeilenweise gefüllt.', { message: r.error }));
+    return null;
+  }
+  const rings = parts.flat();
+  const b = boundsOfRings(rings);
+  return { paths: clipFillPaths(r.paths, rings), mod: effectModulation(ef, b), step: modStep(ef, b) };
+}
+
+function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number, flip: { v: boolean }, pass: (p: number) => void, ord: OrderOpts, travel?: number, scanOff?: ScanOffset, effect?: EffectPrepared | null) {
   const s = e.power / 100;
   const passes = Math.max(1, e.passes);
   // Geplanter Laserstart je Bahn/Block: erster Laser-Ein-Punkt im frisch erzeugten Movements-Bereich [from, mv.n)
@@ -2045,6 +2079,24 @@ function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number
     const i = firstLaserMove(mv, from, mv.n);
     if (i >= 0) mv.starts.push(i);
   };
+  if (e.mode === 'fill' && e.fillStyle === 'effect' && effect) {
+    // Effect fill: follow the pattern's paths, nearest first; the power varies between min and max power when the
+    // pattern weights it or the layer modulates it (otherwise max power, like the other fills)
+    const sMin = Math.min(s, Math.max(0, e.minPower) / 100);
+    const paths = orderFillPaths(effect.paths, { x: mv.lastX(), y: mv.lastY() });
+    for (let p = 0; p < passes; p++) {
+      pass(p);
+      const len = { v: 0 };
+      for (const path of paths) {
+        const { pts, s: ps } = powerAlong(path, sMin, s, effect.mod, effect.step, len);
+        const from = mv.n;
+        mv.push(pts[0].x, pts[0].y, 0, 0, li, MOVE_TRAVEL, si);
+        for (let i = 1; i < pts.length; i++) mv.push(pts[i].x, pts[i].y, e.speed, ps[i - 1], li, ps[i - 1] > 0 ? MOVE_ENGRAVE : MOVE_TRAVEL, si);
+        captureStart(from);
+      }
+    }
+    return;
+  }
   if (e.mode === 'fill' && e.fillStyle === 'offset') {
     const rings = offsetFillRings(polys, Math.max(0.01, e.interval), { x: mv.lastX(), y: mv.lastY() }, e.maxRings);
     for (let p = 0; p < passes; p++) {
@@ -2854,11 +2906,17 @@ export async function buildJob(inp: JobInput): Promise<Job> {
         mv.zCur = 0;
       }
     }
-    entriesOf(L).forEach(({ e: e0, sub }, k) => {
+    for (const [k, { e: e0, sub }] of entriesOf(L).entries()) {
       const polys = bk.sets[k] && partOf(bk.sets[k], part);
-      if (!polys?.length) return;
+      if (!polys?.length) continue;
       // Step overrides from the job graph apply to the layer's own settings, not to its sub-layers
-      const e = sub === -1 && Object.keys(over).length ? ({ ...e0, ...over } as CutEntry) : e0;
+      let e = sub === -1 && Object.keys(over).length ? ({ ...e0, ...over } as CutEntry) : e0;
+      // Effect fill (#639): the pattern computes its paths first; without an answer the layer is scanned
+      let effect: EffectPrepared | null = null;
+      if (e.mode === 'fill' && e.fillStyle === 'effect') {
+        effect = await prepareEffect(e, polys, warnings);
+        if (!effect) e = { ...e, fillStyle: 'scan' };
+      }
       if (!useZ && (e.zOffset || e.zStep)) zSkipped = true;
       // Z je Durchgang: erster Durchgang beim Z-Versatz, jeder weitere um zStep tiefer
       const pass = (p: number) => (mv.zCur = useZ ? e.zOffset + p * e.zStep : 0);
@@ -2867,9 +2925,9 @@ export async function buildJob(inp: JobInput): Promise<Job> {
         manualViolations += countManualViolations(polys);
       }
 
-      emitEntry(mv, e, polys, li, sub, flip, pass, ord, whitespaceTravel(device), scanOff);
+      emitEntry(mv, e, polys, li, sub, flip, pass, ord, whitespaceTravel(device), scanOff, effect);
       mv.zCur = 0;
-    });
+    }
   };
 
   const graph = doc.jobGraph?.enabled ? doc.jobGraph : null;

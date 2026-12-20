@@ -5,7 +5,7 @@ import { hasPlaceholders } from './params';
 import { barcodeData } from './barcode';
 import type { Editor } from './editor';
 import { boundsOf, Box, shapeSubs, subsToD, textOutline } from './geom';
-import { apply, CutSettings, IDENT, isOff, layerLabel, Mat, mul, Obj, rectCorners } from './model';
+import { apply, cleanEffect, CutSettings, IDENT, isOff, layerLabel, Mat, mul, Obj, rectCorners } from './model';
 import { shapeCenters } from './arcs';
 import { library } from './materials';
 import { genLabel } from './generators';
@@ -186,6 +186,10 @@ function cutInfo(L: Omit<CutSettings, 'air' | 'look' | 'sub'>): Record<string, u
     if (L.ramp.enabled) Object.assign(out, { powerRamp: true, rampLength: L.ramp.length, rampAngle: L.ramp.angle, rampEnds: L.ramp.ends });
   } else {
     Object.assign(out, { fillStyle: L.fillStyle, interval: L.interval, angle: L.angle, crossHatch: L.crossHatch, bidirectional: L.bidirectional, overscan: L.overscan });
+    if (L.fillStyle === 'effect') {
+      const ef = cleanEffect(L.effect);
+      Object.assign(out, { effectPattern: ef.pattern, effectParams: ef.params, effectSeed: ef.seed, effectMod: ef.mod, effectModSize: ef.modSize, effectModAngle: ef.modAngle });
+    }
   }
   if (L.zOffset || L.zStep) Object.assign(out, { zOffset: L.zOffset, zStep: L.zStep });
   return out;

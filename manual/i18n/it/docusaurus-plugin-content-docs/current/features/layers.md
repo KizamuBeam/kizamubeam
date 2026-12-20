@@ -73,7 +73,21 @@ Un doppio clic su un livello (nella tabella o nella tavolozza) apre le sue **Imp
 | **Tratteggio incrociato** | Un secondo passaggio ruotato di 90°. |
 | **Bidirezionale** | Lavora in entrambe le direzioni (più veloce). |
 | **Overscan (%)** | Supera i bordi con il laser spento, così la testa è a piena velocità quando si accende. Evita bordi più scuri. |
-| **Stile riempimento** | **Riga per riga** o **Riempimento a offset**: anelli che seguono il contorno verso l’interno. |
+| **Stile riempimento** | **Riga per riga**, **Riempimento a offset** (anelli che seguono il contorno verso l’interno) o **Effetto** (vedi sotto). |
+
+#### Riempimento effetto
+
+Con lo stile **Effetto** il laser segue un lungo percorso nella forma invece di procedere riga per riga: un **labirinto**, una **curva che riempie lo spazio** (Hilbert o Peano), una **spirale** (rotonda, quadrata o doppia), **onde** (sinusoide, zigzag o quadra) o **archi di Truchet**. Con meno potenza o più velocità rispetto a un’incisione piena si ottiene una texture visibile. L’anteprima sopra i campi mostra il motivo su una piccola lastra di esempio con l’intervallo reale.
+
+| Impostazione | Significato |
+|---|---|
+| **Motivo** | Il percorso che segue il laser. Le estensioni possono aggiungere altri motivi. |
+| *Opzioni del motivo* | Dipendono dal motivo, per esempio angoli arrotondati per il labirinto o ampiezza e lunghezza d’onda per le onde. |
+| **Seme** | I motivi casuali (labirinto, archi di Truchet) cambiano con ogni seme e restano uguali con lo stesso seme. **Rigenera** ne sceglie uno nuovo. |
+| **Variazione di potenza** | **Nessuna variazione**, **Rumore** (macchie della dimensione indicata), **Impulso lungo il percorso** (da debole a forte e ritorno sulla distanza indicata), **Anelli** attorno al centro o **Gradiente** in una direzione. La potenza varia allora tra **Potenza min.** e **Potenza max.** del livello. |
+| **Intervallo** | Distanza tra linee vicine del motivo. Il motivo diventa visibile da circa 0,5 mm; passando a **Effetto** un intervallo più fine viene portato a 1 mm. |
+
+Sui laser con potenza dinamica (M4) la potenza segue la velocità reale, quindi variare la potenza funziona meglio che cambiare la velocità. Se un motivo manca (un’estensione è stata rimossa), il livello viene inciso riga per riga e il lavoro lo segnala.
 
 **Valori predefiniti** riporta i campi ai valori predefiniti della modalità scelta.
 
