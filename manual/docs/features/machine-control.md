@@ -153,6 +153,27 @@ Each laser is a **device** with its own connection, work area and settings. Pick
 - **test fire** (see above),
 - **FluidNC** extras (see below).
 
+### Scanning offset
+
+When a fill or an image is engraved in both directions, the laser fires a moment late, and the lines of one direction end up shifted against the lines of the other. Edges then look doubled or ghosted, more so at higher speeds. The **scanning offset** corrects this: every scan line is moved along its own direction of travel by a distance that depends on the speed of the layer.
+
+The table is in the device settings, tab **General**, section **Scanning offset**:
+
+![Device settings, tab General: the scanning offset switched on, with a table of five speeds and their offsets in mm](/img/scanning-offset-en.png)
+
+1. Engrave a small filled rectangle with **Bi-directional** switched on, at the speeds you use. If the edges on the left and right look doubled, measure the gap between the two edges.
+2. Tick **Enable scanning offset** and choose **Add row**. Enter the speed and, as the offset, half of the measured gap in mm. Add one row per speed you measured.
+3. Engrave the rectangle again and adjust the values until the edges line up.
+
+Between two rows the offset is interpolated; above the last and below the first row it continues in a straight line through the two nearest rows, and is never larger than 20 mm in either direction. A single row gives the same offset at every speed. A row accepts offsets from −20 to 20 mm, and a table holds at most 50 rows.
+
+Good to know:
+
+- The offset applies to scan fill, flood fill and images. Cuts, lines and offset fill are not changed.
+- It also applies to fill in one direction only. There it moves the whole fill against the outlines of the same design by the offset; if fill and outline no longer match, lower the values or switch the table off for that job.
+- The preview always shows the design without the offset. Only jobs that are sent or saved get it.
+- A LightBurn device file (`.lbdev`, `.lbzip`) that carries a scanning offset table brings the table along on import. It arrives switched off: check the values and tick **Enable scanning offset**.
+
 ## FluidNC extras
 
 With a FluidNC controller, **Laser → FluidNC** offers:

@@ -326,9 +326,15 @@ export interface ScanOffset {
   rows: { speed: number; offset: number }[];
 }
 
+/** Grenzen der Scan-Versatz-Tabelle, gleich für Gerätepakete, Gerätedialog und LightBurn-Import (#637) */
+export const SCAN_OFFSET_MAX = 20;
+export const SCAN_OFFSET_MAX_ROWS = 50;
+
 /**
  * Versatz in mm für eine Scangeschwindigkeit (mm/min): linear zwischen den Tabellenzeilen, außerhalb
- * linear über die zwei nächsten Zeilen fortgesetzt. Eine Zeile = konstant. Aus oder leer = 0.
+ * linear über die zwei nächsten Zeilen fortgesetzt, das Ergebnis auf ±SCAN_OFFSET_MAX begrenzt (#637: eine
+ * steile Tabelle und eine hohe Geschwindigkeit ergäben sonst beliebig große Versätze). Eine Zeile = konstant.
+ * Aus oder leer = 0.
  */
 export function scanOffsetAt(so: ScanOffset | undefined, speed: number): number {
   if (!so?.enabled || !Array.isArray(so.rows) || !Number.isFinite(speed)) return 0;
@@ -336,12 +342,13 @@ export function scanOffsetAt(so: ScanOffset | undefined, speed: number): number 
     .filter((q) => Number.isFinite(q.speed) && q.speed > 0 && Number.isFinite(q.offset))
     .sort((p, q) => p.speed - q.speed)
     .filter((q, i, a) => i === 0 || q.speed !== a[i - 1].speed);
-  if (r.length < 2) return r[0]?.offset ?? 0;
+  const lim = (v: number) => Math.max(-SCAN_OFFSET_MAX, Math.min(SCAN_OFFSET_MAX, v));
+  if (r.length < 2) return lim(r[0]?.offset ?? 0);
   let i = 1;
   while (i < r.length - 1 && r[i].speed < speed) i++;
   const a = r[i - 1],
     b = r[i];
-  return a.offset + ((b.offset - a.offset) * (speed - a.speed)) / (b.speed - a.speed);
+  return lim(a.offset + ((b.offset - a.offset) * (speed - a.speed)) / (b.speed - a.speed));
 }
 
 export const DEFAULT_DEVICE: Device = {

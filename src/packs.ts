@@ -2,7 +2,7 @@
 // nachladen lassen. Alles wird beim Lesen gegen das Format geprüft und auf erlaubte Felder beschränkt. Since format
 // version 2 a pack may also bring plugins (program code, issue #205); they run only in the sandbox of src/plugins. Gespeichert wird in der Desktop-App im Einstellungsordner (Rust: packs.rs),
 // im Browser im lokalen Speicher. Die Prüflogik wird mit `npm run test:packs` getestet.
-import { Device, Firmware, FIRMWARES, LASER_TYPES, LaserModule, LaserType } from './gcode';
+import { Device, Firmware, FIRMWARES, LASER_TYPES, LaserModule, LaserType, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS } from './gcode';
 import { builtinPresetFiles } from './builtinPresets';
 import { library, MaterialEntry, sanitizeEntry } from './materials';
 import { loadDoc } from './model';
@@ -194,10 +194,10 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   // Scan-Versatz-Tabelle: Maschinenkalibrierung, Geschwindigkeit in mm/min
   const so = r.scanOffset as Record<string, unknown> | undefined;
   if (so && typeof so === 'object' && Array.isArray(so.rows)) {
-    const rows = (so.rows as unknown[]).slice(0, 50).flatMap((q) => {
+    const rows = (so.rows as unknown[]).slice(0, SCAN_OFFSET_MAX_ROWS).flatMap((q) => {
       const o = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>;
       const speed = numIn(o.speed, 1, 6_000_000);
-      const offset = numIn(o.offset, -20, 20);
+      const offset = numIn(o.offset, -SCAN_OFFSET_MAX, SCAN_OFFSET_MAX);
       return speed !== undefined && offset !== undefined ? [{ speed, offset }] : [];
     });
     p.scanOffset = { enabled: so.enabled === true && rows.length > 0, rows };
