@@ -168,7 +168,11 @@ await test('Ruida reference driver writes the same job bytes as the built-in Rui
       const devR = newDev({ fw: 'ruida', ruidaOrigin: origin as never, ruidaMagic: magic as never, ruidaLaser: laser as never, ...common });
       const job = await buildJob({ doc, layer: layerFn, imgLayer: (await import('../src/model')).defaultImageLayer, device: devR, only: null, position: null, forPreview: false });
       assert.ok(job.moves.n > 100, 'a job with fills and long moves');
-      const want = writeRuida(job.moves, ruidaParamsForJob(job, devR, layerFn));
+      // The reference driver writes every layer with the vector encoding. Ruida scan layers (work mode 2, #636) are
+      // built-in only, and buildJob marks them only for fw 'ruida', so a plugin device never gets them: compare
+      // with the built-in output of the same moves without scan layers.
+      const { scan: _scan, ...vectorJob } = job as typeof job & { scan?: number[] };
+      const want = writeRuida(job.moves, ruidaParamsForJob(vectorJob, devR, layerFn));
       const devP = newDev({ fw: 'plugin', driver: ruida.id, ...common });
       const input = driverJobInput(job.moves, devP, 'test', layerFn);
       const device = (transport: string) => ({ name: 'Ruida', bedW: 600, bedH: 400, baud: 115200, laser: null, transport, settings: { origin, magic, laser } });
