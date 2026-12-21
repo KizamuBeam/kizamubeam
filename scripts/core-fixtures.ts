@@ -136,6 +136,29 @@ function ruidaCase(startFrom: 'absolute' | 'current', origin: 'top-right' | 'bot
   };
 }
 
+// Ruida scan layer 0 (short and long lines, a long step, an in-line gap),
+// then vector layer 1, then scan layer 2 again
+function ruidaScanCase(laser: '1' | '2') {
+  const mv = new Moves(0, 0);
+  mv.push(100, 50, 0, 0, 0);
+  mv.push(160, 50, 3000, 0.3, 0);
+  mv.push(160.1, 50.1, 0, 0, 0);
+  mv.push(155, 50.1, 3000, 0.3, 0);
+  mv.push(150, 50.1, 3000, 0, 0);
+  mv.push(140, 50.1, 3000, 0.25, 0);
+  mv.push(100, 70, 0, 0, 0);
+  mv.push(103.5, 70, 3000, 0.3, 0);
+  mv.push(20, 40, 0, 0, 1);
+  mv.push(60, 55.125, 1800, 0.8, 1);
+  mv.push(200, 10, 0, 0, 2);
+  mv.push(210, 10, 6000, 0.2, 2);
+  const est = estimate(mv, newDevice({ fw: 'ruida' }));
+  const layers = ruidaLayersFromMoves(mv, (i) => ({ ...defaultLayer(i), speed: i === 1 ? 1800 : i === 2 ? 6000 : 3000, power: i === 1 ? 80 : i === 2 ? 20 : 30, minPower: i === 0 ? 10 : 0 }))
+    .map((l) => (l.index !== 1 ? { ...l, scan: true } : l));
+  const params: RuidaParams = { x0: 0, y0: 0, bedW: 600, bedH: 400, origin: 'top-right', startFrom: 'absolute', magic: 0x88, laser, returnHome: false, air: [0, 1], layers };
+  return { packed: arr(packMoves(mv, est.t, JSON.stringify(params))), bytes: arr(writeRuida(mv, params)) };
+}
+
 const out = {
   src: { w: SW, h: SH, v: arr(src) },
   down: arr(down),
@@ -150,6 +173,8 @@ const out = {
   ruida: [
     ruidaCase('absolute', 'top-right', '88', '1'),
     ruidaCase('current', 'bottom-left', '11', 'both'),
+    ruidaScanCase('1'),
+    ruidaScanCase('2'),
   ],
 };
 mkdirSync(new URL('../src-tauri/core/tests/fixtures/', import.meta.url), { recursive: true });

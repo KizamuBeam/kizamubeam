@@ -193,6 +193,8 @@ export interface RuidaLayerParam {
   power: number;
   minPower: number;
   color: number;
+  /** Scan layer like LightBurn's fill (work mode 2; for the line sequence see writeRuidaPlain) */
+  scan?: boolean;
 }
 
 export interface RuidaParams {
@@ -284,7 +286,7 @@ export function ruidaParamsForJob(
     laser: d.ruidaLaser ?? '1',
     returnHome: d.returnHome,
     air: job.air,
-    layers: ruidaLayersFromMoves(job.moves, layerOf),
+    layers: ruidaLayersFromMoves(job.moves, layerOf).map((l) => (job.scan?.includes(l.index) ? { ...l, scan: true } : l)),
     ...(opts?.filename ? { filename: opts.filename } : {}),
     ...(opts?.upload ? { upload: true } : {}),
   };
@@ -422,7 +424,7 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
     out.push(0xc9, 0x04, idx, ...encodeI35(spd));
     pushLayerPower(out, idx, minP, maxP, p.laser);
     out.push(0xca, 0x06, idx, ...encodeU35(l.color & 0x00ff_ffff));
-    out.push(0xca, 0x41, idx, 0x00); // work mode: vector
+    out.push(0xca, 0x41, idx, l.scan ? 0x02 : 0x00); // work mode: vector, 2 = scan (LightBurn fill)
     const [x0, y0, x1, y1] = layerBounds.get(l.index) ?? bounds ?? [0, 0, 0, 0];
     out.push(0xe7, 0x52, idx, ...encodeI35(x0), ...encodeI35(y0));
     out.push(0xe7, 0x53, idx, ...encodeI35(x1), ...encodeI35(y1));
@@ -455,19 +457,64 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
   // True until the first power command after a layer start, which takes the layer's min power.
   let layerFresh = true;
   let airOn = false;
+  // Scan layers are written like LightBurn's fill on a Ruida (compared byte by byte, #631):
+  // layer start before the first move, one absolute move to the first line, every line one
+  // absolute cut (A8), every other move one relative move (89), a plain block end.
+  const scanSet = new Set(p.layers.filter((l) => l.scan).map((l) => l.index));
+  let curScan = false;
+  let forceAbs = false;
+  // A scan layer is closed by the first move of another layer, so that layer's moves keep today's bytes
+  let closed = false;
+  let cutLen = 0;
+  const endLayer = (nextScan: boolean | null) => {
+    if (!curScan) pushLayerEnd(out);
+    else {
+      out.push(0xe7, 0x00);
+      if (nextScan === false) out.push(0xca, 0x01, 0x00, 0xca, 0x01, 0x30); // what a vector layer start follows today
+    }
+  };
 
   for (let i = 0; i < n; i++) {
     const [rx, ry] = pts[i];
     if (curPos !== null && curPos[0] === rx && curPos[1] === ry) continue;
     const cut = mv.f[i] > 0 && mv.s[i] > 0;
+    if (curScan && mv.layer[i] >= 0 && mv.layer[i] !== curLayer) {
+      endLayer(scanSet.has(mv.layer[i]));
+      curLayer = -32768;
+      curScan = false;
+      closed = true;
+    }
+    if (scanSet.has(mv.layer[i]) && mv.layer[i] !== curLayer) {
+      if (curLayer !== -32768) endLayer(true);
+      curLayer = mv.layer[i];
+      curScan = true;
+      closed = false;
+      forceAbs = true;
+      const idx = Math.max(0, curLayer) & 0x1f;
+      airOn = p.air?.includes(curLayer) ?? false;
+      out.push(0xca, 0x01, 0x01, 0xca, 0x02, idx, 0xca, 0x01, 0x30, 0xca, 0x01, 0x10, 0xca, 0x01, airOn ? 0x13 : 0x12);
+      const l = p.layers.find((x) => x.index === curLayer)!;
+      const spd = Math.max(1, Math.round((l.speed / 60) * 1000));
+      const maxP = Math.max(0, Math.min(100, l.power));
+      const max14 = Math.round((maxP * 16383) / 100);
+      const min14 = Math.round(((layerMin.get(curLayer) ?? maxP) * 16383) / 100);
+      out.push(0xc9, 0x02, ...encodeI35(spd));
+      pushCutPower(out, min14, max14, p.laser);
+      out.push(0xc6, 0x12, ...encodeI35(0), 0xc6, 0x13, ...encodeI35(0), 0xca, 0x03, 0x01);
+      curSpeed = spd;
+      curPower = max14;
+      layerFresh = true;
+    }
     if (cut) {
       if (curPos === null) {
         out.push(0x88, ...encodeI35(startUm[0]), ...encodeI35(startUm[1]));
         curPos = [startUm[0], startUm[1]];
       }
       if (mv.layer[i] !== curLayer) {
-        if (curLayer !== -32768) pushLayerEnd(out);
+        if (curLayer !== -32768) endLayer(false);
         curLayer = mv.layer[i];
+        curScan = false;
+        closed = false;
         const idx = Math.max(0, curLayer) & 0x1f;
         out.push(0xca, 0x02, idx);
         out.push(0xca, 0x01, 0x10); // laser device 0
@@ -516,7 +563,11 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
       if (dx === 0 && dy === 0) continue;
       const sx = dx >= -8192 && dx <= 8191;
       const sy = dy >= -8192 && dy <= 8191;
-      if (dy === 0 && sx) {
+      if (cut) cutLen += Math.sqrt(dx * dx + dy * dy);
+      if (curScan) {
+        if (cut || forceAbs || !sx || !sy) out.push(cut ? 0xa8 : 0x88, ...encodeI35(rx), ...encodeI35(ry));
+        else out.push(0x89, ...encodeI14(dx), ...encodeI14(dy));
+      } else if (dy === 0 && sx) {
         out.push(cut ? 0xaa : 0x8a, ...encodeI14(dx));
       } else if (dx === 0 && sy) {
         out.push(cut ? 0xab : 0x8b, ...encodeI14(dy));
@@ -529,6 +580,7 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
       out.push(0x88, ...encodeI35(rx), ...encodeI35(ry));
     }
     curPos = [rx, ry];
+    forceAbs = false;
   }
 
   if (airOn) out.push(0xca, 0x01, 0x12);
@@ -536,7 +588,12 @@ export function writeRuidaPlain(mv: Moves, p: RuidaParams): Uint8Array {
     out.push(0x88, ...encodeI35(startUm[0]), ...encodeI35(startUm[1]));
   }
   // Footer: layer end, file checksum (the sum of the file's bytes including the end byte), end.
-  pushLayerEnd(out);
+  if (!closed) endLayer(null);
+  // With scan layers also LightBurn's array end and total laser-on length in mm (memory 0x0320)
+  if (scanSet.size) {
+    const len = encodeU35(Math.round(cutLen / 1000));
+    out.push(0xeb, 0xe7, 0x00, 0xda, 0x01, 0x06, 0x20, ...len, ...len);
+  }
   let sum = 0xd7;
   for (let i = fileStart; i < out.length; i++) sum += out[i];
   out.push(0xe5, 0x05, ...encodeI35(sum), 0xd7);
