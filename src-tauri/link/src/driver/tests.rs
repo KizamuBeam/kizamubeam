@@ -44,9 +44,13 @@ globalThis.plugin = {
 "#;
 
 fn manifest(ack: bool) -> DriverManifest {
+    manifest_with(ack, "")
+}
+
+fn manifest_with(ack: bool, extra: &str) -> DriverManifest {
     let framing = if ack { r#","framing":{"chunkBytes":8,"ack":"cc","nak":"cf","ackTimeoutMs":200}"# } else { r#","framing":{"chunkBytes":8}"# };
     DriverManifest::from_json(&format!(
-        r#"{{"api":1,"transport":{{"kinds":["serial","tcp"],"baud":19200}}{framing},"pollMs":50,"stopSequence":"00ff",
+        r#"{{"api":1,"transport":{{"kinds":["serial","tcp"],"baud":19200}}{framing},"pollMs":50,"stopSequence":"00ff"{extra},
             "capabilities":["status","jog","move","home","pause","job"]}}"#
     ))
     .unwrap()
@@ -162,6 +166,9 @@ fn manifest_rejects_newer_api_and_bad_framing() {
     assert!(m("").is_ok());
     assert!(m(r#","framing":{"ack":"cccc"}"#).is_err());
     assert!(m(r#","pollMs":1"#).is_err());
+    assert!(m(r#","startGraceMs":50"#).is_err());
+    assert!(m(r#","startGraceMs":60001"#).is_err());
+    assert!(m(r#","startGraceMs":4000"#).is_ok());
     assert!(m(r#","unknown":1"#).is_err());
     assert!(m(r#","file":{"ext":"out","label":"AutoLaser"}"#).is_ok());
     assert!(m(r#","file":{"ext":"../x","label":"x"}"#).is_err());
@@ -179,6 +186,11 @@ struct Ctl {
     pos: (i32, i32),
     ack: bool,
     reply: Vec<u8>,
+    /// Status polls that still report Idle after a job arrived, before it starts (a slow controller)
+    idle_left: usize,
+    start_delay: usize,
+    /// Status polls that report Hold (paused by the user)
+    hold_left: usize,
 }
 
 #[derive(Clone, Default)]
@@ -191,7 +203,13 @@ impl DriverTransport for FakeCtl {
         match data.first() {
             Some(0xa5) if data.len() == 1 => c.reply = vec![0x5a],
             Some(0xb1) if data.len() == 1 => {
-                let st = if c.running > 0 {
+                let st = if c.idle_left > 0 {
+                    c.idle_left -= 1;
+                    0
+                } else if c.hold_left > 0 {
+                    c.hold_left -= 1;
+                    2
+                } else if c.running > 0 {
                     c.running -= 1;
                     1
                 } else {
@@ -211,6 +229,7 @@ impl DriverTransport for FakeCtl {
             _ => {
                 c.job.extend_from_slice(data);
                 c.running = 2;
+                c.idle_left = c.start_delay;
                 if c.ack {
                     c.reply = vec![0xcc];
                 }
@@ -398,6 +417,104 @@ fn queued_stop_ends_a_job_with_the_stop_sequence() {
     s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5), (20.0, 20.0, 0.5)])), &rx);
     assert_eq!(log.last(), "done false Abgebrochen");
     assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+}
+
+#[test]
+fn pause_and_resume_during_a_job_reach_the_driver() {
+    // Regression: the job loop used to discard every queued command except Stop and Close
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
+    let (tx, rx) = channel();
+    tx.send(Cmd::Pause).unwrap();
+    tx.send(Cmd::Resume).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5)])), &rx);
+    let sent = sent_hex(&ctl);
+    let at = |h: &str| sent.iter().position(|s| s == h);
+    assert!(at("13").is_some(), "pause was never sent: {sent:?}");
+    assert!(at("14") > at("13"), "resume must follow pause: {sent:?}");
+    assert_eq!(log.last(), "done true ");
+}
+
+#[test]
+fn stop_queued_behind_other_commands_still_ends_the_job_first() {
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
+    let (tx, rx) = channel();
+    tx.send(Cmd::Realtime(b'?')).unwrap();
+    tx.send(Cmd::Pause).unwrap();
+    tx.send(Cmd::Stop).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5), (20.0, 20.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done false Abgebrochen");
+    let sent = sent_hex(&ctl);
+    assert_eq!(sent.last().unwrap(), "00ff");
+    assert!(!sent.contains(&"13".to_string()), "a pause ahead of the stop must not be acted on: {sent:?}");
+}
+
+#[test]
+fn fire_requests_during_a_job_are_answered() {
+    let (mut s, _ctl, log) = streamer(JS_DRIVER, false, true);
+    let (tx, rx) = channel();
+    let (reply, answer) = channel();
+    tx.send(Cmd::FireStop { session: 1, smoothie: false, reply }).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert!(matches!(answer.try_recv(), Ok(Err(_))), "the caller must not be left waiting");
+    assert_eq!(log.last(), "done true ");
+}
+
+#[test]
+fn slow_controller_counts_as_running_within_start_grace() {
+    // The controller stays Idle for ~2 s after the upload. With the default grace (1.5 s) the job used to be
+    // reported done before it ran; the manifest can allow longer.
+    let ctl = FakeCtl::default();
+    ctl.0.lock().unwrap().start_delay = 40;
+    let log = Log::default();
+    let m = manifest_with(false, r#","startGraceMs":4000"#);
+    let mut s = DriverStreamer::connect(js(JS_DRIVER), m, ctl.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    let c = ctl.0.lock().unwrap();
+    assert_eq!((c.running, c.idle_left), (0, 0), "done was reported before the controller had run the job");
+}
+
+#[test]
+fn driver_that_reports_no_state_ends_the_job_instead_of_hanging() {
+    let silent = JS_DRIVER.replace("return { state: ['Idle', 'Run', 'Hold', 'Alarm'][st] || 'Idle', pos: [rd(d.rx, 1), rd(d.rx, 5)] };", "return { pos: [rd(d.rx, 1), rd(d.rx, 5)] };");
+    assert_ne!(silent, JS_DRIVER, "the test driver was not changed");
+    let (mut s, ctl, log) = streamer(&silent, false, true);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done false Der Treiber meldet keinen Zustand der Steuerung");
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+    assert!(!s.busy.load(Ordering::SeqCst));
+}
+
+#[test]
+fn a_few_lost_status_replies_do_not_end_a_job() {
+    // The Ruida driver decodes a missing reply as null: normal on UDP, and not worth ruining a burn for
+    let flaky = JS_DRIVER.replace("if (d.rx.length < 18) return {};", "if (globalThis.n === undefined) globalThis.n = 0; if (d.rx.length < 18 || (++globalThis.n % 4 === 0)) return null;");
+    assert_ne!(flaky, JS_DRIVER, "the test driver was not changed");
+    let (mut s, ctl, log) = streamer(&flaky, false, true);
+    ctl.0.lock().unwrap().start_delay = 6;
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+}
+
+#[test]
+fn time_spent_paused_does_not_count_towards_the_limit() {
+    // The limit (0.4 s) is shorter than the pause (~0.8 s): the wait must not time out while on hold
+    let (mut s, ctl, _log) = streamer(JS_DRIVER, false, true);
+    ctl.0.lock().unwrap().hold_left = 16;
+    let (_tx, rx) = channel();
+    assert!(s.wait_idle(&rx, Duration::from_millis(400), None).is_ok());
+}
+
+#[test]
+fn a_stuck_busy_controller_still_times_out() {
+    // The pause allowance must not turn the limit off: Run forever still ends the wait
+    let (mut s, ctl, _log) = streamer(JS_DRIVER, false, true);
+    ctl.0.lock().unwrap().running = usize::MAX;
+    let (_tx, rx) = channel();
+    assert!(matches!(s.wait_idle(&rx, Duration::from_millis(300), None), Err(End::Failed(m)) if m.starts_with("Zeitüberschreitung")));
 }
 
 #[test]
