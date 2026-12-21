@@ -193,7 +193,7 @@ export interface RuidaLayerParam {
   power: number;
   minPower: number;
   color: number;
-  /** Scan-Layer wie LightBurns Füllen (Work Mode 2, Zeilenfolge siehe writeRuidaPlain) */
+  /** Scan layer like LightBurn's fill (work mode 2; for the line sequence see writeRuidaPlain) */
   scan?: boolean;
 }
 

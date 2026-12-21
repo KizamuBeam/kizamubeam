@@ -2787,14 +2787,14 @@ export async function buildJob(inp: JobInput): Promise<Job> {
   // Geplante Laserstartpunkte nur im Vorschaujob erfassen; der Frame-Schritt läuft auf einer
   // frischen Scratch-Moves (captureStarts standardmäßig false) und zeichnet daher nichts im Dry-Run auf.
   mv.captureStarts = !!inp.forPreview;
-  // On a Ruida, a layer holding only images and plain horizontal scan fills is sent as a scan layer,
-  // as LightBurn does (work mode 2, the controller runs the acceleration itself, #631). Anything
-  // else in the layer (lines, image cut contours, rings, angles, cross hatch, flood fill, fill ramp)
-  // keeps today's vector output.
+  // On a Ruida, a layer holding only plain horizontal scan fills is sent as a scan layer, as LightBurn
+  // does (work mode 2, the controller runs the acceleration itself, #631). Anything else in the layer
+  // (images, lines, image cut contours, rings, angles, cross hatch, flood fill, fill ramp) keeps today's
+  // vector output. Images stay out until their encoding has been compared with a LightBurn RD file.
   const scanFill = (e: CutEntry) => e.mode === 'fill' && e.fillStyle === 'scan' && !e.angle && !e.crossHatch && !e.floodFill && !(e.ramp.enabled && e.ramp.inFill);
   const ruidaScan = new Set(
     device.fw === 'ruida'
-      ? [...buckets].filter(([li, b]) => !b.cuts.length && (b.images.length || b.objs.length) && (!b.objs.length || entriesOf(layerOf(li)).every(({ e }) => scanFill(e)))).map(([li]) => li)
+      ? [...buckets].filter(([li, b]) => !b.cuts.length && !b.images.length && b.objs.length && entriesOf(layerOf(li)).every(({ e }) => scanFill(e))).map(([li]) => li)
       : [],
   );
   // The stock overscan (2.5 %) cannot be told apart from a chosen one, so on Ruida scan layers it counts

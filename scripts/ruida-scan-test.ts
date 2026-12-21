@@ -1,4 +1,4 @@
-// Ruida: Füll- und Bild-Layer als Scan-Layer wie LightBurn (#631). Vergleich Byte für Byte mit einer
+// Ruida: Füll-Layer als Scan-Layer wie LightBurn (#631); Bild-Layer bleiben vorerst Vektor. Vergleich Byte für Byte mit einer
 // RD-Datei aus LightBurn („Save RD File“, Ruida RDC644XG, 1300 × 900 mm, Ursprung oben rechts):
 // 7 Füll-Layer, Quadrate 50 mm, 100 … 500 mm/s, bidirektional, Scanning Offset 0,4 mm + 0,002 mm je mm/s.
 // Aufruf: npm run test:ruida-scan
@@ -126,6 +126,14 @@ const lbLayer = (i: number) => {
     assert.equal(r.job.scan, undefined, what);
     assert.ok(r.cmds.some((c) => hex(c) === 'ca 41 01 00') && !r.cmds.some((c) => c[0] === 0xeb), `Vektor: ${what}`);
   }
+  // Bild-Layer bleiben Vektor, bis ihre Kodierung mit einer LightBurn-Datei verglichen ist; der Füll-Layer daneben bleibt Scan
+  // (das Bild selbst ist im Test nicht geladen und wird übersprungen; geprüft wird die Layer-Einstufung)
+  const img: Obj = { id: 2, m: [1, 0, 0, 1, 200, 200], layer: 2, shape: { kind: 'image', asset: 'a', w: 8, h: 8, pxW: 8, pxH: 8, adjust: {} } as never };
+  const fillAndImage = (layer: number): Obj[] => [{ id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 20, h: 20, r: 0 } as never }, { ...img, layer }];
+  const jobOf = (objs: Obj[]) => buildJob({ doc: loadDoc({ bed: { w: 400, h: 400 }, objs, layers: {} }), layer: one({}), imgLayer: () => defaultImageLayer(), device: dev, forPreview: false });
+  assert.deepEqual((await jobOf(fillAndImage(2))).scan, [1], 'Bild-Layer ist kein Scan-Layer, der Füll-Layer daneben schon');
+  assert.equal((await jobOf(fillAndImage(1))).scan, undefined, 'Füllung und Bild im selben Layer: Vektor');
+  assert.equal((await jobOf([img])).scan, undefined, 'nur Bild: Vektor');
   // Andere Firmware: nichts ändert sich
   const grbl = await buildJob({ doc: loadDoc({ bed: { w: 400, h: 400 }, objs: [{ id: 1, m: [1, 0, 0, 1, 100, 100], layer: 1, shape: { kind: 'rect', w: 20, h: 20, r: 0 } as never }], layers: {} }), layer: one({}), imgLayer: () => defaultImageLayer(), device: { ...newDevice({ fw: 'grbl', bedW: 400, bedH: 400 }), startFrom: 'absolute', returnHome: false, optInnerFirst: false, optTravel: false, scanOffset: TABLE }, forPreview: false });
   assert.equal(grbl.scan, undefined);
