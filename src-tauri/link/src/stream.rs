@@ -731,7 +731,10 @@ mod tests {
         assert_eq!(rx.try_recv().unwrap(), Ok(()));
         s.handle(Cmd::FireLine { session: 7, line: "M3 S10".into() }).unwrap();
         s.pump().unwrap();
-        assert_eq!(fake.written.lock().unwrap().as_slice(), b"!\x18");
+        // Only the stop bytes: the late activation is never written. The status poll byte `?` is not part of
+        // what is being checked (pump() adds it, like sent_lines() ignores it)
+        let written: Vec<u8> = fake.written.lock().unwrap().iter().copied().filter(|&b| b != b'?').collect();
+        assert_eq!(written, b"!\x18");
     }
 
     #[test]
