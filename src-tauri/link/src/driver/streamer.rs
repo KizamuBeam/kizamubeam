@@ -150,6 +150,8 @@ pub struct DriverStreamer<T: DriverTransport, E: Events> {
     mpos: Option<[f64; 2]>,
     poll_errors: u32,
     stateless_polls: u32,
+    /// Commands that arrived while a job was being uploaded, acted on once the upload is through
+    deferred: Vec<Cmd>,
     /// Stop sequence and acknowledgement bytes of this connection (manifest, or the driver's `session`)
     stop_bytes: Vec<u8>,
     ack: Option<u8>,
@@ -218,7 +220,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     pub fn connect(rt: DriverRuntime, manifest: DriverManifest, port: T, events: E, busy: Arc<AtomicBool>, cfg: DriverConfig) -> Result<Self, String> {
         manifest.validate()?;
         let (stop_bytes, ack, nak) = (manifest.stop_bytes(), manifest.ack_byte(), manifest.nak_byte());
-        let mut s = DriverStreamer { rt, manifest, port, events, busy, cfg, state: "Idle".into(), mpos: None, poll_errors: 0, stateless_polls: 0, stop_bytes, ack, nak };
+        let mut s = DriverStreamer { rt, manifest, port, events, busy, cfg, state: "Idle".into(), mpos: None, poll_errors: 0, stateless_polls: 0, deferred: Vec::new(), stop_bytes, ack, nak };
         let device = s.cfg.device.clone();
         match s.command(json!({ "cmd": "connect", "device": device })) {
             Ok(Some(reply)) if reply.get("ok") == Some(&Value::Bool(false)) => {
@@ -559,6 +561,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
 
     /// Reports the end of a job; false when the connection should close
     fn end(&mut self, e: End) -> bool {
+        for cmd in std::mem::take(&mut self.deferred) {
+            self.refuse_during_job(cmd);
+        }
         match e {
             End::Closed => {
                 self.stop();
@@ -581,33 +586,46 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     /// before anything ahead of it is acted on (it must not wait behind status requests or a slow driver
     /// reply). Pause and Resume reach the driver like they do for Ruida; everything else is answered
     /// or refused, never silently dropped.
-    fn interrupted(&mut self, rx: &Receiver<Cmd>) -> Option<End> {
-        let mut queued = Vec::new();
+    ///
+    /// With `act` false (while the job is being uploaded) the other commands are only kept: a pause written
+    /// between two parts of the job would land inside the job's byte stream (chunks are cut by size, not at
+    /// command boundaries). They are acted on by the next call with `act` true, once the upload is through.
+    fn interrupted(&mut self, rx: &Receiver<Cmd>, act: bool) -> Option<End> {
         loop {
             match rx.try_recv() {
                 Ok(Cmd::Stop) | Ok(Cmd::Realtime(0x18)) => return Some(End::Stopped),
                 Ok(Cmd::Close) | Err(TryRecvError::Disconnected) => return Some(End::Closed),
-                Ok(cmd) => queued.push(cmd),
+                Ok(cmd) => self.deferred.push(cmd),
                 Err(TryRecvError::Empty) => break,
             }
         }
-        for cmd in queued {
+        if !act {
+            return None;
+        }
+        for cmd in std::mem::take(&mut self.deferred) {
             match cmd {
                 Cmd::Pause | Cmd::Realtime(b'!') => self.simple("pause", Capability::Pause, Some("Hold")),
                 Cmd::Resume | Cmd::Realtime(b'~') => self.simple("resume", Capability::Pause, Some("Run")),
                 // Status is polled by the wait loop anyway
                 Cmd::Realtime(_) => {}
-                Cmd::FireLine { .. } => self.events.line("error: Testfeuer wird von Treiber-Plugins nicht unterstützt"),
-                Cmd::FireStop { reply, .. } | Cmd::FireClose { reply, .. } => {
-                    let _ = reply.send(Err("Testfeuer nicht unterstützt".into()));
-                }
-                Cmd::Line(_) | Cmd::Job(_) | Cmd::Frame(..) | Cmd::RuidaJob(_) | Cmd::DriverJob(_) => {
-                    self.events.line("error: Es läuft bereits ein Auftrag.");
-                }
-                Cmd::Stop | Cmd::Close => unreachable!("handled while draining"),
+                cmd => self.refuse_during_job(cmd),
             }
         }
         None
+    }
+
+    /// Answers a command that can't run while a job does
+    fn refuse_during_job(&mut self, cmd: Cmd) {
+        match cmd {
+            Cmd::FireStop { reply, .. } | Cmd::FireClose { reply, .. } => {
+                let _ = reply.send(Err("Testfeuer nicht unterstützt".into()));
+            }
+            Cmd::FireLine { .. } => self.events.line("error: Testfeuer wird von Treiber-Plugins nicht unterstützt"),
+            Cmd::Line(_) | Cmd::Job(_) | Cmd::Frame(..) | Cmd::RuidaJob(_) | Cmd::DriverJob(_) => {
+                self.events.line("error: Es läuft bereits ein Auftrag.");
+            }
+            Cmd::Pause | Cmd::Resume | Cmd::Realtime(_) | Cmd::Stop | Cmd::Close => {}
+        }
     }
 
     /// Polls until the controller reports Idle: at `target` when one is given, otherwise after it was busy or
@@ -621,7 +639,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         let mut seen_busy = false;
         let (mut paused, mut last) = (Duration::ZERO, start);
         loop {
-            if let Some(e) = self.interrupted(rx) {
+            if let Some(e) = self.interrupted(rx, true) {
                 return Err(e);
             }
             let now = Instant::now();
@@ -721,7 +739,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         let wait = Duration::from_millis(self.manifest.framing.ack_timeout_ms);
         let total = parts.len();
         for (i, part) in parts.iter().enumerate() {
-            if let Some(e) = self.interrupted(rx) {
+            if let Some(e) = self.interrupted(rx, false) {
                 return Err(e);
             }
             let mut tries = 0;

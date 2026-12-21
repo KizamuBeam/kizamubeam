@@ -435,6 +435,36 @@ fn pause_and_resume_during_a_job_reach_the_driver() {
 }
 
 #[test]
+fn pause_during_the_upload_waits_until_the_job_is_written() {
+    // A pause written between two parts would land inside the job's byte stream (parts are cut by size)
+    let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
+    let (tx, rx) = channel();
+    tx.send(Cmd::Pause).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5), (20.0, 20.0, 0.5)])), &rx);
+    let sent = sent_hex(&ctl);
+    let is_job = |h: &String| !matches!(h.as_str(), "a5" | "b1" | "13" | "14" | "00ff");
+    let parts = sent.iter().filter(|h| is_job(h)).count();
+    assert!(parts > 1, "the job must take several parts for this test: {sent:?}");
+    let last_part = sent.iter().rposition(is_job).unwrap();
+    let pause = sent.iter().position(|h| h == "13").expect("the pause was dropped");
+    assert!(pause > last_part, "pause was written inside the job: {sent:?}");
+    assert_eq!(log.last(), "done true ");
+}
+
+#[test]
+fn requests_kept_during_a_failed_upload_are_still_answered() {
+    // With an acknowledgement that never comes, the upload fails; a fire request kept meanwhile must get its answer
+    let (mut s, ctl, log) = streamer(JS_DRIVER, true, true);
+    ctl.0.lock().unwrap().ack = false;
+    let (tx, rx) = channel();
+    let (reply, answer) = channel();
+    tx.send(Cmd::FireStop { session: 1, smoothie: false, reply }).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert!(log.last().starts_with("done false"), "{}", log.last());
+    assert!(matches!(answer.try_recv(), Ok(Err(_))), "the caller must not be left waiting");
+}
+
+#[test]
 fn stop_queued_behind_other_commands_still_ends_the_job_first() {
     let (mut s, ctl, log) = streamer(JS_DRIVER, false, true);
     let (tx, rx) = channel();
