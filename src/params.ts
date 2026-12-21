@@ -316,8 +316,12 @@ function show(v: Value, point = false): string {
   return v;
 }
 
-/** Platzhalter {…} (nicht %{…}, das ist eine CSV-Spalte des variablen Texts); {{ und }} stehen für { und } */
-const PLACEHOLDER = /\{\{|\}\}|(?<!%)\{([^{}\n]*)\}/g;
+/**
+ * Platzhalter {…} (nicht %{…}, das ist eine CSV-Spalte des variablen Texts); {{ und }} stehen für { und }.
+ * No lookbehind: older system WebKit (macOS 12) cannot parse it and the whole app stays blank (#652).
+ * %{… is matched as its own alternative and left unchanged (its closing brace stays for the next match, as before).
+ */
+const PLACEHOLDER = /\{\{|\}\}|%\{[^{}\n]*(?=\})|\{([^{}\n]*)\}/g;
 
 /**
  * Platzhalter mit Parametern ersetzen. Klammern, deren Inhalt keine gültige Formel ist oder einen unbekannten
@@ -329,6 +333,7 @@ export function fillTemplate(text: string, scope: Scope = scopeOf(), point = fal
   return text.replace(PLACEHOLDER, (all, body: string | undefined) => {
     if (all === '{{') return '{';
     if (all === '}}') return '}';
+    if (all[0] === '%') return all;
     try {
       return show(evaluate(body!, scope), point);
     } catch {
@@ -338,7 +343,7 @@ export function fillTemplate(text: string, scope: Scope = scopeOf(), point = fal
 }
 
 /** Benutzt der Text Platzhalter? (für die Neuberechnung nach einer Änderung) */
-export const hasPlaceholders = (text: string) => /(?<!%)\{[^{}\n]*\}/.test(text);
+export const hasPlaceholders = (text: string) => /(?:^|[^%])\{[^{}\n]*\}/.test(text);
 
 /** Benutzt der Text oder die Formel einen dieser Namen? */
 export function usesName(text: string, name: string, template: boolean): boolean {
