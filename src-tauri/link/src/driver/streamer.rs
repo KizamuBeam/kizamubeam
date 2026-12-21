@@ -28,14 +28,14 @@ const REPLY_WAIT: Duration = Duration::from_millis(500);
 const MAX_REPLY_WAIT: Duration = Duration::from_secs(10);
 /// Largest reply a driver may ask to read for one command
 const MAX_REPLY_BYTES: usize = 64 * 1024;
-/// How long a sent job may report Idle before it counts as finished without ever running
-const JOB_START_GRACE: Duration = Duration::from_millis(1500);
 /// Default feed for live moves without F (mm/min)
 const DEFAULT_FEED: f64 = 6000.0;
 /// Tolerance of the work-area check (mm)
 const BOUNDS_EPS: f64 = 1e-3;
 /// Driver errors in a row while polling before the console hears about it (and a running job ends)
 const POLL_ERRORS_REPORTED: u32 = 3;
+/// Status replies in a row without a state before a running job ends (the state would never leave "Run")
+const STATELESS_POLLS_FATAL: u32 = 20;
 /// Distance (mm) within which a frame corner counts as reached
 const REACHED_MM: f64 = 0.1;
 
@@ -149,6 +149,9 @@ pub struct DriverStreamer<T: DriverTransport, E: Events> {
     state: String,
     mpos: Option<[f64; 2]>,
     poll_errors: u32,
+    stateless_polls: u32,
+    /// Commands that arrived while a job was being uploaded, acted on once the upload is through
+    deferred: Vec<Cmd>,
     /// Stop sequence and acknowledgement bytes of this connection (manifest, or the driver's `session`)
     stop_bytes: Vec<u8>,
     ack: Option<u8>,
@@ -161,6 +164,11 @@ fn hex_field(v: &Value, key: &str) -> Result<Vec<u8>, String> {
         Some(Value::String(s)) => parse_hex(s).ok_or_else(|| format!("{key}: hex expected")),
         Some(_) => Err(format!("{key}: hex expected")),
     }
+}
+
+/// The states a driver may report
+fn is_state(s: &str) -> bool {
+    matches!(s, "Idle" | "Run" | "Hold" | "Alarm" | "Home")
 }
 
 /// G-code lines the host answers itself as harmless (units, modes, comments)
@@ -212,7 +220,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     pub fn connect(rt: DriverRuntime, manifest: DriverManifest, port: T, events: E, busy: Arc<AtomicBool>, cfg: DriverConfig) -> Result<Self, String> {
         manifest.validate()?;
         let (stop_bytes, ack, nak) = (manifest.stop_bytes(), manifest.ack_byte(), manifest.nak_byte());
-        let mut s = DriverStreamer { rt, manifest, port, events, busy, cfg, state: "Idle".into(), mpos: None, poll_errors: 0, stop_bytes, ack, nak };
+        let mut s = DriverStreamer { rt, manifest, port, events, busy, cfg, state: "Idle".into(), mpos: None, poll_errors: 0, stateless_polls: 0, deferred: Vec::new(), stop_bytes, ack, nak };
         let device = s.cfg.device.clone();
         match s.command(json!({ "cmd": "connect", "device": device })) {
             Ok(Some(reply)) if reply.get("ok") == Some(&Value::Bool(false)) => {
@@ -342,7 +350,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     /// State, position and messages from a decoded reply
     fn apply(&mut self, d: &Value) {
         if let Some(st) = d.get("state").and_then(|s| s.as_str()) {
-            if matches!(st, "Idle" | "Run" | "Hold" | "Alarm" | "Home") {
+            if is_state(st) {
                 self.state = st.to_string();
             }
         }
@@ -365,8 +373,12 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
             return None;
         }
         let err = match self.command(json!({ "cmd": "status" })) {
-            Ok(_) => {
+            Ok(reply) => {
                 self.poll_errors = 0;
+                // Replies without a state (a lost packet, or a driver that never reports one) are counted apart
+                // from errors: a few in a row are normal, an endless run means the host is blind
+                let has_state = reply.as_ref().and_then(|r| r.get("state")).and_then(|s| s.as_str()).is_some_and(is_state);
+                self.stateless_polls = if has_state { 0 } else { self.stateless_polls + 1 };
                 None
             }
             Err(e) => {
@@ -549,6 +561,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
 
     /// Reports the end of a job; false when the connection should close
     fn end(&mut self, e: End) -> bool {
+        for cmd in std::mem::take(&mut self.deferred) {
+            self.refuse_during_job(cmd);
+        }
         match e {
             End::Closed => {
                 self.stop();
@@ -567,28 +582,75 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         }
     }
 
-    /// A queued Stop or Close ends the job now
-    fn interrupted(&self, rx: &Receiver<Cmd>) -> Option<End> {
-        match rx.try_recv() {
-            Ok(Cmd::Stop) | Ok(Cmd::Realtime(0x18)) => Some(End::Stopped),
-            Ok(Cmd::Close) | Err(TryRecvError::Disconnected) => Some(End::Closed),
-            _ => None,
+    /// Handles what queued up while a job runs. A Stop or Close anywhere in the queue ends the job now,
+    /// before anything ahead of it is acted on (it must not wait behind status requests or a slow driver
+    /// reply). Pause and Resume reach the driver like they do for Ruida; everything else is answered
+    /// or refused, never silently dropped.
+    ///
+    /// With `act` false (while the job is being uploaded) the other commands are only kept: a pause written
+    /// between two parts of the job would land inside the job's byte stream (chunks are cut by size, not at
+    /// command boundaries). They are acted on by the next call with `act` true, once the upload is through.
+    fn interrupted(&mut self, rx: &Receiver<Cmd>, act: bool) -> Option<End> {
+        loop {
+            match rx.try_recv() {
+                Ok(Cmd::Stop) | Ok(Cmd::Realtime(0x18)) => return Some(End::Stopped),
+                Ok(Cmd::Close) | Err(TryRecvError::Disconnected) => return Some(End::Closed),
+                Ok(cmd) => self.deferred.push(cmd),
+                Err(TryRecvError::Empty) => break,
+            }
+        }
+        if !act {
+            return None;
+        }
+        for cmd in std::mem::take(&mut self.deferred) {
+            match cmd {
+                Cmd::Pause | Cmd::Realtime(b'!') => self.simple("pause", Capability::Pause, Some("Hold")),
+                Cmd::Resume | Cmd::Realtime(b'~') => self.simple("resume", Capability::Pause, Some("Run")),
+                // Status is polled by the wait loop anyway
+                Cmd::Realtime(_) => {}
+                cmd => self.refuse_during_job(cmd),
+            }
+        }
+        None
+    }
+
+    /// Answers a command that can't run while a job does
+    fn refuse_during_job(&mut self, cmd: Cmd) {
+        match cmd {
+            Cmd::FireStop { reply, .. } | Cmd::FireClose { reply, .. } => {
+                let _ = reply.send(Err("Testfeuer nicht unterstützt".into()));
+            }
+            Cmd::FireLine { .. } => self.events.line("error: Testfeuer wird von Treiber-Plugins nicht unterstützt"),
+            Cmd::Line(_) | Cmd::Job(_) | Cmd::Frame(..) | Cmd::RuidaJob(_) | Cmd::DriverJob(_) => {
+                self.events.line("error: Es läuft bereits ein Auftrag.");
+            }
+            Cmd::Pause | Cmd::Resume | Cmd::Realtime(_) | Cmd::Stop | Cmd::Close => {}
         }
     }
 
     /// Polls until the controller reports Idle: at `target` when one is given, otherwise after it was busy or
     /// after a short grace when it never was. Repeated driver errors while polling end the wait (and the job).
+    /// Time spent paused (state Hold) doesn't count towards `limit` or the start grace: the limit is an
+    /// estimate of how long the work takes, and a pause can last as long as the user likes.
     fn wait_idle(&mut self, rx: &Receiver<Cmd>, limit: Duration, target: Option<[f64; 2]>) -> Result<(), End> {
         let start = Instant::now();
         let interval = Duration::from_millis(self.manifest.poll_ms);
+        let grace = Duration::from_millis(self.manifest.start_grace_ms);
         let mut seen_busy = false;
+        let (mut paused, mut last) = (Duration::ZERO, start);
         loop {
-            if let Some(e) = self.interrupted(rx) {
+            if let Some(e) = self.interrupted(rx, true) {
                 return Err(e);
             }
+            let now = Instant::now();
+            if self.state == "Hold" {
+                paused += now - last;
+            }
+            last = now;
+            let active = (now - start).saturating_sub(paused);
             if !self.manifest.can(Capability::Status) {
                 // Without status: trust the time estimate
-                if start.elapsed() >= limit {
+                if active >= limit {
                     return Ok(());
                 }
                 std::thread::sleep(interval);
@@ -599,6 +661,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                     return Err(End::Failed(format!("Statusabfrage gescheitert: {e}")));
                 }
             }
+            if self.stateless_polls >= STATELESS_POLLS_FATAL {
+                return Err(End::Failed("Der Treiber meldet keinen Zustand der Steuerung".into()));
+            }
             let arrived = match (target, self.mpos) {
                 (Some([tx, ty]), Some([x, y])) => (tx - x).abs() <= REACHED_MM && (ty - y).abs() <= REACHED_MM,
                 _ => false,
@@ -606,11 +671,11 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
             match self.state.as_str() {
                 "Alarm" => return Err(End::Failed("Steuerung meldet Alarm".into())),
                 "Idle" if arrived => return Ok(()),
-                "Idle" if seen_busy || start.elapsed() >= JOB_START_GRACE.min(limit) => return Ok(()),
+                "Idle" if seen_busy || active >= grace.min(limit) => return Ok(()),
                 "Idle" => {}
                 _ => seen_busy = true,
             }
-            if start.elapsed() >= limit {
+            if active >= limit {
                 return Err(End::Failed("Zeitüberschreitung: Steuerung wird nicht fertig".into()));
             }
             std::thread::sleep(interval);
@@ -674,7 +739,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         let wait = Duration::from_millis(self.manifest.framing.ack_timeout_ms);
         let total = parts.len();
         for (i, part) in parts.iter().enumerate() {
-            if let Some(e) = self.interrupted(rx) {
+            if let Some(e) = self.interrupted(rx, false) {
                 return Err(e);
             }
             let mut tries = 0;

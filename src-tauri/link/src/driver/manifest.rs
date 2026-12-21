@@ -65,6 +65,9 @@ fn default_retries() -> u32 {
 fn default_poll() -> u64 {
     250
 }
+fn default_start_grace() -> u64 {
+    1500
+}
 
 impl Default for Framing {
     fn default() -> Self {
@@ -101,6 +104,10 @@ pub struct DriverManifest {
     /// Status poll interval while connected
     #[serde(default = "default_poll")]
     pub poll_ms: u64,
+    /// How long the controller may report Idle after a job was sent before the job counts as finished without
+    /// having run. Raise it for controllers that take a while to start after the upload.
+    #[serde(default = "default_start_grace")]
+    pub start_grace_ms: u64,
     /// Bytes the host writes to stop the machine, without calling the plugin (hex)
     pub stop_sequence: String,
     pub capabilities: Vec<Capability>,
@@ -182,6 +189,9 @@ impl DriverManifest {
         one_byte(&self.framing.nak, "nak")?;
         if !(50..=10_000).contains(&self.poll_ms) {
             return Err("pollMs must be 50 … 10000".into());
+        }
+        if !(100..=60_000).contains(&self.start_grace_ms) {
+            return Err("startGraceMs must be 100 … 60000".into());
         }
         if let Some(f) = &self.file {
             if f.ext.is_empty() || f.ext.len() > 8 || !f.ext.chars().all(|c| c.is_ascii_alphanumeric()) {

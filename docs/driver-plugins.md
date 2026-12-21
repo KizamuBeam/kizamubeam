@@ -101,6 +101,8 @@ isn't offered. The driver may keep state between calls (the Ruida driver keeps t
 
 Reads a reply to command `cmd`: `rx` all bytes read (hex), `rxs` the bytes of each step. Returns `null` or any of
 `{ state: "Idle" | "Run" | "Hold" | "Alarm" | "Home", pos: [x, y], message: "text", ok: bool }`.
+A reply to `status` should carry `state`. A few without one in a row (a lost packet) are tolerated; 20 in a row end
+a running job with the stop sequence, because the host can no longer tell whether it is still running.
 State and position become the GRBL-style status line the app already shows; `message` goes to the console;
 `ok: false` to `connect` refuses the connection.
 
@@ -157,6 +159,10 @@ A driver plugin has no `params`, host functions or `network`.
 - `framing.ack`: when set, every chunk must be answered with this byte; `nak` sends the chunk again (up to
   `retries`); other bytes are skipped, and no acknowledgement within `ackTimeoutMs` ends the job with the stop
   sequence.
+- `pollMs`: status poll interval, 50 … 10000 ms (default 250).
+- `startGraceMs`: 100 … 60000 ms (default 1500). A job counts as finished when the controller reports Idle after
+  it was busy, or when it never became busy within this time. Raise it for a controller that is slow to start
+  after the upload; otherwise the app reports the job as done (and lets the user jog) while it is about to run.
 - `stopSequence`: 1 … 256 bytes. Required.
 - `file`: extension (1 … 8 letters or digits) and label for *Save job as file*. Optional.
 - `settings`: up to 20 device settings, written like plugin parameters (`number`, `int`, `length`, `enum`, `bool`;
