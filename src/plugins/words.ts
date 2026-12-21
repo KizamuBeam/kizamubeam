@@ -62,8 +62,9 @@ export function appCodeText(code: string, name: string): string | undefined {
  * 1234.5), the built-in generators use toLocaleString. Decimal numbers inside a text („⌀ 12.5 mm“) are converted.
  */
 export function localNumbers(s: string): string {
-  // Decimal numbers, and whole numbers from 1000 (digit grouping); not inside words or codes like „M3000“
-  return s.replace(/(?<![\w.,])-?(?:\d+\.\d+|\d{4,})(?![\w.,]?\w)/g, (n) => Number(n).toLocaleString(locale, { maximumFractionDigits: 6 }));
+  // Decimal numbers, and whole numbers from 1000 (digit grouping); not inside words or codes like „M3000“.
+  // The character before is matched and kept instead of a lookbehind, which older WebKit cannot parse (#652).
+  return s.replace(/(^|[^\w.,])(-?(?:\d+\.\d+|\d{4,}))(?![\w.,]?\w)/g, (_, pre: string, n: string) => pre + Number(n).toLocaleString(locale, { maximumFractionDigits: 6 }));
 }
 /** Number values: whole numbers as they are (like t() in the app: „z=1000“), decimals in the user's format */
 const localNumber = (x: number) => (Number.isInteger(x) ? String(x) : x.toLocaleString(locale, { maximumFractionDigits: 6 }));

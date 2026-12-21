@@ -167,8 +167,9 @@ export function setSpellPromptDismissed(dismissed: boolean) {
 
 const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
 const EMAIL_RE = /\b[^\s@]+@[^\s@]+\.[^\s@]+/g;
-// Projektparameter-Platzhalter wie in src/params.ts (doppelte Klammern {{ / }} sind Escape-Zeichen)
-const PARAM_RE = /\{\{|\}\}|(?<!%)\{[^{}\n]*\}/g;
+// Projektparameter-Platzhalter wie in src/params.ts (doppelte Klammern {{ / }} sind Escape-Zeichen).
+// %{…} is masked here too (VARTEXT_RE masks it anyway); no lookbehind for older WebKit (#652).
+const PARAM_RE = /\{\{|\}\}|%?\{[^{}\n]*\}/g;
 // Variabler Text wie in src/vartext.ts (%#, %4#, %0, %{Name}, %Y usw.)
 const VARTEXT_RE = /%(%|\{[^}]*\}|\d*#|\d+|[A-Za-z])/g;
 const WORD_RE = /\p{L}+(?:['’-]\p{L}+)*/gu;
