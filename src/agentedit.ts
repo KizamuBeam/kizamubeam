@@ -4,7 +4,7 @@
 import type { Editor } from './editor';
 import { boundsOf, Box, segments, shapeSubs, textLayout } from './geom';
 import { fillJig, findJigs, parseSlotRange, refSlot } from './jigUse';
-import { about, apply, BarcodeShape, CutSettings, defaultSubLayer, SubLayer, LinearType, IDENT, NOTE_KEYS, ObjBindKey, leaves, Mat, mul, newId, Obj, QrLevel, rotate, scale, Shape, SubPath, TextShape, translate } from './model';
+import { about, apply, BarcodeShape, cleanEffect, CutSettings, defaultSubLayer, EFFECT_MODS, SubLayer, LinearType, IDENT, NOTE_KEYS, ObjBindKey, leaves, Mat, mul, newId, Obj, QrLevel, rotate, scale, Shape, SubPath, TextShape, translate } from './model';
 import { barcodeData, qrMatrix } from './barcode';
 import { encodeLinear, LINEAR_TYPES } from './barcode1d';
 import { advanceVarText } from './vartext';
@@ -164,7 +164,7 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 
 const LAYER_KEYS: Record<string, string> = {
   name: 'string', output: 'boolean', visible: 'boolean', mode: 'line|fill', speed: 'number', power: 'number', minPower: 'number',
-  passes: 'integer', airAssist: 'boolean', kerf: 'number', fillStyle: 'scan|offset', interval: 'number', angle: 'number', crossHatch: 'boolean',
+  passes: 'integer', airAssist: 'boolean', kerf: 'number', fillStyle: 'scan|offset|effect', effectPattern: 'string', effectParams: 'object', effectSeed: 'integer', effectMod: 'off|noise|pulse|radial|gradient', effectModSize: 'number', effectModAngle: 'number', interval: 'number', angle: 'number', crossHatch: 'boolean',
   bidirectional: 'boolean', overscan: 'number', locked: 'boolean',
   perforate: 'boolean', perfLength: 'number', perfGap: 'number',
   leadIn: 'boolean', leadOut: 'boolean', leadLength: 'number', leadAngle: 'number', leadArc: 'boolean', overcut: 'number',
@@ -179,10 +179,31 @@ const SUB_FIELDS = Object.keys(LAYER_KEYS).filter((k) => !['name', 'visible', 'l
  * Bearbeitungsfelder aus den Argumenten eines Agenten; verschachtelte Einstellungen (Perforation, Anschnitt,
  * Rampe, Haltestege) werden mit den bisherigen Werten in base zusammengeführt.
  */
-function cutPatch(a: Args, base: Pick<CutSettings, 'perf' | 'lead' | 'ramp'>): Record<string, unknown> {
+function cutPatch(a: Args, base: Pick<CutSettings, 'perf' | 'lead' | 'ramp' | 'effect'>): Record<string, unknown> {
   const p: Record<string, unknown> = {};
   if (a.mode !== undefined) p.mode = oneOf(a, 'mode', ['line', 'fill'] as const);
-  if (a.fillStyle !== undefined) p.fillStyle = oneOf(a, 'fillStyle', ['scan', 'offset'] as const);
+  if (a.fillStyle !== undefined) p.fillStyle = oneOf(a, 'fillStyle', ['scan', 'offset', 'effect'] as const);
+  // Effect fill (#639): pattern id (see list_extensions, tools of type fill), its parameters, seed and power modulation
+  if (['effectPattern', 'effectParams', 'effectSeed', 'effectMod', 'effectModSize', 'effectModAngle'].some((k) => a[k] !== undefined)) {
+    const ef = cleanEffect(base.effect);
+    if (a.effectPattern !== undefined) {
+      if (typeof a.effectPattern !== 'string' || !a.effectPattern) throw new ToolError('effectPattern muss eine Muster-Kennung sein');
+      if (a.effectPattern !== ef.pattern) ef.params = {};
+      ef.pattern = a.effectPattern;
+    }
+    if (a.effectParams !== undefined) {
+      if (!a.effectParams || typeof a.effectParams !== 'object' || Array.isArray(a.effectParams)) throw new ToolError('effectParams muss ein Objekt sein');
+      ef.params = { ...ef.params, ...cleanEffect({ params: a.effectParams }).params };
+    }
+    const seed = optNum(a, 'effectSeed', { min: 0, max: 1e9, int: true });
+    if (seed !== undefined) ef.seed = seed;
+    if (a.effectMod !== undefined) ef.mod = oneOf(a, 'effectMod', EFFECT_MODS);
+    const size = optNum(a, 'effectModSize', { min: 0.1, max: 1000 });
+    if (size !== undefined) ef.modSize = size;
+    const ang = optNum(a, 'effectModAngle', { min: -360, max: 360 });
+    if (ang !== undefined) ef.modAngle = ang;
+    p.effect = ef;
+  }
   const n = (k: string, opt: { min?: number; max?: number; int?: boolean }, as = k) => {
     const v = optNum(a, k, opt);
     if (v !== undefined) p[as] = v;
@@ -1591,8 +1612,10 @@ export const EDIT_TOOLS: ToolDef[] = [
       params: { type: 'object', description: 'Parameter nach Schlüssel, siehe list_extensions' },
     }, ['tool']),
     run: async (ed, a) => {
-      const x = getPluginTool(String(a.tool));
-      if (!x) throw new ToolError(`Unbekanntes Werkzeug „${a.tool}“ (${pluginTools().map((y) => y.id).join(', ') || 'keine installiert'})`);
+      const found = getPluginTool(String(a.tool));
+      // Fill patterns (#639) are used through a fill layer (set_layer fillStyle "effect"), not run on objects
+      const x = found?.type === 'fill' ? undefined : found;
+      if (!x) throw new ToolError(`Unbekanntes Werkzeug „${a.tool}“ (${pluginTools().filter((y) => y.type !== 'fill').map((y) => y.id).join(', ') || 'keine installiert'})`);
       const raw = paramArg(a);
       const bad = checkInput(x, raw);
       if (bad.length) throw new ToolError(bad.map((i) => i.msg).join('; '));
@@ -1909,7 +1932,7 @@ export const EDIT_TOOLS: ToolDef[] = [
   {
     name: 'set_layer',
     title: 'Layer einstellen',
-    description: `Ändert die Einstellungen eines Layers. Felder: ${Object.entries(LAYER_KEYS).map(([k, v]) => `${k} (${v})`).join(', ')}. speed in mm/min, power/minPower in %, kerf/interval in mm, fillStyle offset = Füllen in Ringen entlang der Kontur, angle in Grad, overscan in %. Nur Linie: perforate/perfLength/perfGap (gestrichelt schneiden, mm), leadIn/leadOut/leadLength/leadAngle/leadArc (Anschnitt und Auslauf auf der Abfallseite geschlossener Formen; Winkel zur Kontur in Grad, bei Bogen Bogenwinkel), overcut (mm über den Start hinaus), powerRamp/rampLength/rampAngle/rampEnds (Leistung in Ecken ab rampAngle Grad Richtungswechsel auf minPower absenken). zOffset/zStep: Fokus in mm tiefer beim ersten bzw. je weiterem Durchgang (nur mit Z-Achse am Gerät). subLayers: Liste weiterer Bearbeitungen derselben Formen nach dem Layer (ersetzt die bisherigen; [] entfernt alle), je Eintrag dieselben Felder außer ${['name', 'visible', 'locked', 'airAssist'].join(', ')}; output false = nicht ausgeben.`,
+    description: `Ändert die Einstellungen eines Layers. Felder: ${Object.entries(LAYER_KEYS).map(([k, v]) => `${k} (${v})`).join(', ')}. speed in mm/min, power/minPower in %, kerf/interval in mm, fillStyle offset = Füllen in Ringen entlang der Kontur, effect = Effektfüllung: der Laser folgt dem Pfad eines Füllmusters (effectPattern, Muster und Parameter siehe list_extensions, Werkzeuge vom Typ fill; effectSeed Zufallswert; effectMod Leistungsvariation zwischen minPower und power: noise Rauschen mit Zellgröße effectModSize mm, pulse entlang des Pfads mit Periode effectModSize mm, radial Ringe im Abstand effectModSize mm, gradient Verlauf in Richtung effectModAngle Grad), angle in Grad, overscan in %. Nur Linie: perforate/perfLength/perfGap (gestrichelt schneiden, mm), leadIn/leadOut/leadLength/leadAngle/leadArc (Anschnitt und Auslauf auf der Abfallseite geschlossener Formen; Winkel zur Kontur in Grad, bei Bogen Bogenwinkel), overcut (mm über den Start hinaus), powerRamp/rampLength/rampAngle/rampEnds (Leistung in Ecken ab rampAngle Grad Richtungswechsel auf minPower absenken). zOffset/zStep: Fokus in mm tiefer beim ersten bzw. je weiterem Durchgang (nur mit Z-Achse am Gerät). subLayers: Liste weiterer Bearbeitungen derselben Formen nach dem Layer (ersetzt die bisherigen; [] entfernt alle), je Eintrag dieselben Felder außer ${['name', 'visible', 'locked', 'airAssist'].join(', ')}; output false = nicht ausgeben.`,
     tier: Tier.Edit,
     inputSchema: obj({
       layer: { ...LAYER, description: 'Layer 0–29' },

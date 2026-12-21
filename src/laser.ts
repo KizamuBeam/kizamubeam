@@ -8,7 +8,7 @@ import { lbDeviceToPreset, readLightBurnDevices } from './lbdev';
 import { native } from './native';
 import {
   anchorOf, BedCheck, Box, buildJob, burns, checkBed, DEFAULT_DEVICE, DEFAULT_ROTARY, Device, DirOrder, effOrderOf, estimate, Firmware, FinishMode, FIRMWARES, liveStatus, formatDuration, frameGCode, isManualOrder, Job, jogHoldLines, jogHoldSupported, jogLines, jogToLines, LASER_TYPES, moveLines, LaserModule, LaserType, loadDevices, Moves, newDevice, OrderOpts, OrderOverride,
-  posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, scanOffsetAt, StartFrom, startHere, zJogLines,
+  posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, scanOffsetAt, StartFrom, startHere, zJogLines,
 } from './gcode';
 import { isTauri, machine, PortInfo } from './machine';
 import type { PreparedGCode } from './gcode';
@@ -24,7 +24,7 @@ import { loadCutSelectedDefault, loadJobOriginDefault } from './editor/document'
 import { openCheck } from './checkPanel';
 import { presetList } from './packs';
 import { laserTypeLabel, presetPicker } from './packsDialog';
-import { dec, locale, t, tBackend, tn } from './i18n';
+import { dec, lang, locale, t, tBackend, tn } from './i18n';
 import { getTypography, groupFactor, onTypographyChange, resolveTypography } from './uiTypography';
 import { isNightly } from './updates';
 import { version as APP_VERSION } from '../package.json';
@@ -41,6 +41,9 @@ import { fireLockMessage } from './fire';
 import { fireControls, fireSettings, installFireOverlay } from './fireUi';
 import { macroRow, macroRunning, macroSettings, onMacroChange } from './macroUi';
 import { confirmAsync } from './confirmDialog';
+import { getPluginDriver, pluginDrivers } from './plugins/registry';
+import { driverSettingValues, pluginText } from './plugins/manifest';
+import { fwLabel } from './gcode';
 
 const store = loadDevices();
 /** Das gewählte Gerät (live gebunden: wechselt mit der Auswahl) */
@@ -584,6 +587,19 @@ export async function saveGCode(ed: Editor, src?: JobSource) {
     device.fw === 'ruida' ? { filename: src?.name || 'KIZAMU' } : undefined,
   );
   const slug = src ? src.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-') : 'projekt';
+  if (device.fw === 'plugin' && g.driver) {
+    // Driver plugin (#616): the bytes its encodeJob gives, in its own file type
+    const drv = getPluginDriver(device.driver);
+    const file = drv?.manifest.driver?.file ?? { ext: 'bin', label: drv?.name ?? t('Treiber-Plugin') };
+    try {
+      const { driverArgs } = await import('./machine');
+      const buf = await native<ArrayBuffer>('driver_encode', { driver: await driverArgs(device), input: g.driver, bedW: device.bedW, bedH: device.bedH });
+      if ((await saveBinary(`${slug}.${file.ext}`, `${file.label} (.${file.ext})`, file.ext, new Uint8Array(buf))) && !src) ed.afterJob();
+    } catch (e) {
+      notify(tBackend(String(e instanceof Error ? e.message : e)));
+    }
+    return;
+  }
   if (device.fw === 'ruida') {
     const name = `${slug}.rd`;
     const saved = g.ruida
@@ -1020,7 +1036,7 @@ function laserTab(ed: Editor): HTMLElement {
   const devSel = h('select', { class: 'port', title: t('Gerät'), onchange: (e: Event) => selectDevice(ed, (e.target as HTMLSelectElement).value) }) as HTMLSelectElement;
   const fillDevices = () => {
     devSel.textContent = '';
-    for (const d of store.devices) devSel.append(h('option', { value: d.id }, `${d.name} (${FIRMWARES[d.fw].label})`));
+    for (const d of store.devices) devSel.append(h('option', { value: d.id }, `${d.name} (${fwLabel(d.fw)})`));
     devSel.value = device.id;
   };
   root.append(
@@ -1076,12 +1092,14 @@ function laserTab(ed: Editor): HTMLElement {
     if (!names.length) portSel.append(h('option', { value: '', disabled: true }, t('Keine serielle Schnittstelle gefunden')));
     if (device.fw === 'ruida') {
       portSel.append(h('option', { value: NET }, t('Netzwerk (UDP): {address}', { address: `${device.host}:${device.ruidaPort || 50200}` })));
+    } else if (device.fw === 'plugin') {
+      portSel.append(h('option', { value: NET }, t('Netzwerk: {address}', { address: `${device.host}:${device.tcpPort}` })));
     } else {
       portSel.append(h('option', { value: NET }, t('WLAN: {address}', { address: `${device.host}:${device.tcpPort}` })));
       portSel.append(h('option', { value: NET_WS }, t('WLAN (WebSocket): {address}', { address: `${device.host}:${device.wsPort}` })));
     }
     if (device.conn === 'remote' || device.remoteFp) portSel.append(h('option', { value: REMOTE }, t('Anderer KizamuBeam: {address}', { address: `${device.host}:${device.remotePort}` })));
-    portSel.value = device.conn === 'tcp' || (device.fw === 'ruida' && device.conn === 'ws') ? NET : device.conn === 'ws' ? NET_WS : device.conn === 'remote' ? REMOTE : device.port || names[0] || NET;
+    portSel.value = device.conn === 'tcp' || ((device.fw === 'ruida' || device.fw === 'plugin') && device.conn === 'ws') ? NET : device.conn === 'ws' ? NET_WS : device.conn === 'remote' ? REMOTE : device.port || names[0] || NET;
   };
   const applyPortChoice = () => {
     if (portSel.value === NET) device.conn = 'tcp';
@@ -1123,8 +1141,9 @@ function laserTab(ed: Editor): HTMLElement {
     if (looping) (looping === 'frame' ? frameB : contourB).disabled = !on;
     pauseB.disabled = !on || machine.fire.locked;
     stopB.disabled = !on;
-    saveB.lastChild!.textContent = device.fw === 'ruida' ? '.rd' : 'G-Code';
-    saveB.title = device.fw === 'ruida' ? t('Als Ruida-Datei (.rd) speichern') : t('G-Code speichern');
+    const driverExt = device.fw === 'plugin' ? `.${getPluginDriver(device.driver)?.manifest.driver?.file?.ext ?? 'bin'}` : '';
+    saveB.lastChild!.textContent = device.fw === 'ruida' ? '.rd' : driverExt || 'G-Code';
+    saveB.title = device.fw === 'ruida' ? t('Als Ruida-Datei (.rd) speichern') : driverExt ? t('Job als Datei ({ext}) speichern', { ext: driverExt }) : t('G-Code speichern');
     ruidaMemB.hidden = device.fw !== 'ruida';
     ruidaMemB.disabled = !on || busy;
     const hold = machine.status.state.startsWith('Hold');
@@ -1479,7 +1498,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
       readBtn.disabled = !canRead();
       syncFw();
     },
-  }, ...(Object.keys(FIRMWARES) as Firmware[]).map((k) => h('option', { value: k, selected: k === d.fw }, FIRMWARES[k].label))) as HTMLSelectElement;
+  }, ...(Object.keys(FIRMWARES) as Firmware[]).map((k) => h('option', { value: k, selected: k === d.fw }, fwLabel(k)))) as HTMLSelectElement;
   rows.push(h('label', {}, t('Steuerung (Firmware)')), fwSel);
   const bw = num(t('Breite (mm)'), () => bed.w, (v) => (bed.w = v), t('Arbeitsbereich X'));
   const bh = num(t('Höhe (mm)'), () => bed.h, (v) => (bed.h = v), t('Arbeitsbereich Y'));
@@ -1519,6 +1538,97 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     rows.push(origLab, origSel, magicLab, magicSel, laserLab, laserSel, ruidaNote);
     ruidaEls.push(ruidaHead, origLab, origSel, magicLab, magicSel, laserLab, laserSel, ruidaNote);
   }
+  // Driver plugin (#616): which one, its port defaults and the laser lock
+  const driverEls: HTMLElement[] = [];
+  const syncDriver = (() => {
+    const drvHead = head(t('Treiber-Plugin'));
+    const drivers = pluginDrivers();
+    const drvLab = h('label', { title: t('Treiber-Plugins kommen als Erweiterung (Erweiterungen-Fenster).') }, t('Treiber'));
+    const drvSel = h('select', {
+      onchange: (e: Event) => {
+        d.driver = (e.target as HTMLSelectElement).value || undefined;
+        const tr = getPluginDriver(d.driver)?.manifest.driver?.transport;
+        if (tr?.baud) ((d.baud = tr.baud), (baudIn.value = String(tr.baud)));
+        if (tr?.port) ((d.tcpPort = tr.port), (portIn2.value = String(tr.port)));
+        // A different driver is a different program: its unlock and settings don't carry over
+        d.driverLaser = undefined;
+        d.driverSettings = undefined;
+        syncDriver();
+      },
+    },
+      h('option', { value: '', selected: !d.driver }, t('– wählen –')),
+      ...drivers.map((x) => h('option', { value: x.id, selected: x.id === d.driver }, `${x.name} (${x.pack.name})`)),
+    ) as HTMLSelectElement;
+    if (d.driver && !drivers.some((x) => x.id === d.driver)) drvSel.append(h('option', { value: d.driver, selected: true }, t('{id} (nicht installiert)', { id: d.driver })));
+    const baudLab2 = h('label', {}, t('Baudrate'));
+    const baudIn = numInput('', (v) => v >= 300 && v <= 4_000_000 && (d.baud = Math.round(v)));
+    baudIn.value = String(d.baud);
+    const portLab2 = h('label', { title: t('Port der Steuerung im Netzwerk (TCP oder UDP, je nach Treiber)') }, t('Netzwerk-Port'));
+    const portIn2 = numInput('', (v) => v > 0 && v <= 65535 && (d.tcpPort = Math.round(v)));
+    portIn2.value = String(d.tcpPort);
+    const laserLab2 = h('label', { title: t('Ohne Freigabe sind Verbinden, Fahren und Rahmen möglich, aber keine Jobs mit Laserleistung.') }, t('Laser freigeben'));
+    const laserBox = h('input', {
+      type: 'checkbox',
+      checked: d.driverLaser === true,
+      onchange: async () => {
+        if (!laserBox.checked) return void (d.driverLaser = undefined);
+        laserBox.checked = false;
+        const ok = await confirmAsync(
+          t('⚠ Achtung') + '\n\n' +
+          t('Dieses Treiber-Plugin stammt nicht aus dem signierten Katalog. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.') + '\n\n' +
+          t('Nur freigeben, wenn du dem Autor vertraust, und den ersten Job mit wenig Leistung und Blick auf die Maschine testen.') + '\n\n' +
+          t('Laser für dieses Gerät freigeben?'),
+          { focus: 'cancel' },
+        );
+        if (ok) ((laserBox.checked = true), (d.driverLaser = true));
+      },
+    }) as HTMLInputElement;
+    const state = h('div', { class: 'note wide' });
+    // The driver's own device settings (manifest driver.settings), rebuilt when the driver changes
+    const settingsBox = h('div', { class: 'wide', style: 'display:grid;grid-template-columns:max-content 1fr;gap:6px 10px;align-items:center' });
+    const buildSettings = () => {
+      settingsBox.replaceChildren();
+      const m = getPluginDriver(d.driver)?.manifest;
+      const spec = m?.driver?.settings ?? [];
+      if (!m || !spec.length) return;
+      const vals = driverSettingValues(spec, d.driverSettings);
+      const txt = (key: string) => pluginText(m.texts, lang, key) ?? key;
+      const set = (key: string, v: number | string | boolean) => (d.driverSettings = { ...driverSettingValues(spec, d.driverSettings), [key]: v });
+      for (const p of spec) {
+        let el: HTMLElement;
+        if (p.type === 'bool') el = h('input', { type: 'checkbox', checked: vals[p.key] === true, onchange: (e: Event) => set(p.key, (e.target as HTMLInputElement).checked) });
+        else if (p.type === 'enum')
+          el = h('select', { onchange: (e: Event) => set(p.key, (e.target as HTMLSelectElement).value) }, ...p.options.map(([k, label]) => h('option', { value: k, selected: vals[p.key] === k }, txt(label))));
+        else if ('min' in p) {
+          const lo = p.min, hi = p.max;
+          el = numInput('', (v) => v >= lo && v <= hi && set(p.key, p.type === 'int' ? Math.round(v) : v));
+          (el as HTMLInputElement).value = String(vals[p.key]);
+        } else continue;
+        settingsBox.append(h('label', {}, txt(p.label)), el);
+      }
+    };
+    rows.push(drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, settingsBox, laserLab2, laserBox, state);
+    driverEls.push(drvHead, drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, settingsBox, laserLab2, laserBox, state);
+    return () => {
+      const plugin = d.fw === 'plugin';
+      const drv = getPluginDriver(d.driver);
+      for (const el of driverEls) el.hidden = !plugin;
+      if (!plugin) return;
+      buildSettings();
+      settingsBox.hidden = !settingsBox.childElementCount;
+      const verified = drv?.verified ?? false;
+      laserLab2.hidden = laserBox.hidden = !drv || verified;
+      state.textContent = !drivers.length
+        ? t('Kein Treiber-Plugin installiert. Treiber kommen als Erweiterung (Erweiterungen-Fenster).')
+        : !drv
+          ? t('Bitte einen Treiber wählen.')
+          : verified
+            ? t('Aus dem signierten Katalog: Der Laser ist freigegeben.')
+            : d.driverLaser
+              ? t('Nicht aus dem signierten Katalog. Der Laser ist für dieses Gerät freigegeben.')
+              : t('Nicht aus dem signierten Katalog. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.');
+    };
+  })();
   head(t('Lasermodul'));
   {
     const laserTip = t('Nur zur Information, z. B. für passende Materialeinstellungen; ändert den G-Code nicht');
@@ -1569,13 +1679,19 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     syncFinishXY();
   }
   {
-    const tip = t('Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz.');
+    const tip = t('Gegen doppelte Kanten beim bidirektionalen Füllen und Bildgravieren: jede Scanzeile wird in ihrer Fahrtrichtung um den Versatz verschoben. Zwischen den Zeilen linear, außerhalb linear fortgesetzt. Schnitte und Linien bleiben unverändert, die Vorschau zeigt den Entwurf ohne Versatz. Der Versatz ist auf ±20 mm begrenzt. Er gilt auch für unidirektionales Füllen: dort verschiebt sich die ganze Füllung gegenüber den Umrissen.');
     head(t('Scan-Versatz'));
     const so = () => (d.scanOffset ??= { enabled: false, rows: [] });
     bool(t('Scan-Versatz anwenden'), () => d.scanOffset?.enabled ?? false, (v) => (so().enabled = v), tip);
     const list = h('div', { class: 'scan-offset' });
     const cell = (value: number, set: (v: number) => void) => {
-      const el = numInput('', (v) => Number.isFinite(v) && set(v));
+      // gleiche Grenzen wie Gerätepakete (#637)
+      const el = numInput('', (v) => {
+        if (!Number.isFinite(v)) return;
+        const c = Math.max(-SCAN_OFFSET_MAX, Math.min(SCAN_OFFSET_MAX, v));
+        set(c);
+        if (c !== v) el.value = String(c);
+      });
       el.value = String(value);
       el.style.width = '6em';
       return el;
@@ -1594,7 +1710,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
           cell(r.offset, (v) => (r.offset = v)), h('span', {}, 'mm'),
           h('button', { class: 'btn small', title: t('Zeile entfernen'), onclick: () => (rs.splice(i, 1), render()) }, '×'),
         )));
-      list.append(h('button', {
+      if (rs.length < SCAN_OFFSET_MAX_ROWS) list.append(h('button', {
         class: 'btn small',
         onclick: () => {
           const last = rs[rs.length - 1];
@@ -1876,12 +1992,15 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
   }
   const syncFw = () => {
     const isRuida = d.fw === 'ruida';
+    const isPlugin = d.fw === 'plugin';
     for (const el of ruidaEls) el.hidden = !isRuida;
-    for (const el of nonRuidaEls) el.hidden = isRuida;
-    connTcpOpt.textContent = isRuida ? t('Netzwerk (UDP)') : t('WLAN (Telnet)');
-    connWsOpt.hidden = isRuida;
-    fluidDiscoverBtn.hidden = isRuida;
-    if (isRuida && d.conn === 'ws') {
+    // G-code settings (power scale, air, ports, buffer, scripts) don't apply to Ruida or driver plugins
+    for (const el of nonRuidaEls) el.hidden = isRuida || isPlugin;
+    syncDriver();
+    connTcpOpt.textContent = isRuida ? t('Netzwerk (UDP)') : isPlugin ? t('Netzwerk') : t('WLAN (Telnet)');
+    connWsOpt.hidden = isRuida || isPlugin;
+    fluidDiscoverBtn.hidden = isRuida || isPlugin;
+    if ((isRuida || isPlugin) && d.conn === 'ws') {
       d.conn = 'tcp';
       connSel.value = 'tcp';
     }
@@ -2138,7 +2257,7 @@ export function openDevicesDialog(ed: Editor) {
       list.append(h('tr', { class: d === device ? 'active' : '' },
         h('td', {}, radio),
         h('td', {}, d.name),
-        h('td', {}, FIRMWARES[d.fw].label),
+        h('td', {}, fwLabel(d.fw)),
         h('td', {}, `${d.bedW} × ${d.bedH}`),
         h('td', {}, h('div', { class: 'actions' },
           btn(t('Bearbeiten'), t('Einstellungen dieses Geräts'), () => openDeviceDialog(ed, d, fill)),
@@ -2191,6 +2310,7 @@ export function openDevicesDialog(ed: Editor) {
       store.devices.push(last);
       if (n.includes('driver')) notes.push(t('„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.', { name: lb.name, driver: lb.driver }));
       if (n.includes('origin')) notes.push(t('„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.', { name: lb.name }));
+      if (n.includes('scanOffset')) notes.push(t('„{name}“: Die Scan-Versatz-Tabelle aus LightBurn wurde übernommen ({n} Zeilen), ist aber ausgeschaltet. Bitte in den Geräteeinstellungen prüfen und einschalten.', { name: lb.name, n: preset.scanOffset?.rows.length ?? 0 }));
     }
     deviceChanged();
     fill();

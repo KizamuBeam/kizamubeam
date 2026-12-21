@@ -8,6 +8,26 @@ import { syncKeepAwakeToBackend } from './keepAwake';
 import { parseFluidConfig } from './setup';
 import { FireSession, fireLockMessage, fireRequest } from './fire';
 
+/**
+ * What the machine link needs to run a device's driver plugin (#616). The laser is unlocked for drivers from the
+ * signed catalogue, and for others only when the user unlocked it in this device's settings.
+ */
+export async function driverArgs(d: Device): Promise<{ manifest: string; runtime: string; code: number[]; laser: boolean; device: Record<string, unknown> }> {
+  // Loaded on demand: the plugin registry pulls in the generators, which the machine module doesn't need otherwise
+  const [{ getPluginDriver }, { codeBytes, driverSettingValues }] = await Promise.all([import('./plugins/registry'), import('./plugins/manifest')]);
+  const drv = getPluginDriver(d.driver);
+  if (!drv) throw new Error(d.driver ? t('Das Treiber-Plugin „{id}“ ist nicht installiert oder ausgeschaltet.', { id: d.driver }) : t('Kein Treiber-Plugin gewählt.'));
+  const m = drv.manifest;
+  return {
+    manifest: JSON.stringify(m.driver),
+    runtime: m.runtime,
+    code: Array.from(codeBytes(m.code)),
+    laser: drv.verified || d.driverLaser === true,
+    // The host adds transport (serial, tcp, udp, or file when saving)
+    device: { name: d.name, bedW: d.bedW, bedH: d.bedH, baud: d.baud, laser: d.laser ?? null, settings: driverSettingValues(m.driver?.settings, d.driverSettings) },
+  };
+}
+
 export const isTauri = () => '__TAURI_INTERNALS__' in window;
 
 export interface MachineStatus {
@@ -518,6 +538,7 @@ class Machine {
       const fw = FIRMWARES[d.fw];
       this.fw = fw;
       this.fwId = d.fw;
+      const driver = d.fw === 'plugin' ? await driverArgs(d) : null;
       await invoke('machine_connect', {
         kind: d.conn, port: d.port, baud: d.baud, host: d.host, tcpPort: netPort,
         sync: fw.sync, realtime: fw.realtime, poll: fw.poll, rxBuffer: d.rxBuffer || 127,
@@ -525,6 +546,7 @@ class Machine {
         ruidaPort: d.ruidaPort || 50200, ruidaJogPort: d.ruidaJogPort || 50207,
         ruidaMagic: d.ruidaMagic || 'auto', ruidaOrigin: d.ruidaOrigin || 'top-right',
         dtr: d.dtr ?? null,
+        driver,
       });
       this.connected = true;
       ++this.connectionGeneration;
@@ -600,7 +622,7 @@ class Machine {
   /** Fence console commands before trusting position reports; controller report units can differ from G21. */
   async prepareFramePosition(d: Device): Promise<{ x: number; y: number } | null> {
     // xTool has no reliable work-position or completion report. Ruida reads its own position in the link.
-    if (d.fw === 'xtool' || d.fw === 'ruida') return null;
+    if (d.fw === 'xtool' || d.fw === 'ruida' || d.fw === 'plugin') return null;
     const ticket = this.frameTicket();
     if (this.framePositionDirty) {
       const commands = this.frameCommands;
@@ -800,6 +822,7 @@ class Machine {
   async runPrepared(g: PreparedGCode) {
     if (g.lines) return this.runJob(g.lines, g.times);
     if (g.ruida) return this.startJob(g.count, g.times, false, { cmd: 'machine_ruida_job', args: { data: Array.from(g.ruida) } });
+    if (g.driver) return this.startJob(g.count, g.times, false, { cmd: 'machine_driver_job', args: { input: g.driver } });
     return this.startJob(g.count, g.times, false, { cmd: 'machine_job_prepared', args: { id: g.id } });
   }
   /** true, wenn der Auftrag angenommen wurde */

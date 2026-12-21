@@ -61,6 +61,9 @@ jobs:
       - name: Ruida scan layer tests (#631)
         run: npm run test:ruida-scan
 
+      - name: Effect fill and fill pattern plugins (#639)
+        run: npm run test:effect-fill
+
       - name: Macro button tests (#506)
         run: npm run test:macros
 
@@ -112,3 +115,24 @@ jobs:
 
       - name: Slot and notch placement tests
         run: npm run test:slot-placement && npm run test:straight-slots && npm run test:contour-slots && npm run test:slot-features && npm run test:slot-worker && npm run test:slots
+
+  driver-plugins:
+    name: driver plugins
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Driver plugin runtime and machine thread tests (#616)
+        working-directory: src-tauri
+        run: cargo test -p kizamubeam-link driver
+
+      - name: Bundled QuickJS for driver plugins matches a fresh build
+        run: src-tauri/link/driver-js/build.sh --check

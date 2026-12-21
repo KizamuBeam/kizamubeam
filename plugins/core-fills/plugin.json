@@ -1,0 +1,475 @@
+{
+  "format": "kizamubeam-pack",
+  "formatVersion": 2,
+  "id": "org.kizamubeam.core-fills",
+  "version": "1.0.0",
+  "name": {
+    "en": "Built-in fill patterns",
+    "de": "Eingebaute Füllmuster",
+    "it": "Motivi di riempimento integrati",
+    "es": "Patrones de relleno integrados",
+    "fr": "Motifs de remplissage intégrés",
+    "pt-BR": "Padrões de preenchimento integrados"
+  },
+  "description": {
+    "en": "Patterns for the effect fill of fill layers: maze, space-filling curves, spirals, waves and Truchet arcs.",
+    "de": "Muster für die Effektfüllung von Fülllayern: Labyrinth, raumfüllende Kurven, Spiralen, Wellen und Truchet-Bögen.",
+    "it": "Motivi per il riempimento effetto dei livelli di riempimento: labirinto, curve che riempiono lo spazio, spirali, onde e archi di Truchet."
+  },
+  "author": "KizamuBeam",
+  "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
+  "build": [
+    {
+      "esbuild": "src/maze.ts",
+      "out": "dist/maze.js"
+    },
+    {
+      "esbuild": "src/curve.ts",
+      "out": "dist/curve.js"
+    },
+    {
+      "esbuild": "src/spiral.ts",
+      "out": "dist/spiral.js"
+    },
+    {
+      "esbuild": "src/waves.ts",
+      "out": "dist/waves.js"
+    },
+    {
+      "esbuild": "src/truchet.ts",
+      "out": "dist/truchet.js"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "org.kizamubeam.fill.maze",
+      "type": "fill",
+      "api": 1,
+      "version": 1,
+      "runtime": "js",
+      "code": "@dist/maze.js",
+      "icon": "pattern",
+      "params": [
+        {
+          "key": "rounded",
+          "type": "bool",
+          "def": false
+        }
+      ],
+      "texts": {
+        "en": {
+          "name": "Maze",
+          "desc": "One continuous line winding through the area like a maze.",
+          "too-fine": "The interval is too fine for this area. Use at least {mm} mm.",
+          "too-many": "The pattern has too many points for this area. Use a larger interval.",
+          "rounded": "Rounded corners"
+        },
+        "de": {
+          "name": "Labyrinth",
+          "desc": "Eine durchgehende Linie, die sich wie ein Labyrinth durch die Fläche windet.",
+          "too-fine": "Der Zeilenabstand ist für diese Fläche zu fein. Mindestens {mm} mm verwenden.",
+          "too-many": "Das Muster hat für diese Fläche zu viele Punkte. Einen größeren Zeilenabstand verwenden.",
+          "rounded": "Ecken abrunden"
+        },
+        "it": {
+          "name": "Labirinto",
+          "desc": "Una linea continua che si snoda nell'area come un labirinto.",
+          "too-fine": "L'intervallo è troppo fine per quest'area. Usa almeno {mm} mm.",
+          "too-many": "Il motivo ha troppi punti per quest'area. Usa un intervallo più grande.",
+          "rounded": "Angoli arrotondati"
+        },
+        "es": {
+          "name": "Laberinto",
+          "desc": "Una línea continua que serpentea por el área como un laberinto.",
+          "too-fine": "El intervalo es demasiado fino para esta área. Usa al menos {mm} mm.",
+          "too-many": "El patrón tiene demasiados puntos para esta área. Usa un intervalo mayor.",
+          "rounded": "Esquinas redondeadas"
+        },
+        "fr": {
+          "name": "Labyrinthe",
+          "desc": "Une ligne continue qui serpente dans la surface comme un labyrinthe.",
+          "too-fine": "L'intervalle est trop fin pour cette surface. Utilisez au moins {mm} mm.",
+          "too-many": "Le motif a trop de points pour cette surface. Utilisez un intervalle plus grand.",
+          "rounded": "Coins arrondis"
+        },
+        "pt-BR": {
+          "name": "Labirinto",
+          "desc": "Uma linha contínua que serpenteia pela área como um labirinto.",
+          "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
+          "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
+          "rounded": "Cantos arredondados"
+        }
+      }
+    },
+    {
+      "id": "org.kizamubeam.fill.curve",
+      "type": "fill",
+      "api": 1,
+      "version": 1,
+      "runtime": "js",
+      "code": "@dist/curve.js",
+      "icon": "pattern",
+      "params": [
+        {
+          "key": "curve",
+          "type": "enum",
+          "def": "hilbert",
+          "options": [
+            "hilbert",
+            "peano"
+          ]
+        }
+      ],
+      "texts": {
+        "en": {
+          "name": "Space-filling curve",
+          "desc": "A Hilbert or Peano curve: even and technical, with many right angles.",
+          "too-fine": "The interval is too fine for this area. Use at least {mm} mm.",
+          "too-many": "The pattern has too many points for this area. Use a larger interval.",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "Curve"
+        },
+        "de": {
+          "name": "Raumfüllende Kurve",
+          "desc": "Hilbert- oder Peano-Kurve: gleichmäßig und technisch, mit vielen rechten Winkeln.",
+          "too-fine": "Der Zeilenabstand ist für diese Fläche zu fein. Mindestens {mm} mm verwenden.",
+          "too-many": "Das Muster hat für diese Fläche zu viele Punkte. Einen größeren Zeilenabstand verwenden.",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "Kurve"
+        },
+        "it": {
+          "name": "Curva che riempie lo spazio",
+          "desc": "Una curva di Hilbert o di Peano: uniforme e tecnica, con molti angoli retti.",
+          "too-fine": "L'intervallo è troppo fine per quest'area. Usa almeno {mm} mm.",
+          "too-many": "Il motivo ha troppi punti per quest'area. Usa un intervallo più grande.",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "Curva"
+        },
+        "es": {
+          "name": "Curva que llena el espacio",
+          "desc": "Una curva de Hilbert o de Peano: uniforme y técnica, con muchos ángulos rectos.",
+          "too-fine": "El intervalo es demasiado fino para esta área. Usa al menos {mm} mm.",
+          "too-many": "El patrón tiene demasiados puntos para esta área. Usa un intervalo mayor.",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "Curva"
+        },
+        "fr": {
+          "name": "Courbe remplissant l'espace",
+          "desc": "Une courbe de Hilbert ou de Peano : régulière et technique, avec beaucoup d’angles droits.",
+          "too-fine": "L'intervalle est trop fin pour cette surface. Utilisez au moins {mm} mm.",
+          "too-many": "Le motif a trop de points pour cette surface. Utilisez un intervalle plus grand.",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "Courbe"
+        },
+        "pt-BR": {
+          "name": "Curva que preenche o espaço",
+          "desc": "Uma curva de Hilbert ou de Peano: uniforme e técnica, com muitos ângulos retos.",
+          "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
+          "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "Curva"
+        }
+      }
+    },
+    {
+      "id": "org.kizamubeam.fill.spiral",
+      "type": "fill",
+      "api": 1,
+      "version": 1,
+      "runtime": "js",
+      "code": "@dist/spiral.js",
+      "icon": "pattern",
+      "params": [
+        {
+          "key": "form",
+          "type": "enum",
+          "def": "round",
+          "options": [
+            "round",
+            "square",
+            "double"
+          ]
+        },
+        {
+          "key": "center",
+          "type": "enum",
+          "def": "each",
+          "options": [
+            "each",
+            "all"
+          ]
+        }
+      ],
+      "texts": {
+        "en": {
+          "name": "Spiral",
+          "desc": "A spiral from the middle outwards, round, square or as a double spiral.",
+          "too-fine": "The interval is too fine for this area. Use at least {mm} mm.",
+          "too-many": "The pattern has too many points for this area. Use a larger interval.",
+          "form.round": "Round",
+          "form.square": "Square",
+          "form.double": "Double spiral",
+          "form": "Form",
+          "center.each": "Each shape",
+          "center.all": "One for all",
+          "center": "Centre"
+        },
+        "de": {
+          "name": "Spirale",
+          "desc": "Eine Spirale von der Mitte nach außen, rund, eckig oder als Doppelspirale.",
+          "too-fine": "Der Zeilenabstand ist für diese Fläche zu fein. Mindestens {mm} mm verwenden.",
+          "too-many": "Das Muster hat für diese Fläche zu viele Punkte. Einen größeren Zeilenabstand verwenden.",
+          "form.round": "Rund",
+          "form.square": "Eckig",
+          "form.double": "Doppelspirale",
+          "form": "Form",
+          "center.each": "Je Form",
+          "center.all": "Eine für alle",
+          "center": "Mitte"
+        },
+        "it": {
+          "name": "Spirale",
+          "desc": "Una spirale dal centro verso l'esterno, rotonda, quadrata o doppia.",
+          "too-fine": "L'intervallo è troppo fine per quest'area. Usa almeno {mm} mm.",
+          "too-many": "Il motivo ha troppi punti per quest'area. Usa un intervallo più grande.",
+          "form.round": "Rotonda",
+          "form.square": "Quadrata",
+          "form.double": "Spirale doppia",
+          "form": "Forma",
+          "center.each": "Per ogni forma",
+          "center.all": "Una per tutte",
+          "center": "Centro"
+        },
+        "es": {
+          "name": "Espiral",
+          "desc": "Una espiral del centro hacia fuera, redonda, cuadrada o doble.",
+          "too-fine": "El intervalo es demasiado fino para esta área. Usa al menos {mm} mm.",
+          "too-many": "El patrón tiene demasiados puntos para esta área. Usa un intervalo mayor.",
+          "form.round": "Redonda",
+          "form.square": "Cuadrada",
+          "form.double": "Espiral doble",
+          "form": "Forma",
+          "center.each": "Cada forma",
+          "center.all": "Una para todas",
+          "center": "Centro"
+        },
+        "fr": {
+          "name": "Spirale",
+          "desc": "Une spirale du centre vers l'extérieur, ronde, carrée ou double.",
+          "too-fine": "L'intervalle est trop fin pour cette surface. Utilisez au moins {mm} mm.",
+          "too-many": "Le motif a trop de points pour cette surface. Utilisez un intervalle plus grand.",
+          "form.round": "Ronde",
+          "form.square": "Carrée",
+          "form.double": "Double spirale",
+          "form": "Forme",
+          "center.each": "Chaque forme",
+          "center.all": "Une pour toutes",
+          "center": "Centre"
+        },
+        "pt-BR": {
+          "name": "Espiral",
+          "desc": "Uma espiral do centro para fora, redonda, quadrada ou dupla.",
+          "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
+          "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
+          "form.round": "Redonda",
+          "form.square": "Quadrada",
+          "form.double": "Espiral dupla",
+          "form": "Forma",
+          "center.each": "Cada forma",
+          "center.all": "Uma para todas",
+          "center": "Centro"
+        }
+      }
+    },
+    {
+      "id": "org.kizamubeam.fill.waves",
+      "type": "fill",
+      "api": 1,
+      "version": 1,
+      "runtime": "js",
+      "code": "@dist/waves.js",
+      "icon": "pattern",
+      "params": [
+        {
+          "key": "shape",
+          "type": "enum",
+          "def": "sine",
+          "options": [
+            "sine",
+            "zigzag",
+            "square"
+          ]
+        },
+        {
+          "key": "amplitude",
+          "type": "length",
+          "min": 0,
+          "max": 50,
+          "def": 1.5
+        },
+        {
+          "key": "wavelength",
+          "type": "length",
+          "min": 0.5,
+          "max": 200,
+          "def": 8
+        },
+        {
+          "key": "angle",
+          "type": "angle",
+          "min": -180,
+          "max": 180,
+          "def": 0
+        }
+      ],
+      "texts": {
+        "en": {
+          "name": "Waves",
+          "desc": "Lines as sine, zigzag or square waves at any angle.",
+          "too-fine": "The interval is too fine for this area. Use at least {mm} mm.",
+          "too-many": "The pattern has too many points for this area. Use a larger interval.",
+          "shape.sine": "Sine",
+          "shape.zigzag": "Zigzag",
+          "shape.square": "Square",
+          "shape": "Shape",
+          "amplitude": "Amplitude",
+          "wavelength": "Wavelength",
+          "angle": "Angle"
+        },
+        "de": {
+          "name": "Wellen",
+          "desc": "Linien als Sinus-, Zickzack- oder Rechteckwellen in beliebigem Winkel.",
+          "too-fine": "Der Zeilenabstand ist für diese Fläche zu fein. Mindestens {mm} mm verwenden.",
+          "too-many": "Das Muster hat für diese Fläche zu viele Punkte. Einen größeren Zeilenabstand verwenden.",
+          "shape.sine": "Sinus",
+          "shape.zigzag": "Zickzack",
+          "shape.square": "Rechteck",
+          "shape": "Form",
+          "amplitude": "Amplitude",
+          "wavelength": "Wellenlänge",
+          "angle": "Winkel"
+        },
+        "it": {
+          "name": "Onde",
+          "desc": "Linee a onda sinusoidale, a zigzag o quadra, con qualsiasi angolo.",
+          "too-fine": "L'intervallo è troppo fine per quest'area. Usa almeno {mm} mm.",
+          "too-many": "Il motivo ha troppi punti per quest'area. Usa un intervallo più grande.",
+          "shape.sine": "Sinusoide",
+          "shape.zigzag": "Zigzag",
+          "shape.square": "Quadra",
+          "shape": "Forma",
+          "amplitude": "Ampiezza",
+          "wavelength": "Lunghezza d'onda",
+          "angle": "Angolo"
+        },
+        "es": {
+          "name": "Ondas",
+          "desc": "Líneas en onda senoidal, en zigzag o cuadrada, con cualquier ángulo.",
+          "too-fine": "El intervalo es demasiado fino para esta área. Usa al menos {mm} mm.",
+          "too-many": "El patrón tiene demasiados puntos para esta área. Usa un intervalo mayor.",
+          "shape.sine": "Senoidal",
+          "shape.zigzag": "Zigzag",
+          "shape.square": "Cuadrada",
+          "shape": "Forma",
+          "amplitude": "Amplitud",
+          "wavelength": "Longitud de onda",
+          "angle": "Ángulo"
+        },
+        "fr": {
+          "name": "Vagues",
+          "desc": "Lignes en ondes sinusoïdales, en zigzag ou carrées, sous n’importe quel angle.",
+          "too-fine": "L'intervalle est trop fin pour cette surface. Utilisez au moins {mm} mm.",
+          "too-many": "Le motif a trop de points pour cette surface. Utilisez un intervalle plus grand.",
+          "shape.sine": "Sinusoïde",
+          "shape.zigzag": "Zigzag",
+          "shape.square": "Carrée",
+          "shape": "Forme",
+          "amplitude": "Amplitude",
+          "wavelength": "Longueur d'onde",
+          "angle": "Angle"
+        },
+        "pt-BR": {
+          "name": "Ondas",
+          "desc": "Linhas em onda senoidal, em zigue-zague ou quadrada, em qualquer ângulo.",
+          "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
+          "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
+          "shape.sine": "Senoidal",
+          "shape.zigzag": "Zigue-zague",
+          "shape.square": "Quadrada",
+          "shape": "Forma",
+          "amplitude": "Amplitude",
+          "wavelength": "Comprimento de onda",
+          "angle": "Ângulo"
+        }
+      }
+    },
+    {
+      "id": "org.kizamubeam.fill.truchet",
+      "type": "fill",
+      "api": 1,
+      "version": 1,
+      "runtime": "js",
+      "code": "@dist/truchet.js",
+      "icon": "pattern",
+      "params": [
+        {
+          "key": "strands",
+          "type": "int",
+          "min": 1,
+          "max": 8,
+          "def": 3
+        }
+      ],
+      "texts": {
+        "en": {
+          "name": "Truchet arcs",
+          "desc": "Randomly turned tiles of quarter circles that join into winding lines and loops.",
+          "too-fine": "The interval is too fine for this area. Use at least {mm} mm.",
+          "too-many": "The pattern has too many points for this area. Use a larger interval.",
+          "strands": "Lines per tile"
+        },
+        "de": {
+          "name": "Truchet-Bögen",
+          "desc": "Zufällig gedrehte Kacheln mit Viertelkreisen, die sich zu geschwungenen Linien und Schleifen verbinden.",
+          "too-fine": "Der Zeilenabstand ist für diese Fläche zu fein. Mindestens {mm} mm verwenden.",
+          "too-many": "Das Muster hat für diese Fläche zu viele Punkte. Einen größeren Zeilenabstand verwenden.",
+          "strands": "Linien je Kachel"
+        },
+        "it": {
+          "name": "Archi di Truchet",
+          "desc": "Tessere ruotate a caso con quarti di cerchio che si uniscono in linee sinuose e anelli.",
+          "too-fine": "L'intervallo è troppo fine per quest'area. Usa almeno {mm} mm.",
+          "too-many": "Il motivo ha troppi punti per quest'area. Usa un intervallo più grande.",
+          "strands": "Linee per tessera"
+        },
+        "es": {
+          "name": "Arcos de Truchet",
+          "desc": "Baldosas giradas al azar con cuartos de círculo que se unen en líneas sinuosas y bucles.",
+          "too-fine": "El intervalo es demasiado fino para esta área. Usa al menos {mm} mm.",
+          "too-many": "El patrón tiene demasiados puntos para esta área. Usa un intervalo mayor.",
+          "strands": "Líneas por baldosa"
+        },
+        "fr": {
+          "name": "Arcs de Truchet",
+          "desc": "Tuiles tournées au hasard avec des quarts de cercle qui forment des lignes sinueuses et des boucles.",
+          "too-fine": "L'intervalle est trop fin pour cette surface. Utilisez au moins {mm} mm.",
+          "too-many": "Le motif a trop de points pour cette surface. Utilisez un intervalle plus grand.",
+          "strands": "Lignes par tuile"
+        },
+        "pt-BR": {
+          "name": "Arcos de Truchet",
+          "desc": "Ladrilhos girados ao acaso com quartos de círculo que se unem em linhas sinuosas e laços.",
+          "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
+          "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
+          "strands": "Linhas por ladrilho"
+        }
+      }
+    }
+  ]
+}

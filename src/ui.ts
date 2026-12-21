@@ -5,7 +5,8 @@ import { canEnterIsolation } from './isolation';
 import { Editor, Tool } from './editor';
 import { initSync, openSyncDialog } from './syncDialog';
 import type { CornerMode } from './corners';
-import { ImageAdjust, ImageShape, Layer, layerLabel, Obj, pageName, PALETTE, SubPath } from './model';
+import { cleanEffect, ImageAdjust, ImageShape, Layer, layerLabel, Obj, pageName, PALETTE, SubPath } from './model';
+import { getFillPattern } from './plugins/fills';
 import { deletePreset, loadPresets, presetOutput, savePreset } from './imagePresets';
 import { openFillDialog, openSaveTemplateDialog, openSeriesDialog, openTemplateLibrary } from './templateDialogs';
 import { exportPdf } from './pdfExport';
@@ -1342,6 +1343,10 @@ function layerSummary(L: Layer): string {
   if (L.kerf) parts.push(t('Kerf {kerf} mm', { kerf: fmtNum(L.kerf) }));
   if (L.mode === 'line' && L.tabs.enabled) parts.push(L.tabs.useCount ? tn('{n} Steg je Form', '{n} Stege je Form', L.tabs.count) : t('Stege alle {spacing} mm', { spacing: fmtNum(L.tabs.spacing) }));
   if (L.mode === 'fill' && L.fillStyle === 'offset') parts.push(t('Kontur folgend'));
+  else if (L.mode === 'fill' && L.fillStyle === 'effect') {
+    const ef = cleanEffect(L.effect);
+    parts.push(t('Effekt: {name}', { name: getFillPattern(ef.pattern)?.name ?? ef.pattern }));
+  }
   else if (L.mode === 'fill') {
     if (L.angle) parts.push(t('Winkel {angle}°', { angle: fmtNum(L.angle) }));
     if (L.crossHatch) parts.push(t('Kreuzschraffur'));

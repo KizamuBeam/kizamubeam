@@ -151,6 +151,27 @@ Jeder Laser ist ein **Gerät** mit eigener Verbindung, eigenem Arbeitsbereich un
 - **Testfeuer** (siehe oben),
 - **FluidNC**-Extras (siehe unten).
 
+### Scan-Versatz
+
+Wird eine Füllung oder ein Bild in beiden Richtungen graviert, feuert der Laser einen Moment zu spät, und die Zeilen der einen Richtung liegen gegenüber denen der anderen verschoben. Kanten wirken dann doppelt oder ausgefranst, bei höherer Geschwindigkeit stärker. Der **Scan-Versatz** gleicht das aus: jede Scanzeile wird in ihrer eigenen Fahrtrichtung um eine Strecke verschoben, die von der Geschwindigkeit des Layers abhängt.
+
+Die Tabelle steht in den Geräteeinstellungen, Tab **Allgemein**, Abschnitt **Scan-Versatz**:
+
+![Geräteeinstellungen, Tab Allgemein: Scan-Versatz eingeschaltet, mit einer Tabelle aus fünf Geschwindigkeiten und ihren Versätzen in mm](/img/scanning-offset-de.png)
+
+1. Graviere ein kleines gefülltes Rechteck mit eingeschaltetem **Bidirektional**, bei den Geschwindigkeiten, die du verwendest. Wirken die Kanten links und rechts doppelt, miss den Abstand zwischen den beiden Kanten.
+2. Setze den Haken bei **Scan-Versatz anwenden** und wähle **Zeile hinzufügen**. Trage die Geschwindigkeit ein und als Versatz die Hälfte des gemessenen Abstands in mm. Lege für jede gemessene Geschwindigkeit eine Zeile an.
+3. Graviere das Rechteck noch einmal und passe die Werte an, bis die Kanten übereinander liegen.
+
+Zwischen zwei Zeilen wird der Versatz interpoliert; über der letzten und unter der ersten Zeile setzt er sich als Gerade durch die beiden nächsten Zeilen fort und wird in keiner Richtung größer als 20 mm. Eine einzelne Zeile ergibt bei jeder Geschwindigkeit denselben Versatz. Eine Zeile nimmt Versätze von −20 bis 20 mm an, eine Tabelle höchstens 50 Zeilen.
+
+Gut zu wissen:
+
+- Der Versatz gilt für Scan-Füllung, Flutfüllung und Bilder. Schnitte, Linien und Offset-Füllung bleiben unverändert.
+- Er gilt auch für Füllungen in nur einer Richtung. Dort verschiebt er die ganze Füllung gegenüber den Umrissen desselben Entwurfs um den Versatz; passen Füllung und Umriss nicht mehr zusammen, verringere die Werte oder schalte die Tabelle für diesen Job aus.
+- Die Vorschau zeigt den Entwurf immer ohne Versatz. Nur gesendete oder gespeicherte Jobs bekommen ihn.
+- Eine LightBurn-Gerätedatei (`.lbdev`, `.lbzip`), die eine Scan-Versatz-Tabelle enthält, bringt die Tabelle beim Import mit. Sie kommt ausgeschaltet an: prüfe die Werte und setze den Haken bei **Scan-Versatz anwenden**.
+
 ## FluidNC-Extras
 
 Mit einer FluidNC-Steuerung bietet **Laser → FluidNC**:
@@ -162,7 +183,7 @@ Mit einer FluidNC-Steuerung bietet **Laser → FluidNC**:
 
 ## Steuerungen
 
-KizamuBeam arbeitet mit FluidNC, GRBL 1.1, grblHAL, Marlin, Smoothieware, der xTool-D1-Familie über USB und Ruida-DSP-Steuerungen. Die Schaltflächen für Referenzfahrt, Verfahren, Ursprung und Konsole passen sich der Steuerung an. Einzelheiten und getestete Laser stehen unter [Maschinenkompatibilität](../reference/machine-compatibility.md).
+KizamuBeam arbeitet mit FluidNC, GRBL 1.1, grblHAL, Marlin, Smoothieware, der xTool-D1-Familie über USB und Ruida-DSP-Steuerungen. Die Schaltflächen für Referenzfahrt, Verfahren, Ursprung und Konsole passen sich der Steuerung an. Einzelheiten und getestete Laser stehen unter [Maschinenkompatibilität](../reference/machine-compatibility.md). Weitere Steuerungen lassen sich mit einem [Treiber-Plugin](driver-plugins.md) anbinden.
 
 ## Drehachse und entfernte Laser
 

@@ -4,7 +4,7 @@
 // changing nothing. All have parameters like a generator (dialog fields only) and answer through apply(); the app
 // checks every answer.
 import type { Issue, Params, ParamSpec } from '../generators/types';
-import { checkAnalyzeResult, checkFilterResult, checkPathResult, ContractError, toBase64, type PluginAnalyzeInput, type PluginGray, type PluginMarkLevel, type PluginToolObject } from './contract';
+import { checkAnalyzeResult, checkFillResult, checkFilterResult, checkPathResult, ContractError, toBase64, type PluginAnalyzeInput, type PluginFillInput, type PluginFillPath, type PluginGray, type PluginMarkLevel, type PluginToolObject } from './contract';
 import { EngineError } from './engine';
 import type { PluginProcess } from './client';
 import type { PluginContext, PluginManifest } from './manifest';
@@ -12,10 +12,10 @@ import { contextSourceOf, spawnPlugin } from './generator';
 import { pluginWords } from './words';
 import { ICONS } from '../icons';
 
-export type ToolType = 'pathtool' | 'imagefilter' | 'analyzer';
+export type ToolType = 'pathtool' | 'imagefilter' | 'analyzer' | 'fill';
 
 /** What a tool computes on: the selected shapes (path tool), one grayscale image (image filter) or the analysed objects */
-export type ToolInput = { objects: PluginToolObject[] } | { image: PluginGray } | PluginAnalyzeInput;
+export type ToolInput = { objects: PluginToolObject[] } | { image: PluginGray } | PluginAnalyzeInput | { fill: PluginFillInput };
 /** Context handed to a plugin for one call by name; missing names come from the app's context source */
 export type ToolContext = Partial<Record<PluginContext, unknown>>;
 
@@ -29,6 +29,8 @@ export interface ToolResult {
   table?: { columns: string[]; rows: (string | number)[][] };
   /** Analyzer: input objects to highlight */
   marks?: { id: string; level: PluginMarkLevel }[];
+  /** Fill pattern: the laser paths (#639) */
+  paths?: PluginFillPath[];
 }
 
 export interface PluginTool {
@@ -61,7 +63,8 @@ export interface PluginTool {
   dispose(): void;
 }
 
-export const isToolType = (type: string): type is ToolType => type === 'pathtool' || type === 'imagefilter' || type === 'analyzer';
+export const isToolType = (type: string): type is ToolType => type === 'pathtool' || type === 'imagefilter' || type === 'analyzer' || type === 'fill';
+const isFillInput = (input: ToolInput): input is { fill: PluginFillInput } => 'fill' in input;
 const isAnalyzeInput = (input: ToolInput): input is PluginAnalyzeInput => 'scope' in input;
 
 export function pluginTool(m: PluginManifest, pack: { id: string; name: string }): PluginTool {
@@ -104,7 +107,9 @@ export function pluginTool(m: PluginManifest, pack: { id: string; name: string }
       for (const w of m.context ?? []) pr.setResource({ kind: 'context', id: w, data: JSON.stringify((ctx && w in ctx ? ctx[w] : contextSourceOf(w)) ?? null) });
       const call = pr.call('apply', {
         params: { ...p },
-        ...(isAnalyzeInput(input)
+        ...(isFillInput(input)
+          ? input.fill
+          : isAnalyzeInput(input)
           ? input
           : 'objects' in input
             ? { objects: input.objects }
@@ -118,13 +123,14 @@ export function pluginTool(m: PluginManifest, pack: { id: string; name: string }
       }
       try {
         const ids = new Set('objects' in input ? input.objects.map((o) => o.id) : []);
-        const r = type === 'pathtool' ? checkPathResult(raw, ids) : type === 'analyzer' ? checkAnalyzeResult(raw, ids) : checkFilterResult(raw);
+        const r = type === 'pathtool' ? checkPathResult(raw, ids) : type === 'analyzer' ? checkAnalyzeResult(raw, ids) : type === 'fill' ? checkFillResult(raw) : checkFilterResult(raw);
         const out: ToolResult = { issues: r.issues.map(w.issue), info: r.info.map(([k, v]) => [w.label(k), w.render(v)]) };
         // An analyzer reports its table and marks even with errors: there is nothing to apply anyway
         if ('table' in r && r.table) out.table = { columns: r.table.columns.map(w.label), rows: r.table.rows.map((row) => row.map((c) => (typeof c === 'number' ? c : w.render(c)))) };
         if ('marks' in r && r.marks) out.marks = r.marks;
         if (out.issues.some((i) => i.level === 'error')) return out;
         if ('objects' in r) out.objects = r.objects;
+        else if ('paths' in r) out.paths = r.paths;
         else if ('image' in r && r.image) out.image = r.image;
         return out;
       } catch (e) {
@@ -151,6 +157,11 @@ export function sampleInput(type: ToolType, m?: Pick<PluginManifest, 'accepts' |
   const data = new Uint8ClampedArray(width * height);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[y * width + x] = Math.round((x / (width - 1)) * 255 * (y % 2 ? 1 : 0.8));
   if (type === 'imagefilter') return { image: { width, height, data } };
+  // A fill pattern: a 40 mm square with a round hole and a separate small square, 1 mm interval
+  if (type === 'fill') {
+    const ring = (cx: number, cy: number, r: number) => Array.from({ length: 48 }, (_, i) => [cx + r * Math.cos((i / 48) * 2 * Math.PI), cy + r * Math.sin((i / 48) * 2 * Math.PI)]).flat();
+    return { fill: { areas: [[[0, 0, 40, 0, 40, 40, 0, 40], ring(20, 20, 8)], [[50, 0, 60, 0, 60, 10, 50, 10]]], interval: 1, seed: 1 } };
+  }
   const k = 0.5523;
   const circle = (cx: number, cy: number, r: number) => ({
     closed: true,

@@ -5,7 +5,7 @@ import type { Editor } from './editor';
 import { h } from './dom';
 import { t, tn } from './i18n';
 import { device, makeJob } from './laser';
-import { estimate, formatDuration, FIRMWARES } from './gcode';
+import { estimate, formatDuration, FIRMWARES, noGcode } from './gcode';
 import { layerLabel, PALETTE } from './model';
 import {
   checkCustomGcode, codeLines, compileJobGraph, defaultJobGraph, newNodeId, nodeLabel, ORDER_PRESETS, pauseSupported, portsOf, portType,
@@ -406,7 +406,7 @@ export function openJobGraphDialog(ed: Editor) {
     const lines = codeLines(code);
     if (!lines.length) return null;
     const bad = checkCustomGcode(lines, device.sMax);
-    if (device.fw === 'ruida') return h('div', { class: 'jg-warn' }, t('Eigener G-Code entfällt bei Ruida.'));
+    if (noGcode(device.fw)) return h('div', { class: 'jg-warn' }, device.fw === 'ruida' ? t('Eigener G-Code entfällt bei Ruida.') : t('Eigener G-Code entfällt bei Treiber-Plugins.'));
     return bad.length ? h('div', { class: 'jg-error' }, ...bad.map((b) => h('div', {}, b))) : h('div', { class: 'jg-warn' }, t('⚠ Eigener G-Code: Er läuft so, wie er hier steht. Bitte zuerst in der Vorschau oder ohne Material prüfen.'));
   }
   /** Input that edits one node field; typing merges into one undo step per focus */

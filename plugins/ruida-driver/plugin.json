@@ -1,0 +1,64 @@
+{
+  "format": "kizamubeam-pack",
+  "formatVersion": 2,
+  "id": "org.kizamubeam.ruida-driver",
+  "version": "1.0.0",
+  "name": {
+    "en": "Ruida driver (reference)",
+    "de": "Ruida-Treiber (Referenz)",
+    "it": "Driver Ruida (riferimento)"
+  },
+  "description": {
+    "en": "Reference driver plugin for Ruida DSP controllers over USB or the network. KizamuBeam drives Ruida itself; this plugin shows how a driver plugin is built and is tested to write the same job bytes.",
+    "de": "Referenz-Treiber-Plugin für Ruida-DSP-Steuerungen über USB oder Netzwerk. KizamuBeam steuert Ruida auch selbst; dieses Plugin zeigt, wie ein Treiber-Plugin aufgebaut ist, und schreibt nachweislich dieselben Job-Bytes.",
+    "it": "Plugin driver di riferimento per controller Ruida DSP via USB o rete. KizamuBeam gestisce Ruida anche da sé; questo plugin mostra come si costruisce un plugin driver e scrive, come verificato dai test, gli stessi byte di lavoro."
+  },
+  "author": "KizamuBeam",
+  "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruida-driver",
+  "build": [{ "esbuild": "src/index.ts", "out": "dist/driver.js" }],
+  "plugins": [
+    {
+      "id": "org.kizamubeam.driver.ruida",
+      "type": "driver",
+      "api": 1,
+      "version": 1,
+      "runtime": "js",
+      "code": "@dist/driver.js",
+      "params": [],
+      "driver": {
+        "api": 1,
+        "transport": { "kinds": ["udp", "serial"], "port": 50200, "localPort": 40200, "baud": 115200 },
+        "framing": { "chunkBytes": 1024, "ackTimeoutMs": 4000, "retries": 3 },
+        "pollMs": 250,
+        "stopSequence": "d209",
+        "capabilities": ["status", "jog", "move", "home", "pause", "job"],
+        "file": { "ext": "rd", "label": "Ruida" },
+        "settings": [
+          { "key": "origin", "type": "enum", "options": ["top-right", "top-left", "bottom-left", "bottom-right"], "def": "top-right" },
+          { "key": "magic", "type": "enum", "options": [["88", "magic.88"], ["11", "magic.11"], ["38", "magic.38"]], "def": "88" },
+          { "key": "laser", "type": "enum", "options": [["1", "laser.1"], ["2", "laser.2"], ["both", "laser.both"]], "def": "1" }
+        ]
+      },
+      "texts": {
+        "en": {
+          "name": "Ruida (reference driver)",
+          "origin": "Machine origin", "origin.top-right": "Top right", "origin.top-left": "Top left", "origin.bottom-left": "Bottom left", "origin.bottom-right": "Bottom right",
+          "magic": "Magic byte", "magic.88": "0x88 (most controllers)", "magic.11": "0x11", "magic.38": "0x38",
+          "laser": "Laser tube", "laser.1": "Laser 1", "laser.2": "Laser 2", "laser.both": "Both"
+        },
+        "de": {
+          "name": "Ruida (Referenztreiber)",
+          "origin": "Maschinen-Nullpunkt", "origin.top-right": "Oben rechts", "origin.top-left": "Oben links", "origin.bottom-left": "Unten links", "origin.bottom-right": "Unten rechts",
+          "magic": "Magic-Byte", "magic.88": "0x88 (die meisten Steuerungen)", "magic.11": "0x11", "magic.38": "0x38",
+          "laser": "Laserröhre", "laser.1": "Laser 1", "laser.2": "Laser 2", "laser.both": "Beide"
+        },
+        "it": {
+          "name": "Ruida (driver di riferimento)",
+          "origin": "Origine macchina", "origin.top-right": "In alto a destra", "origin.top-left": "In alto a sinistra", "origin.bottom-left": "In basso a sinistra", "origin.bottom-right": "In basso a destra",
+          "magic": "Byte magico", "magic.88": "0x88 (la maggior parte dei controller)", "magic.11": "0x11", "magic.38": "0x38",
+          "laser": "Tubo laser", "laser.1": "Laser 1", "laser.2": "Laser 2", "laser.both": "Entrambi"
+        }
+      }
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 //! Maschinenanbindung für die Oberfläche: Verbindung über USB-Seriell, Telnet (z. B. FluidNC, Port 23) oder WebSocket (ws.rs),
 //! Ereignisse an das Fenster, Befehle aus dem Fenster an den Übertragungs-Thread (stream.rs).
 
+use kizamubeam_link::driver;
 use kizamubeam_link::keep_awake::{KeepAwake, KeepAwakeMode};
 use crate::stream::{Cmd, Events, Protocol, Streamer};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -112,6 +113,36 @@ pub async fn machine_ports() -> Vec<PortInfo> {
     out
 }
 
+/// A driver plugin as the window hands it over (#616): the `driver` section of its manifest, its code and the
+/// laser lock of this device
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriverArgs {
+    /// JSON of the manifest's `driver` section
+    manifest: String,
+    /// "js" or "wasm"
+    runtime: String,
+    /// JavaScript source (UTF-8) or WebAssembly module
+    code: Vec<u8>,
+    /// Laser unlocked: the driver comes from the signed catalogue, or the user unlocked it for this device
+    #[serde(default)]
+    laser: bool,
+    /// Device settings the driver gets (connect, encodeJob)
+    #[serde(default)]
+    device: serde_json::Value,
+}
+
+fn load_driver(d: &DriverArgs) -> Result<(driver::DriverManifest, driver::DriverRuntime), String> {
+    let manifest = driver::DriverManifest::from_json(&d.manifest)?;
+    let runtime = match d.runtime.as_str() {
+        "js" => driver::Runtime::Js,
+        "wasm" => driver::Runtime::Wasm,
+        other => return Err(format!("Unbekannte Treiber-Laufzeit „{other}“")),
+    };
+    let rt = driver::DriverRuntime::load(runtime, &d.code, driver::Limits::default()).map_err(|e| format!("Treiber-Plugin lädt nicht: {e}"))?;
+    Ok((manifest, rt))
+}
+
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn machine_connect(
@@ -134,6 +165,7 @@ pub async fn machine_connect(
     ruida_magic: Option<String>,
     ruida_origin: Option<String>,
     dtr: Option<bool>,
+    driver: Option<DriverArgs>,
 ) -> Result<(), String> {
     // Ältere Oberflächen schicken keinen Puffer; unter 64 und über 16 KiB ist sicher ein Tippfehler
     let rx_buffer = rx_buffer.unwrap_or(crate::stream::RX_BUFFER).clamp(64, 16384);
@@ -145,6 +177,60 @@ pub async fn machine_connect(
     busy.store(false, Ordering::SeqCst);
     let conn_id = state.keep_awake.begin_connection();
     let events = WindowEvents { app, keep_awake: state.keep_awake.clone(), conn_id };
+
+    if fw.as_deref() == Some("plugin") {
+        let d = driver.ok_or("Kein Treiber-Plugin gewählt")?;
+        let (manifest, rt) = load_driver(&d)?;
+        let cfg = driver::DriverConfig {
+            bed_w: bed_w.unwrap_or(600.0).max(10.0),
+            bed_h: bed_h.unwrap_or(400.0).max(10.0),
+            laser_enabled: d.laser,
+            device: d.device,
+        };
+        let offers = |k: driver::TransportKind| manifest.transport.kinds.contains(&k);
+        // The driver learns how it is reached (e.g. Ruida: packets with a checksum only over UDP)
+        let via = match kind.as_str() {
+            "serial" => "serial",
+            "tcp" if offers(driver::TransportKind::Tcp) => "tcp",
+            _ => "udp",
+        };
+        let mut cfg = cfg;
+        if let serde_json::Value::Object(m) = &mut cfg.device {
+            m.insert("transport".into(), via.into());
+        }
+        match kind.as_str() {
+            "serial" if offers(driver::TransportKind::Serial) => {
+                if port.trim().is_empty() {
+                    return Err("Keine Schnittstelle gewählt".into());
+                }
+                let p = crate::serial_transport::open(port.trim(), baud.max(1200), dtr).map_err(|e| format!("{}: {e}", port.trim()))?;
+                let s = driver::DriverStreamer::connect(rt, manifest, driver::IoTransport(p), events, busy, cfg)?;
+                std::thread::spawn(move || s.run(rx));
+            }
+            // Network: TCP when the driver offers it, otherwise UDP
+            "tcp" if offers(driver::TransportKind::Tcp) => {
+                let addr = (host.trim(), tcp_port)
+                    .to_socket_addrs()
+                    .map_err(|e| format!("{}: {e}", host.trim()))?
+                    .next()
+                    .ok_or_else(|| format!("{}: Adresse nicht gefunden", host.trim()))?;
+                let sock = TcpStream::connect_timeout(&addr, Duration::from_secs(5)).map_err(|e| format!("{addr}: {e}"))?;
+                sock.set_read_timeout(Some(Duration::from_millis(20))).map_err(|e| e.to_string())?;
+                sock.set_write_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
+                let _ = sock.set_nodelay(true);
+                let s = driver::DriverStreamer::connect(rt, manifest, driver::IoTransport(sock), events, busy, cfg)?;
+                std::thread::spawn(move || s.run(rx));
+            }
+            "tcp" if offers(driver::TransportKind::Udp) => {
+                let tr = driver::UdpTransport::connect(host.trim(), tcp_port, manifest.transport.local_port)?;
+                let s = driver::DriverStreamer::connect(rt, manifest, tr, events, busy, cfg)?;
+                std::thread::spawn(move || s.run(rx));
+            }
+            _ => return Err(format!("Das Treiber-Plugin unterstützt die Verbindungsart „{kind}“ nicht.")),
+        }
+        *state.tx.lock().unwrap() = Some(tx);
+        return Ok(());
+    }
 
     if fw.as_deref() == Some("ruida") {
         let magic = match ruida_magic.as_deref() {
@@ -263,6 +349,43 @@ pub async fn machine_ruida_job(state: State<'_, Machine>, data: Vec<u8>) -> Resu
         return Err("Es läuft bereits ein Job.".into());
     }
     state.send(Cmd::RuidaJob(data))
+}
+
+/// Laser job for a driver plugin: JSON input of its encodeJob (moves, layers); the machine thread checks it
+#[tauri::command]
+pub async fn machine_driver_job(state: State<'_, Machine>, input: String) -> Result<(), String> {
+    if state.busy.load(Ordering::SeqCst) {
+        return Err("Es läuft bereits ein Job.".into());
+    }
+    state.send(Cmd::DriverJob(input))
+}
+
+/// Encodes a job with a driver plugin without a connection, for "save job": the bytes of encodeJob
+#[tauri::command]
+pub async fn driver_encode(driver: DriverArgs, input: String, bed_w: f64, bed_h: f64) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (manifest, mut rt) = load_driver(&driver)?;
+        if !manifest.can(driver::Capability::Job) {
+            return Err("Der Treiber unterstützt keine Laser-Jobs".to_string());
+        }
+        let mut job: serde_json::Value = serde_json::from_str(&input).map_err(|_| "Job-Daten sind kein JSON".to_string())?;
+        // A file never fires by itself, so the laser lock doesn't apply; the work area does
+        let cfg = driver::DriverConfig { bed_w, bed_h, laser_enabled: true, device: driver.device.clone() };
+        driver::check_job(&job, &cfg)?;
+        if let serde_json::Value::Object(m) = &mut job {
+            let mut device = driver.device.clone();
+            if let serde_json::Value::Object(d) = &mut device {
+                d.insert("transport".into(), "file".into());
+            }
+            m.insert("device".into(), device);
+        }
+        let out = rt.call("encodeJob", &job).map_err(|e| format!("Treiber-Fehler: {e}"))?;
+        // The app passes device.transport "file": a driver answers with the file's bytes (packets are joined)
+        let bytes: Vec<u8> = driver::job_parts(&out, usize::MAX).map_err(|e| format!("Treiber-Fehler: {e}"))?.concat();
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Job mit G-Code oder Ruida-Daten, die der Rust-Kern schon vorbereitet hat (native::gcode_prepare / ruida_prepare)

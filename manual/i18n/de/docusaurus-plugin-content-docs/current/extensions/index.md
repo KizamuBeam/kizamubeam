@@ -51,6 +51,10 @@ Die Kataloge sind signiert, und jede Erweiterung darin wird gegen ihre Prüfsumm
 
 Manche Plugins brauchen Daten aus dem Internet, etwa der Stadtplan, der Orte und Kartendaten von OpenStreetMap abruft. Ein solches Plugin nennt seine Server vorab; der Installationsdialog und die Details zeigen sie. KizamuBeam fragt vor der ersten Anfrage und holt die Daten dann selbst, nur über HTTPS, ohne Cookies oder Anmeldungen, nie aus deinem lokalen Netzwerk und nur von diesen Servern. Im Fenster Erweiterungen erlaubt oder sperrt ein Schalter je Plugin das und listet die Anfragen der laufenden Sitzung, und **Offline-Betrieb** hält alle Erweiterungen offline.
 
+### Treiber-Plugins
+
+Ein Treiber-Plugin bindet eine Lasersteuerung an, die KizamuBeam noch nicht kennt. Es erscheint in den **Geräteeinstellungen** unter der Firmware **Treiber-Plugin**. Die Sicherheit (Stopp, Prüfung der Arbeitsfläche) bleibt bei KizamuBeam, und ein Treiber, der nicht aus dem signierten Katalog stammt, läuft **ohne Laser**, bis du ihn für dieses Gerät freigibst. Siehe [Treiber-Plugins](../features/driver-plugins.md).
+
 ## Der Katalog
 
 **Datei → Erweiterungen …** zeigt immer den aktuellen Stand des Katalogs. Er wird aus dem offiziellen KizamuBeam-Katalog und den Community-Repositories für [Plugins](https://github.com/KizamuBeam/kizamubeam-plugins), [Inhaltspakete](https://github.com/KizamuBeam/kizamubeam-packs) und [Gerätevorlagen](https://github.com/KizamuBeam/kizamubeam-devices) zusammengeführt. Er enthält unter anderem:

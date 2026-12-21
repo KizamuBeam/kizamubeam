@@ -26,7 +26,7 @@ Beim Anlegen eines Geräts füllen Vorlagen für verbreitete Laser Arbeitsbereic
 
 ## (Noch) nicht unterstützt
 
-- **Andere DSP-Controller** (etwa Trocen/AWC, TopWisdom oder Leetro): noch nicht unterstützt.
+- **Andere DSP-Controller** (etwa Trocen/AWC, TopWisdom oder Leetro): nicht eingebaut. Sie lassen sich mit einem [Treiber-Plugin](../features/driver-plugins.md) anbinden, sobald jemand eines schreibt.
 - **Galvo-Laser**: nicht unterstützt.
 - **Laser mit proprietärem Protokoll**, etwa manche xTool-Modelle, die nur über das Netzwerkprotokoll des Herstellers sprechen.
 

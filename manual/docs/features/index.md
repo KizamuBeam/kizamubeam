@@ -39,6 +39,7 @@ This chapter describes every part of KizamuBeam, one page per topic. If you are 
 | [Print and Cut and jigs](print-and-cut.md) | Cutting out printed sheets, holding plates for batches |
 | [Remote control](remote-control.md) | Using a laser connected to another computer |
 | [Virtual Machine](virtual-machine.md) | A simulated laser for trying things without hardware |
+| [Driver plugins](driver-plugins.md) | Controllers KizamuBeam doesn't know yet, connected with a driver from an extension |
 
 ## Making KizamuBeam your own
 

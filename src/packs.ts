@@ -2,7 +2,7 @@
 // nachladen lassen. Alles wird beim Lesen gegen das Format geprüft und auf erlaubte Felder beschränkt. Since format
 // version 2 a pack may also bring plugins (program code, issue #205); they run only in the sandbox of src/plugins. Gespeichert wird in der Desktop-App im Einstellungsordner (Rust: packs.rs),
 // im Browser im lokalen Speicher. Die Prüflogik wird mit `npm run test:packs` getestet.
-import { Device, Firmware, FIRMWARES, LASER_TYPES, LaserModule, LaserType } from './gcode';
+import { Device, Firmware, FIRMWARES, LASER_TYPES, LaserModule, LaserType, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS } from './gcode';
 import { builtinPresetFiles } from './builtinPresets';
 import { library, MaterialEntry, sanitizeEntry } from './materials';
 import { loadDoc } from './model';
@@ -191,13 +191,21 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   if (r.ruidaOrigin === 'top-right' || r.ruidaOrigin === 'top-left' || r.ruidaOrigin === 'bottom-left' || r.ruidaOrigin === 'bottom-right') p.ruidaOrigin = r.ruidaOrigin;
   if (r.ruidaMagic === 'auto' || r.ruidaMagic === '88' || r.ruidaMagic === '11' || r.ruidaMagic === '38') p.ruidaMagic = r.ruidaMagic;
   if (r.ruidaLaser === '1' || r.ruidaLaser === '2' || r.ruidaLaser === 'both') p.ruidaLaser = r.ruidaLaser;
+  // Driver plugin (#616) by id; the laser unlock (driverLaser) never comes from a file
+  if (typeof r.driver === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}$/.test(r.driver)) p.driver = r.driver;
+  // Its device settings: checked against the driver's manifest when used (driverSettingValues)
+  const ds = r.driverSettings;
+  if (p.driver && ds && typeof ds === 'object' && !Array.isArray(ds)) {
+    const ok = Object.entries(ds as Record<string, unknown>).filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k) && (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 80))).slice(0, 20);
+    if (ok.length) p.driverSettings = Object.fromEntries(ok) as Record<string, number | string | boolean>;
+  }
   // Scan-Versatz-Tabelle: Maschinenkalibrierung, Geschwindigkeit in mm/min
   const so = r.scanOffset as Record<string, unknown> | undefined;
   if (so && typeof so === 'object' && Array.isArray(so.rows)) {
-    const rows = (so.rows as unknown[]).slice(0, 50).flatMap((q) => {
+    const rows = (so.rows as unknown[]).slice(0, SCAN_OFFSET_MAX_ROWS).flatMap((q) => {
       const o = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>;
       const speed = numIn(o.speed, 1, 6_000_000);
-      const offset = numIn(o.offset, -20, 20);
+      const offset = numIn(o.offset, -SCAN_OFFSET_MAX, SCAN_OFFSET_MAX);
       return speed !== undefined && offset !== undefined ? [{ speed, offset }] : [];
     });
     p.scanOffset = { enabled: so.enabled === true && rows.length > 0, rows };

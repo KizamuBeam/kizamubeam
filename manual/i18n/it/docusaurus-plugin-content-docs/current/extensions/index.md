@@ -51,6 +51,10 @@ I cataloghi sono firmati, e ogni estensione al loro interno viene verificata con
 
 Alcuni plugin hanno bisogno di dati da internet, per esempio la mappa stradale, che cerca luoghi e dati cartografici da OpenStreetMap. Un plugin di questo tipo indica in anticipo i suoi server; la finestra di installazione e i dettagli li mostrano. KizamuBeam chiede prima della prima richiesta e poi scarica i dati da sé, solo via HTTPS, senza cookie né accessi, mai dalla tua rete locale e solo da quei server. Nella finestra Estensioni un interruttore per plugin consente o blocca questo e mostra le richieste della sessione corrente, e **Funzionamento offline** tiene offline tutte le estensioni.
 
+### Plugin driver
+
+Un plugin driver aggiunge il supporto per un controller laser che KizamuBeam non conosce ancora. Compare nelle **Impostazioni dispositivo** sotto il firmware **Plugin driver**. La sicurezza (Arresta, controllo dell'area di lavoro) resta a KizamuBeam, e un driver che non proviene dal catalogo firmato funziona **a laser spento** finché non lo sblocchi per quel dispositivo. Vedi [Plugin driver](../features/driver-plugins.md).
+
 ## Il catalogo
 
 **File → Estensioni …** mostra sempre lo stato attuale del catalogo. È unito dal catalogo ufficiale di KizamuBeam e dai repository della community per [plugin](https://github.com/KizamuBeam/kizamubeam-plugins), [pacchetti di contenuti](https://github.com/KizamuBeam/kizamubeam-packs) e [modelli di dispositivo](https://github.com/KizamuBeam/kizamubeam-devices). Contiene tra l'altro:

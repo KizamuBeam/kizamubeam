@@ -3,7 +3,7 @@
 // Laufzeit schätzen und Rahmenfahrten erzeugen. Alles in Maschinenkoordinaten (mm, Ursprung unten links, y nach oben).
 import ClipperLib from 'clipper-lib';
 import type { EnergySettings } from './energy';
-import { apply, CutSettings, defaultCutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
+import { apply, cleanEffect, CutSettings, defaultCutSettings, Doc, FillOrder, ImageLayer, ImageOutput, imageOutput, ImageShape, inv, isGrayMode, laserLeaves, Layer, LeadSettings, Mat, mul, normalizeLayer, Obj, outputLeaves, PALETTE, PerfSettings, Pt, RampSettings, SubLayer, SubPath, TabSettings } from './model';
 import { bezierPt, segments, shapeSubs } from './geom';
 import { loadFont, textToSubs } from './fonts';
 import { ImageProcessingError, imageRasterGeometry, nativeScanLines, outputGrid, processImage } from './images';
@@ -19,13 +19,15 @@ import { ruidaParamsForJob, sanitizeRuidaFilename, writeRuida } from './ruida';
 import { normalizeMacroVars, normalizeMacros, type Macro } from './macros';
 import { checkCustomGcode, compileJobGraph, nodeLabel, pauseSupported, stepDeviations, type JobPart, type JobStep, type OpStep, type OrderPreset, type StepOverride } from './jobGraph';
 import { spaceOffsetRings, type OffsetRing } from './offsetSpacing';
+import { boundsOfRings, clipFillPaths, effectFillSource, effectModulation, modStep, orderFillPaths, powerAlong, type WeightedPath } from './effectFill';
 export { sanitizeRuidaFilename };
 
 // ---------- Geräte und Firmware ----------
 
 export type StartFrom = 'absolute' | 'user' | 'current';
 
-export type Firmware = 'fluidnc' | 'grbl' | 'grblhal' | 'marlin' | 'smoothie' | 'xtool' | 'ruida';
+/** plugin: a controller driven by a driver plugin (#616), which one is Device.driver */
+export type Firmware = 'fluidnc' | 'grbl' | 'grblhal' | 'marlin' | 'smoothie' | 'xtool' | 'ruida' | 'plugin';
 export type RuidaOrigin = 'top-right' | 'top-left' | 'bottom-left' | 'bottom-right';
 export type RuidaMagic = 'auto' | '88' | '11' | '38';
 export type RuidaLaser = '1' | '2' | 'both';
@@ -110,7 +112,29 @@ export const FIRMWARES: Record<Firmware, FirmwareInfo> = {
     read: 'ruida',
     overrides: false,
   },
+  // Driver plugin (#616): the plugin turns these GRBL-style lines (jog, G0 moves, $H) and the job's moves into
+  // the controller's bytes; anything that would fire outside a job is refused by the machine thread
+  plugin: {
+    ...GRBL_BASE,
+    label: 'Treiber-Plugin',
+    sMax: 100,
+    sync: true,
+    laserOn: [],
+    frameOn: [],
+    footer: [],
+    unlock: null,
+    setOrigin: 'G92 X0 Y0',
+    clearOrigin: null,
+    read: null,
+    overrides: false,
+  },
 };
+
+/** Name of a firmware for the user; the driver plugin entry is translated (the others are product names) */
+export const fwLabel = (fw: Firmware): string => (fw === 'plugin' ? t('Treiber-Plugin') : FIRMWARES[fw].label);
+
+/** Controllers that take no G-code from the user: no macros, no own G-code in the job graph, no scripts */
+export const noGcode = (fw: Firmware): boolean => fw === 'ruida' || fw === 'plugin';
 
 /** Controller sends real-time status reports on `?` (GRBL family, Smoothieware); otherwise it is polled as a line */
 export const liveStatus = (fw: FirmwareInfo): boolean => fw.realtime && !fw.poll;
@@ -311,6 +335,15 @@ export interface Device {
   ruidaOrigin?: RuidaOrigin;
   /** Aktive Laserröhre bei Ruida (1, 2 oder beide) */
   ruidaLaser?: RuidaLaser;
+  /** Driver plugin (#616) of a device with fw 'plugin': its plugin id */
+  driver?: string;
+  /**
+   * The user unlocked the laser for a driver plugin that isn't from the signed catalogue (after a warning).
+   * Never taken from packs or device files: only the device dialog sets it.
+   */
+  driverLaser?: boolean;
+  /** Values of the driver's device settings (manifest driver.settings), by key */
+  driverSettings?: Record<string, number | string | boolean>;
   /**
    * Scan-Versatz: jede Füll- und Bildzeile wird in ihrer Fahrtrichtung um einen Versatz (mm) verschoben,
    * gegen doppelte Kanten beim bidirektionalen Scannen. Tabelle Geschwindigkeit → Versatz, siehe scanOffsetAt.
@@ -325,9 +358,15 @@ export interface ScanOffset {
   rows: { speed: number; offset: number }[];
 }
 
+/** Grenzen der Scan-Versatz-Tabelle, gleich für Gerätepakete, Gerätedialog und LightBurn-Import (#637) */
+export const SCAN_OFFSET_MAX = 20;
+export const SCAN_OFFSET_MAX_ROWS = 50;
+
 /**
  * Versatz in mm für eine Scangeschwindigkeit (mm/min): linear zwischen den Tabellenzeilen, außerhalb
- * linear über die zwei nächsten Zeilen fortgesetzt. Eine Zeile = konstant. Aus oder leer = 0.
+ * linear über die zwei nächsten Zeilen fortgesetzt, das Ergebnis auf ±SCAN_OFFSET_MAX begrenzt (#637: eine
+ * steile Tabelle und eine hohe Geschwindigkeit ergäben sonst beliebig große Versätze). Eine Zeile = konstant.
+ * Aus oder leer = 0.
  */
 export function scanOffsetAt(so: ScanOffset | undefined, speed: number): number {
   if (!so?.enabled || !Array.isArray(so.rows) || !Number.isFinite(speed)) return 0;
@@ -335,12 +374,13 @@ export function scanOffsetAt(so: ScanOffset | undefined, speed: number): number 
     .filter((q) => Number.isFinite(q.speed) && q.speed > 0 && Number.isFinite(q.offset))
     .sort((p, q) => p.speed - q.speed)
     .filter((q, i, a) => i === 0 || q.speed !== a[i - 1].speed);
-  if (r.length < 2) return r[0]?.offset ?? 0;
+  const lim = (v: number) => Math.max(-SCAN_OFFSET_MAX, Math.min(SCAN_OFFSET_MAX, v));
+  if (r.length < 2) return lim(r[0]?.offset ?? 0);
   let i = 1;
   while (i < r.length - 1 && r[i].speed < speed) i++;
   const a = r[i - 1],
     b = r[i];
-  return a.offset + ((b.offset - a.offset) * (speed - a.speed)) / (b.speed - a.speed);
+  return lim(a.offset + ((b.offset - a.offset) * (speed - a.speed)) / (b.speed - a.speed));
 }
 
 export const DEFAULT_DEVICE: Device = {
@@ -2038,7 +2078,40 @@ function countManualViolations(polys: Poly[]): number {
 }
 
 /** Bewegungen einer Bearbeitung; pass(p) setzt vor jedem Durchgang den Z-Versatz */
-function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number, flip: { v: boolean }, pass: (p: number) => void, ord: OrderOpts, travel?: number, scanOff?: ScanOffset) {
+/** Effect fill (#639) of one operation, computed before emitEntry: clipped paths and the power along them */
+interface EffectPrepared {
+  paths: WeightedPath[];
+  mod: ((x: number, y: number, len: number) => number) | null;
+  step: number;
+}
+
+/**
+ * Ask the fill pattern for the paths of an effect fill. null when no pattern can answer (no source, a missing or
+ * failing plugin): the warning says so and the operation is filled line by line instead.
+ */
+async function prepareEffect(e: CutEntry, polys: Poly[], warnings: string[]): Promise<EffectPrepared | null> {
+  const ef = cleanEffect(e.effect);
+  const islands = unionIslands(polys);
+  if (!islands.length) return { paths: [], mod: null, step: 1 };
+  const src = effectFillSource();
+  if (!src) {
+    warnings.push(t('Effektfüllungen sind hier nicht verfügbar; der Layer wird zeilenweise gefüllt.'));
+    return null;
+  }
+  const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+  const parts = islands.map((isl) => islandPolys(isl).map((p) => p.pts));
+  const areas = parts.map((isl) => isl.map((ring) => ring.flatMap((q) => [r4(q.x), r4(q.y)])));
+  const r = await src(ef.pattern, ef.params, { areas, interval: Math.max(0.01, e.interval), seed: ef.seed });
+  if ('error' in r) {
+    warnings.push(t('Effektfüllung: {message} Der Layer wird zeilenweise gefüllt.', { message: r.error }));
+    return null;
+  }
+  const rings = parts.flat();
+  const b = boundsOfRings(rings);
+  return { paths: clipFillPaths(r.paths, rings), mod: effectModulation(ef, b), step: modStep(ef, b) };
+}
+
+function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number, flip: { v: boolean }, pass: (p: number) => void, ord: OrderOpts, travel?: number, scanOff?: ScanOffset, effect?: EffectPrepared | null) {
   const s = e.power / 100;
   const passes = Math.max(1, e.passes);
   // Geplanter Laserstart je Bahn/Block: erster Laser-Ein-Punkt im frisch erzeugten Movements-Bereich [from, mv.n)
@@ -2047,6 +2120,24 @@ function emitEntry(mv: Moves, e: CutEntry, polys: Poly[], li: number, si: number
     const i = firstLaserMove(mv, from, mv.n);
     if (i >= 0) mv.starts.push(i);
   };
+  if (e.mode === 'fill' && e.fillStyle === 'effect' && effect) {
+    // Effect fill: follow the pattern's paths, nearest first; the power varies between min and max power when the
+    // pattern weights it or the layer modulates it (otherwise max power, like the other fills)
+    const sMin = Math.min(s, Math.max(0, e.minPower) / 100);
+    const paths = orderFillPaths(effect.paths, { x: mv.lastX(), y: mv.lastY() });
+    for (let p = 0; p < passes; p++) {
+      pass(p);
+      const len = { v: 0 };
+      for (const path of paths) {
+        const { pts, s: ps } = powerAlong(path, sMin, s, effect.mod, effect.step, len);
+        const from = mv.n;
+        mv.push(pts[0].x, pts[0].y, 0, 0, li, MOVE_TRAVEL, si);
+        for (let i = 1; i < pts.length; i++) mv.push(pts[i].x, pts[i].y, e.speed, ps[i - 1], li, ps[i - 1] > 0 ? MOVE_ENGRAVE : MOVE_TRAVEL, si);
+        captureStart(from);
+      }
+    }
+    return;
+  }
   if (e.mode === 'fill' && e.fillStyle === 'offset') {
     const rings = offsetFillRings(polys, Math.max(0.01, e.interval), { x: mv.lastX(), y: mv.lastY() }, e.maxRings);
     for (let p = 0; p < passes; p++) {
@@ -2870,12 +2961,18 @@ export async function buildJob(inp: JobInput): Promise<Job> {
         mv.zCur = 0;
       }
     }
-    entriesOf(L).forEach(({ e: e0, sub }, k) => {
+    for (const [k, { e: e0, sub }] of entriesOf(L).entries()) {
       const polys = bk.sets[k] && partOf(bk.sets[k], part);
-      if (!polys?.length) return;
+      if (!polys?.length) continue;
       // Step overrides from the job graph apply to the layer's own settings, not to its sub-layers
-      const e1 = sub === -1 && Object.keys(over).length ? ({ ...e0, ...over } as CutEntry) : e0;
-      const e = noOv(li, e1.overscan) ? { ...e1, overscanOn: false } : e1;
+      let e = sub === -1 && Object.keys(over).length ? ({ ...e0, ...over } as CutEntry) : e0;
+      // Effect fill (#639): the pattern computes its paths first; without an answer the layer is scanned
+      let effect: EffectPrepared | null = null;
+      if (e.mode === 'fill' && e.fillStyle === 'effect') {
+        effect = await prepareEffect(e, polys, warnings);
+        if (!effect) e = { ...e, fillStyle: 'scan' };
+      }
+      if (noOv(li, e.overscan)) e = { ...e, overscanOn: false };
       if (!useZ && (e.zOffset || e.zStep)) zSkipped = true;
       // Z je Durchgang: erster Durchgang beim Z-Versatz, jeder weitere um zStep tiefer
       const pass = (p: number) => (mv.zCur = useZ ? e.zOffset + p * e.zStep : 0);
@@ -2884,9 +2981,9 @@ export async function buildJob(inp: JobInput): Promise<Job> {
         manualViolations += countManualViolations(polys);
       }
 
-      emitEntry(mv, e, polys, li, sub, flip, pass, ord, whitespaceTravel(device), scanOff);
+      emitEntry(mv, e, polys, li, sub, flip, pass, ord, whitespaceTravel(device), scanOff, effect);
       mv.zCur = 0;
-    });
+    }
   };
 
   const graph = doc.jobGraph?.enabled ? doc.jobGraph : null;
@@ -2907,8 +3004,10 @@ export async function buildJob(inp: JobInput): Promise<Job> {
     /** Own G-code of a node, checked; it goes into the job with a comment naming the node */
     const custom = (lines: string[], id: string): string[] => {
       if (!lines.length) return [];
-      if (device.fw === 'ruida') {
-        warnings.push(t('Laser-Ablauf: Eigener G-Code in „{name}“ entfällt bei Ruida.', { name: nodeName(id) }));
+      if (noGcode(device.fw)) {
+        warnings.push(device.fw === 'ruida'
+          ? t('Laser-Ablauf: Eigener G-Code in „{name}“ entfällt bei Ruida.', { name: nodeName(id) })
+          : t('Laser-Ablauf: Eigener G-Code in „{name}“ entfällt bei Treiber-Plugins.', { name: nodeName(id) }));
         return [];
       }
       const bad = checkCustomGcode(lines, device.sMax);
@@ -3079,7 +3178,7 @@ export function dwellSeconds(mv: Moves, i: number, timing?: Pick<Estimate, 'dwel
  */
 export function estimate(mv: Moves, d: Device): Estimate {
   const n = mv.n;
-  const timing = { dwellIncluded: d.fw !== 'ruida' };
+  const timing = { dwellIncluded: d.fw !== 'ruida' && d.fw !== 'plugin' };
   const a = Math.max(1, d.accel);
   const rapid = Math.max(1, d.rapid) / 60;
   const len = new Float64Array(n),
@@ -3466,6 +3565,8 @@ export interface PreparedGCode {
   lines: string[] | null;
   /** Verwürfelte .rd-Bytes bei Ruida im Browser-/JS-Modus */
   ruida?: Uint8Array | null;
+  /** Driver plugin (#616): JSON input of its encodeJob, see driverJobInput */
+  driver?: string;
   count: number;
   /** Geschätzte Zeit (s), zu der die Zeile fertig ist */
   times: Float64Array;
@@ -3480,6 +3581,11 @@ export async function prepareGCode(
   layerOf?: (i: number) => Layer,
   ruidaOpts?: { filename?: string; upload?: boolean },
 ): Promise<PreparedGCode> {
+  if (d.fw === 'plugin') {
+    const { mv } = rotaryMoves(job.moves, d, job.bounds, est.t);
+    const input = driverJobInput(mv, d, name, layerOf);
+    return { id: null, lines: null, driver: JSON.stringify(input), count: 1, times: new Float64Array([est.total]), total: est.total };
+  }
   if (d.fw === 'ruida') {
     const { mv, t } = rotaryMoves(job.moves, d, job.bounds, est.t);
     const rParams = ruidaParamsForJob({ ...job, moves: mv }, d, layerOf, ruidaOpts);
@@ -3516,6 +3622,60 @@ export async function prepareGCode(
   const r = rotaryMoves(job.moves, d, job.bounds, est.t);
   const g = gcodeLines(r.mv, d, { ...est, t: r.t! }, job.air, header);
   return { id: null, lines: g.lines, count: g.lines.length, times: g.times, total: g.total };
+}
+
+/** Layer of a driver job (#616): what most controllers store per layer */
+export interface DriverJobLayer {
+  index: number;
+  name: string;
+  /** The layer's colour in the app (#rrggbb), for controllers that store one */
+  color: string;
+  /** mm/min */
+  speed: number;
+  /** 0 … 1 */
+  power: number;
+  minPower: number;
+  passes: number;
+  air: boolean;
+}
+
+/** Input of a driver plugin's encodeJob, contract version 1 (docs/driver-plugins.md) */
+export interface DriverJobInput {
+  api: 1;
+  name: string;
+  /** Moves in mm, work area with front left = 0,0; s 0 … 1, f mm/min (0 = rapid), dwell s */
+  moves: { x: number[]; y: number[]; s: number[]; f: number[]; layer: number[]; z: number[]; dwell: number[]; dwellS: number[] };
+  layers: DriverJobLayer[];
+  bed: { w: number; h: number };
+  /** Head position when the job was planned (mm, work area), the start for startFrom user/current */
+  start: { x: number; y: number };
+  /** Device setting „Start from“: absolute coordinates, user origin or current position */
+  startFrom: StartFrom;
+  /** Device setting: return to the start when the job is done */
+  returnHome: boolean;
+}
+
+
+export function driverJobInput(mv: Moves, d: Device, name: string, layerOf?: (i: number) => Layer): DriverJobInput {
+  const n = mv.n;
+  // Unrounded: the driver gets the same numbers the built-in encoders use (Float32 values stay exact in JSON)
+  const list = <T extends Float64Array | Float32Array | Int16Array>(a: T) => Array.from(a.subarray(0, n) as ArrayLike<number>);
+  const moves: DriverJobInput['moves'] = { x: list(mv.x), y: list(mv.y), s: list(mv.s), f: list(mv.f), layer: list(mv.layer), z: list(mv.z), dwell: list(mv.dwell), dwellS: list(mv.dwellS) };
+  const used = [...new Set(moves.layer)].sort((a, b) => a - b);
+  const layers = used.map((index): DriverJobLayer => {
+    const L = layerOf?.(index);
+    return {
+      index,
+      name: L?.name ?? String(index),
+      color: PALETTE[((index % PALETTE.length) + PALETTE.length) % PALETTE.length] ?? '#000000',
+      speed: L ? L.speed : 0,
+      power: L ? L.power / 100 : 0,
+      minPower: L ? (L.minPower ?? 0) / 100 : 0,
+      passes: L?.passes ?? 1,
+      air: L?.air ?? false,
+    };
+  });
+  return { api: 1, name, moves, layers, bed: { w: d.bedW, h: d.bedH }, start: { x: mv.x0, y: mv.y0 }, startFrom: d.startFrom, returnHome: d.returnHome };
 }
 
 /** Bewegungen für den Rust-Kern: u32 n, u32 JSON-Länge, JSON, Auffüllung auf 8 Byte, x, y, t (f64), f, s (f32), layer (i16) */

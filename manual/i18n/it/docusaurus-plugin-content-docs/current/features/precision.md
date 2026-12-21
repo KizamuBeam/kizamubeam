@@ -13,6 +13,8 @@ description: Aggancia a nodi e griglia, usa le guide, misura, applica relazioni 
 - **Ctrl** durante il trascinamento disattiva (o attiva) l’aggancio per il momento.
 - **Alt** durante il trascinamento aggancia più forte e mostra guide di allineamento sugli altri oggetti.
 
+**Punti di tracciamento:** se il puntatore resta circa mezzo secondo su un punto di aggancio, KizamuBeam lo memorizza. Viene segnato con un piccolo quadrato e una croce; si tengono fino a 7 punti, poi il più vecchio viene scartato. Mentre disegni forme, linee o schizzi o trascini nodi, il puntatore si aggancia a linee orizzontali, verticali e a 45° che passano per i punti memorizzati, e al punto in cui due di queste linee si incrociano. Così prosegui dritto da un punto medio scelto, o ti allinei a due angoli contemporaneamente, senza disegnare una linea di aiuto. Nello strumento schizzo i punti restano finché premi Esc; negli altri strumenti finiscono con la forma che stai disegnando. Anche un cambio di strumento o di pagina li cancella. Tenendo premuto Alt compaiono invece le guide di allineamento sugli altri oggetti.
+
 Quanto deve avvicinarsi il puntatore prima di agganciarsi si imposta in **Modifica → Impostazioni → Area di lavoro e aggancio → Distanza di aggancio (px)**, separatamente per l'aggancio normale e con Alt.
 
 Cerchi e archi vengono riconosciuti anche all’interno dei percorsi, per esempio i fori di una piastra o i cerchi DXF importati, così si aggancia il loro vero centro. **Visualizza → Mostra centri** mostra le croci dei centri sempre, solo per la selezione o mai.

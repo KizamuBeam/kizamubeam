@@ -39,6 +39,7 @@ Questo capitolo descrive ogni parte di KizamuBeam, una pagina per argomento. Se 
 | [Stampa e taglia e maschere](print-and-cut.md) | Ritagliare fogli stampati, piastre di supporto per le serie |
 | [Controllo remoto](remote-control.md) | Usare un laser collegato a un altro computer |
 | [Macchina virtuale](virtual-machine.md) | Un laser simulato per provare senza hardware |
+| [Plugin driver](driver-plugins.md) | Controller che KizamuBeam non conosce ancora, collegati con un driver da un'estensione |
 
 ## Fare tuo KizamuBeam
 

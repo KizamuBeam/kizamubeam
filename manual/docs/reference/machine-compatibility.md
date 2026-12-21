@@ -26,7 +26,7 @@ When you create a device, templates for common lasers fill in the work area and 
 
 ## Not supported (yet)
 
-- **Other DSP controllers** (such as Trocen/AWC, TopWisdom or Leetro): not supported yet.
+- **Other DSP controllers** (such as Trocen/AWC, TopWisdom or Leetro): not built in. They can be added with a [driver plugin](../features/driver-plugins.md) once someone writes one.
 - **Galvo lasers**: not supported.
 - **Lasers with proprietary protocols**, such as some xTool models that only talk over the manufacturer’s network protocol.
 
