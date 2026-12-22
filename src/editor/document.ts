@@ -216,13 +216,7 @@ export class EditorDocument {
   saveNow(this: Editor) {
     clearTimeout(this.saveTimer);
     this.updateChanged();
-    const json = JSON.stringify(this.doc);
-    try {
-      localStorage.setItem(STORAGE_KEY, json);
-    } catch {
-      /* Speicher nicht verfügbar */
-    }
-    this.saveTabs(json);
+    this.saveTabs(JSON.stringify(this.doc), STORAGE_KEY);
   }
   restore(this: Editor) {
     if (this.restoreTabs(migrateGens)) return;

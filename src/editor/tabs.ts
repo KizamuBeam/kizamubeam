@@ -7,8 +7,13 @@ import { restoreAssets } from '../images';
 import { t } from '../i18n';
 import type { Editor } from '../editor';
 import { applyLayerDefaults } from '../layerCategories';
+import { autosaveUnreadable, dropBigAutosave, putBigAutosave, StoredTabs, takeBigAutosave } from '../autosaveStore';
 
 const TABS_KEY = 'kizamubeam.tabs';
+/** Ab dieser Größe (Zeichen, alle Tabs) gleich in IndexedDB: der lokale Speicher fasst etwa 5 Mio. und hält beides (Tabs und Einzelstand) */
+const LOCAL_MAX = 2_000_000;
+/** Zuletzt gemeldeter Fehler der automatischen Sicherung: nur einmal melden, nicht bei jeder Sicherung */
+let reportedProblem: string | null = null;
 
 /** S6: gruppierte Tabs mit Seiten-Untertabs (S6): Opt-out, Standard an */
 const GROUPED_TABS_KEY = 'kizamubeam.groupedTabs';
@@ -296,9 +301,9 @@ export class EditorTabs {
   }
   /** Tabs aus der automatischen Sicherung; false, wenn keine da ist */
   restoreTabs(this: Editor, migrate: (objs: Obj[]) => void): boolean {
-    let st: { active?: number; tabs?: { name?: string | null; changed?: boolean; expanded?: boolean; color?: string | null; doc: string }[] };
+    let st = takeBigAutosave();
     try {
-      st = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null');
+      st ??= JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null') as StoredTabs | null;
     } catch {
       return false;
     }
@@ -325,16 +330,54 @@ export class EditorTabs {
     this.history = this.tab.history;
     return true;
   }
-  saveTabs(this: Editor, activeJson: string) {
-    try {
-      localStorage.setItem(TABS_KEY, this.tabsJson(activeJson));
-    } catch {
-      // Zu groß für den Speicher: wenigstens das aktive Projekt bleibt unter dem alten Schlüssel erhalten
+  /** Automatische Sicherung aller Tabs; singleKey ist die Sicherung des aktiven Projekts allein (ältere Versionen) */
+  saveTabs(this: Editor, activeJson: string, singleKey: string) {
+    const size = this.tabs.reduce((n, tab, i) => n + (i === this.tabIndex ? activeJson.length : (tab.json ??= JSON.stringify(tab.doc)).length), 0);
+    // Die große Sicherung vom letzten Mal war nicht lesbar: sie bleibt bis zum nächsten Start liegen. Der neue Stand
+    // kommt trotzdem in den lokalen Speicher, falls er passt.
+    const lost = autosaveUnreadable();
+    if (size < LOCAL_MAX) {
       try {
-        localStorage.removeItem(TABS_KEY);
+        localStorage.setItem(singleKey, activeJson);
+        localStorage.setItem(TABS_KEY, this.tabsJson(activeJson));
+        dropBigAutosave();
+        if (!lost) this.autosaveProblem(null);
+        return;
       } catch {
-        /* nicht verfügbar */
+        /* passt nicht: in die große Ablage */
       }
     }
+    putBigAutosave(
+      {
+        active: this.tabIndex,
+        tabs: this.tabs.map((tab, i) => ({
+          name: tab.name,
+          changed: tab.changed,
+          expanded: !!tab.expanded,
+          color: tab.color ?? null,
+          doc: i === this.tabIndex ? activeJson : (tab.json ??= JSON.stringify(tab.doc)),
+        })),
+      },
+      () => {
+        try {
+          // erst jetzt ungültig: sonst käme beim nächsten Start ein älterer Stand zurück
+          localStorage.removeItem(TABS_KEY);
+          localStorage.removeItem(singleKey);
+        } catch {
+          /* nicht verfügbar */
+        }
+        this.autosaveProblem(null);
+      },
+      (e) => this.autosaveProblem(String((e as Error)?.message ?? e)),
+    );
   }
+  /** Fehler der automatischen Sicherung in der Statuszeile melden (einmal je Fehler); null = Sicherung wieder in Ordnung */
+  autosaveProblem(this: Editor, error: string | null) {
+    if (error === reportedProblem) return;
+    reportedProblem = error;
+    if (error === null) return;
+    this.hint = t('Automatische Sicherung fehlgeschlagen ({error}). Das Projekt jetzt in eine Datei speichern, sonst geht es beim Schließen verloren.', { error });
+    this.emit('tool');
+  }
+
 }
