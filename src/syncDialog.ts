@@ -1,5 +1,6 @@
 // Fenster „Einstellungen übertragen“ (Menü Datei): Bereiche wählen, als Datei exportieren/importieren und über
 // einen Ordner synchronisieren. Dazu der Hinweis „Neu laden“, wenn ein anderer Rechner etwas geändert hat.
+import { flushAutosave } from './autosaveStore';
 import { h, showDialog } from './dom';
 import { openText, saveText } from './files';
 import { locale, t, tn } from './i18n';
@@ -37,8 +38,9 @@ function sectionLabel(s: SectionId): [string, string] {
 }
 
 /** Arbeitsstand sichern und die App neu laden (übernimmt Einstellungen, die schon im Arbeitsspeicher lagen) */
-function reloadApp(ed: Editor) {
+async function reloadApp(ed: Editor) {
   ed.saveNow();
+  await flushAutosave();
   location.reload();
 }
 
@@ -134,7 +136,7 @@ export async function openSyncDialog(ed: Editor) {
         h('div', {}, !c.enabled ? t('Synchronisieren ist aus.') : st.running ? t('Gleiche ab …') : st.error ? h('span', { class: 'error' }, t('Fehler: {message}', { message: st.error })) : t('Zuletzt abgeglichen: {time}', { time: fmtTime(st.last) })),
         st.machines.length ? h('div', { class: 'muted' }, t('Andere Rechner: {list}', { list: st.machines.map((m) => `${m.name} (${fmtTime(m.written)})`).join(', ') })) : null,
         st.pending.sections.length
-          ? h('div', { class: 'warn' }, t('Neue Einstellungen von einem anderen Rechner gelten nach dem Neuladen.'), ' ', h('button', { class: 'btn small', onclick: () => reloadApp(ed) }, t('Neu laden')))
+          ? h('div', { class: 'warn' }, t('Neue Einstellungen von einem anderen Rechner gelten nach dem Neuladen.'), ' ', h('button', { class: 'btn small', onclick: () => void reloadApp(ed) }, t('Neu laden')))
           : null,
         st.conflicts.length
           ? h('div', { class: 'muted', title: st.conflicts.map((x) => x.key).join('\n') }, tn('{n} lokale Änderung wurde durch eine neuere von einem anderen Rechner ersetzt.', '{n} lokale Änderungen wurden durch neuere von anderen Rechnern ersetzt.', st.conflicts.length))
@@ -166,7 +168,7 @@ export async function openSyncDialog(ed: Editor) {
       await syncNow({ startup: true, first });
       if (syncStatus().error) return;
       // Übernommene Einstellungen liegen noch alt im Arbeitsspeicher
-      if (first === 'pull') reloadApp(ed);
+      if (first === 'pull') void reloadApp(ed);
     };
     onCb.onchange = () => {
       if (onCb.checked && !folder) return void ((onCb.checked = false), pick());
@@ -237,7 +239,7 @@ function openImportDialog(ed: Editor, file: string, b: Bundle) {
     ok.disabled = true;
     try {
       await importBundle(b, sections, replace.checked ? 'replace' : 'merge');
-      reloadApp(ed);
+      void reloadApp(ed);
     } catch (e) {
       err.textContent = errText(e);
       ok.disabled = false;
@@ -280,7 +282,7 @@ export function initSync(ed: Editor) {
     const from = st.pending.from.join(', ');
     banner = h('div', { class: 'sync-banner', role: 'status' },
       h('span', {}, from ? t('Neue Einstellungen von „{name}“.', { name: from }) : t('Neue Einstellungen von einem anderen Rechner.')),
-      h('button', { class: 'btn small primary', onclick: () => reloadApp(ed) }, t('Neu laden')),
+      h('button', { class: 'btn small primary', onclick: () => void reloadApp(ed) }, t('Neu laden')),
       h('button', { class: 'btn small', onclick: () => ((dismissed = sig), banner?.remove(), (banner = null)) }, t('Später')),
     );
     document.body.append(banner);

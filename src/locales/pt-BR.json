@@ -6520,5 +6520,6 @@
   "Das Treiber-Plugin „{id}“ ist nicht installiert oder ausgeschaltet.": "O plugin de driver “{id}” não está instalado ou está desligado.",
   "Kein Treiber-Plugin gewählt.": "Nenhum plugin de driver escolhido.",
   "Treiber-Plugins verwenden keinen G-Code. Makros sind hier nicht verfügbar.": "Plugins de driver não usam G-code. Macros não estão disponíveis aqui.",
-  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "Plugins de driver não têm parâmetros, funções do host nem acesso à rede"
+  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "Plugins de driver não têm parâmetros, funções do host nem acesso à rede",
+  "Automatische Sicherung fehlgeschlagen ({error}). Das Projekt jetzt in eine Datei speichern, sonst geht es beim Schließen verloren.": "O salvamento automático falhou ({error}). Salve o projeto em um arquivo agora; caso contrário, ele será perdido ao fechar o programa."
 }

@@ -6520,5 +6520,6 @@
   "Das Treiber-Plugin „{id}“ ist nicht installiert oder ausgeschaltet.": "Il plugin driver “{id}” non è installato o è disattivato.",
   "Kein Treiber-Plugin gewählt.": "Nessun plugin driver scelto.",
   "Treiber-Plugins verwenden keinen G-Code. Makros sind hier nicht verfügbar.": "I plugin driver non usano G-code. Le macro non sono disponibili qui.",
-  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "I plugin driver non hanno parametri, funzioni host o accesso alla rete"
+  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "I plugin driver non hanno parametri, funzioni host o accesso alla rete",
+  "Automatische Sicherung fehlgeschlagen ({error}). Das Projekt jetzt in eine Datei speichern, sonst geht es beim Schließen verloren.": "Salvataggio automatico non riuscito ({error}). Salva ora il progetto in un file, altrimenti andrà perso alla chiusura del programma."
 }

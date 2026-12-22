@@ -6520,5 +6520,6 @@
   "Das Treiber-Plugin „{id}“ ist nicht installiert oder ausgeschaltet.": "Le plugin pilote « {id} » n'est pas installé ou est désactivé.",
   "Kein Treiber-Plugin gewählt.": "Aucun plugin pilote choisi.",
   "Treiber-Plugins verwenden keinen G-Code. Makros sind hier nicht verfügbar.": "Les plugins pilotes n'utilisent pas de G-code. Les macros ne sont pas disponibles ici.",
-  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "Les plugins pilotes n'ont ni paramètres, ni fonctions hôte, ni accès réseau"
+  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "Les plugins pilotes n'ont ni paramètres, ni fonctions hôte, ni accès réseau",
+  "Automatische Sicherung fehlgeschlagen ({error}). Das Projekt jetzt in eine Datei speichern, sonst geht es beim Schließen verloren.": "L'enregistrement automatique a échoué ({error}). Enregistrez maintenant le projet dans un fichier, sinon il sera perdu à la fermeture du programme."
 }

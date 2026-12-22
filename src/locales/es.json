@@ -6520,5 +6520,6 @@
   "Das Treiber-Plugin „{id}“ ist nicht installiert oder ausgeschaltet.": "El plugin de controlador «{id}» no está instalado o está desactivado.",
   "Kein Treiber-Plugin gewählt.": "No se ha elegido ningún plugin de controlador.",
   "Treiber-Plugins verwenden keinen G-Code. Makros sind hier nicht verfügbar.": "Los plugins de controlador no usan G-code. Las macros no están disponibles aquí.",
-  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "Los plugins de controlador no tienen parámetros, funciones del host ni acceso a la red"
+  "Treiber-Plugins haben keine Parameter, Host-Funktionen oder Netzwerkzugriff": "Los plugins de controlador no tienen parámetros, funciones del host ni acceso a la red",
+  "Automatische Sicherung fehlgeschlagen ({error}). Das Projekt jetzt in eine Datei speichern, sonst geht es beim Schließen verloren.": "El guardado automático ha fallado ({error}). Guarde ahora el proyecto en un archivo; de lo contrario se perderá al cerrar el programa."
 }

@@ -41,6 +41,7 @@
     "test:paths": "node scripts/run-ts.mjs scripts/pathtools-test.ts",
     "test:vector": "node scripts/run-ts.mjs scripts/vector-fit-test.ts && node scripts/vector-offline-test.mjs",
     "test:interaction": "node scripts/vector-offline-test.mjs scripts/interaction-test.ts",
+    "test:autosave": "node scripts/vector-offline-test.mjs scripts/autosave-large-test.ts",
     "test:session-6": "node scripts/vector-offline-test.mjs scripts/session-6-tabs-rulers-test.ts",
     "test:snap-targets": "node scripts/vector-offline-test.mjs scripts/snap-targets-test.ts",
     "test:snap-tracking": "node scripts/vector-offline-test.mjs scripts/snap-tracking-test.ts",
