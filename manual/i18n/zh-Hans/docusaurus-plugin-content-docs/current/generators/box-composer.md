@@ -20,7 +20,7 @@ description: 内壁可自由放置的指接盒，在对话框中用鼠标规划�
 - 每面内壁都通过齿插入底板的插槽中站立；自由端在末端前有一个齿。
 - 每面外壁都可以省略（例如正面敞开的盒子；这时由侧壁或底板接管转角），盒盖也一样。内壁可以比外壁低。
 
-所有连接都来自与[连接工具](../features/construction-3d.md#the-joint-tool)相同的代码，余量是一个连接的总余量，与[盒子](boxes.md)中相同：插槽比板材宽出这么多。**From material**（取自材料）会从图层的[已校准](../features/materials-tests.md#calibrate-fit)材料中获取厚度、切缝和插槽余量，并在图层换成其他材料时发出警告。
+所有连接都来自与[接合工具](../features/construction-3d.md#the-joint-tool)相同的代码，余量是一个连接的总余量，与[盒子](boxes.md)中相同：插槽比板材宽出这么多。**From material**（取自材料）会从图层的[已校准](../features/materials-tests.md#calibrate-fit)材料中获取厚度、切缝和插槽余量，并在图层换成其他材料时发出警告。
 
 ## 规划盒子 {#planning-the-box}
 
