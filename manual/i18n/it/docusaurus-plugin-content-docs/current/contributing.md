@@ -19,6 +19,7 @@ In fondo a ogni pagina c’è il link **Modifica questa pagina**. Apre il file s
 | `manual/docs/` | Pagine in inglese (l’originale) |
 | `manual/i18n/de/docusaurus-plugin-content-docs/current/` | Pagine in tedesco |
 | `manual/i18n/it/docusaurus-plugin-content-docs/current/` | Pagine in italiano |
+| `manual/i18n/zh-Hans/docusaurus-plugin-content-docs/current/` | Pagine in cinese semplificato |
 | `manual/i18n/<lingua>/*.json` | Etichette tradotte di navigazione, piè di pagina e barra laterale |
 | `manual/static/img/` | Screenshot e immagini |
 
@@ -77,7 +78,7 @@ I riquadri informativi si creano con `:::tip`, `:::note`, `:::info` e `:::warnin
 
 ## Traduzioni
 
-L’inglese è l’originale. Le pagine in tedesco e in italiano hanno gli stessi nomi di file e cartelle in `manual/i18n/<lingua>/docusaurus-plugin-content-docs/current/`. Se manca una traduzione viene mostrata la pagina inglese, quindi una pagina si può tradurre anche in seguito.
+L’inglese è l’originale. Le pagine in tedesco, in italiano e in cinese semplificato hanno gli stessi nomi di file e cartelle in `manual/i18n/<lingua>/docusaurus-plugin-content-docs/current/`. Se manca una traduzione viene mostrata la pagina inglese, quindi una pagina si può tradurre anche in seguito.
 
 Per aggiungere una nuova lingua, inseriscila in `i18n.locales` in `manual/docusaurus.config.ts` ed esegui `npm run write-translations -- --locale <lingua>` in `manual/` per creare i file delle etichette.
 
