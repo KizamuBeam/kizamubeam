@@ -36,7 +36,7 @@ description: KizamuBeam 功能概览，从绘图到机器控制，每个主题�
 | [运行任务和机器控制](machine-control.md) | 预览、能耗估算、走边框、开始、起始位置、切割顺序、加工中调整、测试点射、设备 |
 | [旋转轴](rotary.md) | 雕刻杯子、玻璃杯和其他圆形物体 |
 | [摄像头](camera.md) | 摄像头叠加、校准、激光头摄像头、在工件上放置设计 |
-| [打印并切割和夹具](print-and-cut.md) | 切割打印好的纸张，用于批量加工的固定板 |
+| [打印后切割和治具](print-and-cut.md) | 切割打印好的纸张，用于批量加工的固定板 |
 | [远程控制](remote-control.md) | 使用连接在另一台电脑上的激光机 |
 | [虚拟机](virtual-machine.md) | 无需硬件即可试验的模拟激光机 |
 | [驱动插件](driver-plugins.md) | 通过扩展中的驱动连接 KizamuBeam 尚不认识的控制器 |
@@ -46,6 +46,6 @@ description: KizamuBeam 功能概览，从绘图到机器控制，每个主题�
 | 页面 | 内容 |
 |---|---|
 | [自定义和设置](customizing.md) | 设置窗口、窗口、工具栏、快捷键、语言、主题、传输和同步设置 |
-| [AI 智能体（MCP）](ai-agents.md) | 让 AI 助手处理你的设计 |
+| [AI 代理（MCP）](ai-agents.md) | 让 AI 助手处理你的设计 |
 
 齿轮、盒子和 3D 模型等参数化零件有单独的章节：[生成器](../generators/index.md)。插件和内容包在[扩展](../extensions/index.md)中介绍。

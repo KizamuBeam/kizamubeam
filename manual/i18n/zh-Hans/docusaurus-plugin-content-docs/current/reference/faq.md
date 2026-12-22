@@ -28,7 +28,7 @@ description: 关于 KizamuBeam 的常见问题解答。
 
 ## MCP 服务器是做什么的？ {#what-is-the-mcp-server-about}
 
-它让 AI 智能体可以读取和编辑你的设计。它默认关闭，仅限本地，并受令牌保护；没有你在 KizamuBeam 中的确认，任何内容都不会发送到你的机器。
+它让 AI 代理可以读取和编辑你的设计。它默认关闭，仅限本地，并受令牌保护；没有你在 KizamuBeam 中的确认，任何内容都不会发送到你的机器。
 
 ## 我能怎样帮忙？ {#how-can-i-help}
 

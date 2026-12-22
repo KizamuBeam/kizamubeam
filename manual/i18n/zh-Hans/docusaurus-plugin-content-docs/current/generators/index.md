@@ -20,7 +20,7 @@ description: 生成器根据少量尺寸创建成品零件，例如盒子、齿�
 
 更多生成器，例如拼图、尺子和刻度、棋盘、分层艺术和城市地图，是目录中的[扩展](../extensions/index.md)。安装后，它们会出现在工具箱的 **来自扩展** 下，用法与内置生成器相同。
 
-自己形状之间的连接、盒盖铰链、活动铰链和插槽属于工具而不是生成器：请参阅[连接、铰链和 3D 视图](../features/construction-3d.md)。夹具在[打印并切割和夹具](../features/print-and-cut.md#jigs)中介绍，带尺寸的草图在[吸附、参考线和测量](../features/precision.md#sketches-with-dimensions)中介绍。
+自己形状之间的连接、盒盖铰链、活动铰链和插槽属于工具而不是生成器：请参阅[连接、铰链和 3D 视图](../features/construction-3d.md)。治具在[打印后切割和治具](../features/print-and-cut.md#jigs)中介绍，带尺寸的草图在[吸附、参考线和测量](../features/precision.md#sketches-with-dimensions)中介绍。
 
 ## 使用生成器 {#working-with-generators}
 
