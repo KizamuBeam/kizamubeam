@@ -4,6 +4,7 @@ import { canEnterIsolation } from './isolation';
 // Oberfläche: Menü, Leisten, Panels, Palette, Statusleiste.
 import { Editor, Tool } from './editor';
 import { initSync, openSyncDialog } from './syncDialog';
+import { flushAutosave } from './autosaveStore';
 import type { CornerMode } from './corners';
 import { cleanEffect, ImageAdjust, ImageShape, Layer, layerLabel, Obj, pageName, PALETTE, SubPath } from './model';
 import { getFillPattern } from './plugins/fills';
@@ -165,6 +166,7 @@ export function buildUI(ed: Editor) {
   buildLibraryPanel(ed);
   buildParamsPanel(ed);
   buildNotesPanel(ed);
+  void saveOnClose(ed);
   buildCheckPanel(ed);
   buildView3dPanel(ed);
   buildAppsPanel(ed);
@@ -227,6 +229,7 @@ async function changeLanguage(ed: Editor, p: LangPref): Promise<void> {
   if (!setLangPref(p)) return;
   if (await confirmAsync(t('Für den Sprachwechsel wird die Oberfläche neu geladen. Die Zeichnung bleibt erhalten, der Rückgängig-Verlauf nicht. Jetzt neu laden?'))) {
     ed.saveNow();
+    await flushAutosave();
     location.reload();
   } else ed.hint = t('Die neue Sprache gilt ab dem nächsten Start.');
   ed.emit('tool');
@@ -244,9 +247,25 @@ function translateStatic() {
 /** command: Kennung für das Tastenkürzel (commandKeys.ts), leer = keins; checked: Häkchen; enabled/visible: beim Öffnen prüfen; sub: Untermenü */
 type MenuItem = [label: string, command: string, action: () => void, checked?: () => boolean, enabled?: () => boolean, visible?: () => boolean] | { sub: string; items: MenuItem[] } | 'sep';
 
+/** Fenster schließen (X): eine große Sicherung wird im Hintergrund geschrieben und muss vorher fertig sein */
+async function saveOnClose(ed: Editor): Promise<void> {
+  if (!isTauri()) return;
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().onCloseRequested(async () => {
+    try {
+      ed.saveNow();
+      // Nie länger als 5 s: das Fenster muss sich immer schließen lassen
+      await Promise.race([flushAutosave(), new Promise((r) => setTimeout(r, 5000))]);
+    } catch (e) {
+      console.warn('autosave', e);
+    }
+  });
+}
+
 async function exitApp(ed: Editor): Promise<void> {
   if (!isTauri()) return;
   ed.saveNow();
+  await flushAutosave();
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   await getCurrentWindow().close();
 }
