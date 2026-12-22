@@ -305,7 +305,8 @@ const ID_RE = /^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/;
 const KEY_RE = /^[a-zA-Z][a-zA-Z0-9_]{0,40}$/;
 const TEXT_KEY_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}$/;
 const EXT_RE = /^[a-z0-9][a-z0-9_-]{0,15}$/;
-const LANG_RE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/;
+// Language code with optional script and region: en, pt-BR, zh-Hans (older apps reject a script subtag)
+export const LANG_RE = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 /** Toolbox group, tile id or version of a tile */
 const TILE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,40}$/;

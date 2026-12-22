@@ -5,7 +5,8 @@
     "en": "Ruida CO₂ laser (generic)",
     "it": "Laser CO₂ Ruida (generico)",
     "es": "Láser CO₂ Ruida (genérico)",
-    "pt-BR": "Laser CO₂ Ruida (genérico)"
+    "pt-BR": "Laser CO₂ Ruida (genérico)",
+    "zh-Hans": "Ruida CO₂ 激光器（通用）"
   },
   "fw": "ruida",
   "bedW": 600,

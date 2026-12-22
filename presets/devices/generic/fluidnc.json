@@ -5,7 +5,8 @@
     "en": "FluidNC laser (generic)",
     "it": "Laser FluidNC (generico)",
     "es": "Láser FluidNC (genérico)",
-    "pt-BR": "Laser FluidNC (genérico)"
+    "pt-BR": "Laser FluidNC (genérico)",
+    "zh-Hans": "FluidNC 激光器（通用）"
   },
   "fw": "fluidnc",
   "bedW": 400,

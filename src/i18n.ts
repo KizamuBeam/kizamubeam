@@ -46,10 +46,18 @@ export const LANGUAGES: [Lang, string][] = Object.keys(DICTS)
   .sort((a, b) => (a === 'de' ? -1 : b === 'de' ? 1 : a === 'en' ? -1 : b === 'en' ? 1 : a.localeCompare(b)))
   .map((code) => [code, nativeName(code)]);
 
-/** Known language for a tag such as 'de-AT' or 'pt-br' (exact match first, then the primary language) */
-function knownLang(tag: string): Lang | undefined {
+/**
+ * Known language for a tag such as 'de-AT', 'pt-br' or 'zh-CN': exact match first, then the primary language,
+ * then any locale file with the same primary language (zh-CN → zh-Hans, pt → pt-BR)
+ */
+export function knownLang(tag: string, codes: string[] = Object.keys(DICTS)): Lang | undefined {
   const lower = tag.toLowerCase();
-  return Object.keys(DICTS).find((c) => c.toLowerCase() === lower) ?? Object.keys(DICTS).find((c) => c.toLowerCase() === lower.split('-')[0]);
+  const primary = lower.split('-')[0];
+  return (
+    codes.find((c) => c.toLowerCase() === lower) ??
+    codes.find((c) => c.toLowerCase() === primary) ??
+    codes.find((c) => c.toLowerCase().split('-')[0] === primary)
+  );
 }
 const LANG_KEY = 'kizamubeam.lang';
 

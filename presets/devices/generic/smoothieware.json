@@ -5,7 +5,8 @@
     "en": "Smoothieware laser",
     "it": "Laser Smoothieware",
     "es": "Láser Smoothieware",
-    "pt-BR": "Laser Smoothieware"
+    "pt-BR": "Laser Smoothieware",
+    "zh-Hans": "Smoothieware 激光器"
   },
   "fw": "smoothie",
   "bedW": 300,

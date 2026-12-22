@@ -5,7 +5,8 @@
     "en": "grblHAL laser (generic)",
     "it": "Laser grblHAL (generico)",
     "es": "Láser grblHAL (genérico)",
-    "pt-BR": "Laser grblHAL (genérico)"
+    "pt-BR": "Laser grblHAL (genérico)",
+    "zh-Hans": "grblHAL 激光器（通用）"
   },
   "fw": "grblhal",
   "bedW": 400,

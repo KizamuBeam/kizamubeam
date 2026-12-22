@@ -5,7 +5,8 @@
     "en": "Marlin with laser",
     "it": "Marlin con laser",
     "es": "Marlin con láser",
-    "pt-BR": "Marlin com laser"
+    "pt-BR": "Marlin com laser",
+    "zh-Hans": "带激光的 Marlin"
   },
   "fw": "marlin",
   "bedW": 300,

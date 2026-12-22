@@ -11,7 +11,7 @@
 // Usage: node scripts/build-core-plugins.mjs [id …]   (default: all in CORE)
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,7 +19,8 @@ import { buildPluginPack, buildPluginSources } from './plugin-pack.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SHIM = join(ROOT, 'plugins/core/i18n-shim.ts');
-const LANGS = ['de', 'en', 'it', 'es', 'pt-BR'];
+// Every app language: German is the source text, the others come from src/locales/<code>.json
+const LANGS = ['de', ...readdirSync(join(ROOT, 'src/locales')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()];
 const dicts = Object.fromEntries(LANGS.filter((l) => l !== 'de').map((l) => [l, JSON.parse(readFileSync(join(ROOT, `src/locales/${l}.json`), 'utf8'))]));
 
 const SLICE_HOST = "export * from './plugins/core/slice-host';";
