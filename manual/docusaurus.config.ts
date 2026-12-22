@@ -40,11 +40,12 @@ const config: Config = {
 
   i18n: {
     defaultLocale: 'en',
-    locales: ['en', 'de', 'it'],
+    locales: ['en', 'de', 'it', 'zh-Hans'],
     localeConfigs: {
       en: {label: 'English', htmlLang: 'en'},
       de: {label: 'Deutsch', htmlLang: 'de'},
       it: {label: 'Italiano', htmlLang: 'it'},
+      'zh-Hans': {label: '简体中文', htmlLang: 'zh-Hans'},
     },
   },
 
@@ -83,7 +84,7 @@ const config: Config = {
       '@easyops-cn/docusaurus-search-local',
       {
         hashed: true,
-        language: ['en', 'de', 'it'],
+        language: ['en', 'de', 'it', 'zh'],
         docsRouteBasePath: '/',
         indexBlog: false,
         highlightSearchTermsOnTargetPage: true,

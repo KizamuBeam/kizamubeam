@@ -19,6 +19,7 @@ Every page has an **Edit this page** link at the bottom. It opens the file on Gi
 | `manual/docs/` | English pages (the original) |
 | `manual/i18n/de/docusaurus-plugin-content-docs/current/` | German pages |
 | `manual/i18n/it/docusaurus-plugin-content-docs/current/` | Italian pages |
+| `manual/i18n/zh-Hans/docusaurus-plugin-content-docs/current/` | Simplified Chinese pages |
 | `manual/i18n/<lang>/*.json` | Translated navigation, footer and sidebar labels |
 | `manual/static/img/` | Screenshots and images |
 
@@ -77,7 +78,7 @@ Info boxes use `:::tip`, `:::note`, `:::info` and `:::warning`.
 
 ## Translations
 
-English is the original. German and Italian pages have the same file names and folders under `manual/i18n/<lang>/docusaurus-plugin-content-docs/current/`. If a translation is missing, the English page is shown instead, so a page can be translated later.
+English is the original. German, Italian and Simplified Chinese pages have the same file names and folders under `manual/i18n/<lang>/docusaurus-plugin-content-docs/current/`. If a translation is missing, the English page is shown instead, so a page can be translated later.
 
 To add a new language, add it to `i18n.locales` in `manual/docusaurus.config.ts` and run `npm run write-translations -- --locale <lang>` in `manual/` to create the label files.
 
@@ -90,6 +91,7 @@ cd manual
 npm ci
 npm start              # English, reloads on every change
 npm run start:de       # German
+npm run start:zh-Hans  # Simplified Chinese
 npm run build          # everything, as it will be published
 npm run serve          # look at the result of the build
 ```

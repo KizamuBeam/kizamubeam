@@ -14,7 +14,7 @@ There are five things that can be translated. They are independent of each other
 
 The app matters most. The others are welcome too, but it's perfectly fine to translate only the app.
 
-Currently available: **German** (the original), **English**, **Italian**, **Spanish** and **Brazilian Portuguese**.
+Currently available: **German** (the original), **English**, **Italian**, **Spanish**, **French**, **Brazilian Portuguese** and **Simplified Chinese** (`zh-Hans`).
 
 ## Before you start
 
@@ -47,7 +47,7 @@ Don't speak German? No problem: [`src/locales/en.json`](src/locales/en.json) con
 1. Fork the repository and clone your fork (see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup) for `npm ci`).
 2. Create the file `src/locales/<code>.json` containing just `{}`. The file name is the language code:
    - a plain language code like `fr`, `es`, `pl`, `ja`, or
-   - a language with a region, like `pt-BR` or `zh-TW`, if the variants differ.
+   - a language with a region or script, like `pt-BR` or `zh-Hans`, if the variants differ. A browser set to `zh-CN` or `pt` still finds `zh-Hans` or `pt-BR`: when no file matches exactly, the app takes one with the same primary language.
 3. Fill it with all texts (empty values):
 
    ```bash

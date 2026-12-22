@@ -5,7 +5,8 @@
     "en": "xTool laser over USB (generic)",
     "it": "Laser xTool via USB (generico)",
     "es": "Láser xTool por USB (genérico)",
-    "pt-BR": "Laser xTool via USB (genérico)"
+    "pt-BR": "Laser xTool via USB (genérico)",
+    "zh-Hans": "通过 USB 连接的 xTool 激光器（通用）"
   },
   "fw": "xtool",
   "bedW": 430,

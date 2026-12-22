@@ -9,6 +9,7 @@
     "start": "docusaurus start",
     "start:de": "docusaurus start --locale de",
     "start:it": "docusaurus start --locale it",
+    "start:zh-Hans": "docusaurus start --locale zh-Hans",
     "build": "docusaurus build",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear",

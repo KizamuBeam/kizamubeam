@@ -1,0 +1,34 @@
+{
+  "version.label": {
+    "message": "2.x",
+    "description": "The label for version current"
+  },
+  "sidebar.manual.category.Getting started": {
+    "message": "入门",
+    "description": "The label for category 'Getting started' in sidebar 'manual'"
+  },
+  "sidebar.manual.category.Getting started.link.generated-index.description": {
+    "message": "安装 KizamuBeam，熟悉界面，完成第一件激光作品。",
+    "description": "The generated-index page description for category 'Getting started' in sidebar 'manual'"
+  },
+  "sidebar.manual.category.Features and tools": {
+    "message": "功能与工具",
+    "description": "The label for category 'Features and tools' in sidebar 'manual'"
+  },
+  "sidebar.manual.category.Generators": {
+    "message": "生成器",
+    "description": "The label for category 'Generators' in sidebar 'manual'"
+  },
+  "sidebar.manual.category.Tutorials": {
+    "message": "教程",
+    "description": "The label for category 'Tutorials' in sidebar 'manual'"
+  },
+  "sidebar.manual.category.Reference and support": {
+    "message": "参考与支持",
+    "description": "The label for category 'Reference and support' in sidebar 'manual'"
+  },
+  "sidebar.manual.category.Reference and support.link.generated-index.description": {
+    "message": "快捷键、文件格式、支持的机器以及常见问题的帮助。",
+    "description": "The generated-index page description for category 'Reference and support' in sidebar 'manual'"
+  }
+}

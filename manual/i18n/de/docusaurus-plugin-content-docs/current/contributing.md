@@ -19,6 +19,7 @@ Unten auf jeder Seite steht **Diese Seite bearbeiten**. Der Link öffnet die Dat
 | `manual/docs/` | Englische Seiten (das Original) |
 | `manual/i18n/de/docusaurus-plugin-content-docs/current/` | Deutsche Seiten |
 | `manual/i18n/it/docusaurus-plugin-content-docs/current/` | Italienische Seiten |
+| `manual/i18n/zh-Hans/docusaurus-plugin-content-docs/current/` | Seiten in vereinfachtem Chinesisch |
 | `manual/i18n/<sprache>/*.json` | Übersetzte Navigation, Fußzeile und Seitenleiste |
 | `manual/static/img/` | Screenshots und Bilder |
 
@@ -77,7 +78,7 @@ Hinweiskästen gibt es mit `:::tip`, `:::note`, `:::info` und `:::warning`.
 
 ## Übersetzungen
 
-Englisch ist das Original. Deutsche und italienische Seiten haben dieselben Dateinamen und Ordner unter `manual/i18n/<sprache>/docusaurus-plugin-content-docs/current/`. Fehlt eine Übersetzung, wird die englische Seite gezeigt; eine Seite kann also später übersetzt werden.
+Englisch ist das Original. Deutsche, italienische und chinesische (vereinfachte) Seiten haben dieselben Dateinamen und Ordner unter `manual/i18n/<sprache>/docusaurus-plugin-content-docs/current/`. Fehlt eine Übersetzung, wird die englische Seite gezeigt; eine Seite kann also später übersetzt werden.
 
 Für eine neue Sprache trägst du sie unter `i18n.locales` in `manual/docusaurus.config.ts` ein und führst in `manual/` `npm run write-translations -- --locale <sprache>` aus, um die Dateien für die Beschriftungen anzulegen.
 

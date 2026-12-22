@@ -4,7 +4,7 @@ const g = globalThis as Record<string, unknown>;
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'en', languages: ['en'] }, configurable: true });
 g.localStorage = { getItem: () => null, setItem() {} };
 g.document ??= { documentElement: { lang: 'en', dataset: {} } };
-const { lang, pluralCategory, t, tn, tBackend } = await import('../src/i18n');
+const { knownLang, lang, pluralCategory, t, tn, tBackend } = await import('../src/i18n');
 
 let failed = 0;
 function test(name: string, fn: () => void) {
@@ -61,6 +61,17 @@ test('Messages from the Rust part pick the plural form', () => {
 
 test('Native Fire rejection uses the UI language', () => {
   assert.equal(tBackend('Testfeuer nicht unterstützt'), 'Test fire not supported');
+});
+
+test('Browser tags map to a locale file with the same primary language', () => {
+  const codes = ['de', 'en', 'pt-BR', 'zh-Hans'];
+  assert.equal(knownLang('de-AT', codes), 'de');
+  assert.equal(knownLang('PT-br', codes), 'pt-BR');
+  assert.equal(knownLang('pt', codes), 'pt-BR');
+  assert.equal(knownLang('zh', codes), 'zh-Hans');
+  assert.equal(knownLang('zh-CN', codes), 'zh-Hans');
+  assert.equal(knownLang('zh-Hans-CN', codes), 'zh-Hans');
+  assert.equal(knownLang('ja', codes), undefined);
 });
 
 if (failed) {

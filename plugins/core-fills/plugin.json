@@ -9,12 +9,14 @@
     "it": "Motivi di riempimento integrati",
     "es": "Patrones de relleno integrados",
     "fr": "Motifs de remplissage intégrés",
-    "pt-BR": "Padrões de preenchimento integrados"
+    "pt-BR": "Padrões de preenchimento integrados",
+    "zh-Hans": "内置填充图案"
   },
   "description": {
     "en": "Patterns for the effect fill of fill layers: maze, space-filling curves, spirals, waves and Truchet arcs.",
     "de": "Muster für die Effektfüllung von Fülllayern: Labyrinth, raumfüllende Kurven, Spiralen, Wellen und Truchet-Bögen.",
-    "it": "Motivi per il riempimento effetto dei livelli di riempimento: labirinto, curve che riempiono lo spazio, spirali, onde e archi di Truchet."
+    "it": "Motivi per il riempimento effetto dei livelli di riempimento: labirinto, curve che riempiono lo spazio, spirali, onde e archi di Truchet.",
+    "zh-Hans": "用于填充图层效果填充的图案：迷宫、空间填充曲线、螺旋线、波浪和 Truchet 圆弧。"
   },
   "author": "KizamuBeam",
   "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
@@ -98,6 +100,13 @@
           "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
           "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
           "rounded": "Cantos arredondados"
+        },
+        "zh-Hans": {
+          "name": "迷宫",
+          "desc": "一条连续的线像迷宫一样蜿蜒穿过整个区域。",
+          "too-fine": "此区域的间距过细。请至少使用 {mm} mm。",
+          "too-many": "对于此区域，图案的点数过多。请使用更大的间距。",
+          "rounded": "圆角"
         }
       }
     },
@@ -174,6 +183,15 @@
           "curve.hilbert": "Hilbert",
           "curve.peano": "Peano",
           "curve": "Curva"
+        },
+        "zh-Hans": {
+          "name": "空间填充曲线",
+          "desc": "Hilbert 曲线或 Peano 曲线：均匀而富有技术感，带有许多直角。",
+          "too-fine": "此区域的间距过细。请至少使用 {mm} mm。",
+          "too-many": "对于此区域，图案的点数过多。请使用更大的间距。",
+          "curve.hilbert": "Hilbert",
+          "curve.peano": "Peano",
+          "curve": "曲线"
         }
       }
     },
@@ -284,6 +302,19 @@
           "center.each": "Cada forma",
           "center.all": "Uma para todas",
           "center": "Centro"
+        },
+        "zh-Hans": {
+          "name": "螺旋线",
+          "desc": "从中心向外的螺旋线，可为圆形、方形或双螺旋。",
+          "too-fine": "此区域的间距过细。请至少使用 {mm} mm。",
+          "too-many": "对于此区域，图案的点数过多。请使用更大的间距。",
+          "form.round": "圆形",
+          "form.square": "方形",
+          "form.double": "双螺旋",
+          "form": "形式",
+          "center.each": "每个形状",
+          "center.all": "全部共用一个",
+          "center": "中心"
         }
       }
     },
@@ -406,6 +437,19 @@
           "amplitude": "Amplitude",
           "wavelength": "Comprimento de onda",
           "angle": "Ângulo"
+        },
+        "zh-Hans": {
+          "name": "波浪",
+          "desc": "任意角度的正弦波、锯齿波或方波线条。",
+          "too-fine": "此区域的间距过细。请至少使用 {mm} mm。",
+          "too-many": "对于此区域，图案的点数过多。请使用更大的间距。",
+          "shape.sine": "正弦",
+          "shape.zigzag": "锯齿",
+          "shape.square": "方波",
+          "shape": "形状",
+          "amplitude": "振幅",
+          "wavelength": "波长",
+          "angle": "角度"
         }
       }
     },
@@ -468,6 +512,13 @@
           "too-fine": "O intervalo é fino demais para esta área. Use pelo menos {mm} mm.",
           "too-many": "O padrão tem pontos demais para esta área. Use um intervalo maior.",
           "strands": "Linhas por ladrilho"
+        },
+        "zh-Hans": {
+          "name": "Truchet 圆弧",
+          "desc": "由随机旋转的四分之一圆图块组成，连接成蜿蜒的线条和环路。",
+          "too-fine": "此区域的间距过细。请至少使用 {mm} mm。",
+          "too-many": "对于此区域，图案的点数过多。请使用更大的间距。",
+          "strands": "每块线条数"
         }
       }
     }

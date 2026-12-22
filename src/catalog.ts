@@ -140,7 +140,7 @@ function catalogCategoryLabels(v: unknown, allowed?: string[]): Record<string, R
     if (!langs || typeof langs !== 'object' || Array.isArray(langs)) continue;
     const map: Record<string, string> = {};
     for (const [l, text] of Object.entries(langs as Record<string, unknown>)) {
-      if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(l) || typeof text !== 'string') continue;
+      if (!/^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2})?$/.test(l) || typeof text !== 'string') continue;
       const clean = text.trim().slice(0, 60);
       if (clean) map[l] = clean;
     }
