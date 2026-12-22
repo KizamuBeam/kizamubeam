@@ -27,6 +27,11 @@ const QUERY_TIMEOUT: Duration = Duration::from_millis(500);
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// How long a sent job may report Idle before it counts as finished without ever running.
 const JOB_START_GRACE: Duration = Duration::from_millis(1500);
+/// How long a USB write may take no byte at all before the upload gives up. 120 s covers one
+/// move of about 1.2 m at 10 mm/s while the controller's buffer is full.
+const USB_STALL_LIMIT: Duration = Duration::from_secs(120);
+/// About ten scan lines of a fill layer.
+const USB_JOB_CHUNK: usize = 256;
 /// Local ports the controller answers to. Real controllers reply to these fixed ports, not to the
 /// sender's port (as MeerK40t, LightBurn, RDWorks and BurnCraft expect), so only one program on
 /// the computer can talk to a Ruida controller at a time.
@@ -67,6 +72,12 @@ pub trait RuidaTransport: Send {
     fn send_key(&mut self, key_cmd: &[u8], magic: u8) -> Result<(), String>;
 
     /// Hinweis für die Fehlermeldung, wenn die Steuerung nicht antwortet.
+    /// Largest job chunk between two checks for Stop. USB waits while the controller's buffer is
+    /// full, so it sends small chunks to keep the program's Stop quick.
+    fn job_chunk_size(&self) -> usize {
+        MAX_UDP_PAYLOAD
+    }
+
     fn no_reply_hint(&self) -> Option<&'static str> {
         None
     }
@@ -264,11 +275,36 @@ impl<P: Read + Write + Send> SerialRuidaTransport<P> {
 }
 
 impl<P: Read + Write + Send> RuidaTransport for SerialRuidaTransport<P> {
+    fn job_chunk_size(&self) -> usize {
+        USB_JOB_CHUNK
+    }
+
+    /// While the controller works through a job its input buffer fills up and a write takes
+    /// nothing until it makes room; that is waiting, not an error (before, the job upload stopped
+    /// there and the controller stayed in Run, mid-layer). Only the unaccepted rest is written
+    /// again. No flush: on Windows it waits for the physical drain (see stream.rs `write_serial`).
     fn send_cmd(&mut self, plain: &[u8], magic: u8, _timeout: Duration) -> Result<(), String> {
-        self.port
-            .write_all(&swizzle(plain, magic))
-            .and_then(|_| self.port.flush())
-            .map_err(|e| format!("USB-Senden fehlgeschlagen: {e}"))
+        let data = swizzle(plain, magic);
+        let mut offset = 0;
+        let mut last_progress = Instant::now();
+        while offset < data.len() {
+            match self.port.write(&data[offset..]) {
+                Ok(n) if n > data.len() - offset => return Err("USB-Senden fehlgeschlagen: ungültige Länge".into()),
+                Ok(0) => {}
+                Ok(n) => {
+                    offset += n;
+                    last_progress = Instant::now();
+                    continue;
+                }
+                Err(e) if matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                Err(e) => return Err(format!("USB-Senden fehlgeschlagen: {e}")),
+            }
+            if last_progress.elapsed() >= USB_STALL_LIMIT {
+                return Err("USB-Senden fehlgeschlagen: die Steuerung nimmt keine Daten mehr an.".into());
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        Ok(())
     }
 
     fn read_mem(&mut self, addr: u32, magic: u8, timeout: Duration) -> Result<Vec<u8>, String> {
@@ -833,7 +869,7 @@ impl<T: RuidaTransport, E: Events> RuidaStreamer<T, E> {
 
     fn execute_ruida_plain(&mut self, plain: &[u8], rx: &Receiver<Cmd>) {
         let upload_name = ruida::upload_filename(plain);
-        let chunks = split_plain_chunks(plain, MAX_UDP_PAYLOAD);
+        let chunks = split_plain_chunks(plain, self.transport.job_chunk_size());
         let total = chunks.len().max(1);
         self.busy.store(true, Ordering::SeqCst);
         if upload_name.is_none() {
@@ -1018,6 +1054,55 @@ mod tests {
         let w = writes.lock().unwrap();
         assert_eq!(w.len(), 1, "a jog must be written exactly once");
         assert_eq!(w[0], swizzle(&cmd, 0x88), "USB data has no checksum prefix");
+    }
+
+    /// Serial port double for a controller whose input buffer is full: accepts `room` bytes, then
+    /// takes nothing for `stalls` writes (what Windows returns when the 50 ms write timeout ends).
+    struct FullBufferPort {
+        got: Vec<u8>,
+        room: usize,
+        stalls: usize,
+    }
+
+    impl Read for FullBufferPort {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(ErrorKind::TimedOut, "timeout"))
+        }
+    }
+
+    impl Write for FullBufferPort {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            if self.room == 0 && self.stalls > 0 {
+                self.stalls -= 1;
+                return if self.stalls % 2 == 0 { Ok(0) } else { Err(std::io::Error::new(ErrorKind::TimedOut, "timeout")) };
+            }
+            let n = if self.room > 0 { buf.len().min(self.room) } else { buf.len() };
+            self.room -= n.min(self.room);
+            self.got.extend_from_slice(&buf[..n]);
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn usb_waits_while_the_controller_buffer_is_full() {
+        // RDC644XG over USB: the upload used to stop here and leave the controller in Run, mid-layer
+        let data: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
+        let port = FullBufferPort { got: Vec::new(), room: 300, stalls: 6 };
+        let mut tr = SerialRuidaTransport::new(port);
+        tr.send_cmd(&data, 0x88, PACKET_TIMEOUT).expect("a full buffer is not an error");
+        assert_eq!(tr.port.got, swizzle(&data, 0x88), "every byte exactly once, in order");
+    }
+
+    #[test]
+    fn usb_job_chunks_are_small_so_stop_is_seen_while_waiting() {
+        let tr = SerialRuidaTransport::new(FullBufferPort { got: Vec::new(), room: 0, stalls: 0 });
+        let job: Vec<u8> = std::iter::repeat([0xA8u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).take(500).flatten().collect();
+        let chunks = split_plain_chunks(&job, tr.job_chunk_size());
+        assert!(chunks.iter().all(|c| c.len() <= USB_JOB_CHUNK), "a Stop check after every {USB_JOB_CHUNK} bytes");
+        assert_eq!(chunks.concat(), job, "chunks end on command boundaries");
     }
 
     /// UDP transport talking to a local socket that plays the controller.
