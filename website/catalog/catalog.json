@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-21T11:55:37.264Z",
+ "generated": "2026-12-22T21:05:51.918Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -46,12 +46,14 @@
     "it": "Motivi di riempimento integrati",
     "es": "Patrones de relleno integrados",
     "fr": "Motifs de remplissage intégrés",
-    "pt-BR": "Padrões de preenchimento integrados"
+    "pt-BR": "Padrões de preenchimento integrados",
+    "zh-Hans": "内置填充图案"
    },
    "description": {
     "en": "Patterns for the effect fill of fill layers: maze, space-filling curves, spirals, waves and Truchet arcs.",
     "de": "Muster für die Effektfüllung von Fülllayern: Labyrinth, raumfüllende Kurven, Spiralen, Wellen und Truchet-Bögen.",
-    "it": "Motivi per il riempimento effetto dei livelli di riempimento: labirinto, curve che riempiono lo spazio, spirali, onde e archi di Truchet."
+    "it": "Motivi per il riempimento effetto dei livelli di riempimento: labirinto, curve che riempiono lo spazio, spirali, onde e archi di Truchet.",
+    "zh-Hans": "用于填充图层效果填充的图案：迷宫、空间填充曲线、螺旋线、波浪和 Truchet 圆弧。"
    },
    "author": "KizamuBeam",
    "homepage": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
@@ -67,8 +69,8 @@
    "codeSize": 12582,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
    "file": "org.kizamubeam.core-fills.kzp",
-   "sha256": "4935dc81bab50434f0159d81ad6942071524ec179aa6238663522aecbc9fa5a9",
-   "size": 29252
+   "sha256": "340ea5a2f6eed11f2b6ac621a4f6d7fe7905c2824e8d782b16e4cbe3964e432c",
+   "size": 31478
   },
   {
    "id": "org.kizamubeam.example",
