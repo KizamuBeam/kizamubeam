@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Builds website/index.html (DE), website/en/index.html (EN) and
-// website/it/index.html (IT) from
-// template.html + i18n/*.json. Zero dependencies: `node website/build.mjs`.
+// Builds website/index.html (DE), website/en/index.html (EN),
+// website/it/index.html (IT) and website/pt/index.html (PT) from
+// template.html + i18n/*.json, plus the text pages code-signing/ and privacy/
+// (page.html + pages/<name>/<lang>.html) in every language. Zero dependencies: `node website/build.mjs`.
 // The generated HTML is committed so GitHub Pages can serve it as-is.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -170,6 +171,47 @@ for (const p of pages) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
   console.log(`wrote ${p.out} (${html.length} bytes)`);
+}
+
+// Text pages (code signing policy, privacy policy) in every language. The text of
+// each page lives in pages/<name>/<lang>.html (HTML fragment, same {{placeholders}}),
+// title and description in the i18n files under `pages.<key>`.
+const pageTemplate = readFileSync(join(root, 'page.html'), 'utf8');
+const TEXT_PAGES = [
+  { key: 'signing', dir: 'code-signing' },
+  { key: 'privacy', dir: 'privacy' },
+];
+for (const tp of TEXT_PAGES) {
+  for (const l of LANGS) {
+    const t = load(l.code);
+    const home = '../';
+    const base = l.path ? '../../' : '../';
+    const ctx = {
+      ...t,
+      page: t.pages[tp.key],
+      base,
+      home,
+      page_url: `${SITE}${l.path}${tp.dir}/`,
+      lang_upper: l.code.toUpperCase(),
+      page_langs: LANGS.map((o) => ({ code: o.code, url: `${SITE}${o.path}${tp.dir}/` })),
+      langs_other: LANGS.filter((o) => o.code !== l.code).map((o) => ({
+        ...o,
+        upper: o.code.toUpperCase(),
+        href: `${base}${o.path}${tp.dir}/`,
+      })),
+      repo: REPO,
+      releases: RELEASES,
+      license_url: LICENSE,
+      discord: DISCORD,
+    };
+    const body = readFileSync(join(root, 'pages', tp.dir, `${l.code}.html`), 'utf8');
+    ctx.page_html = render(body, ctx).trim();
+    const html = render(pageTemplate, ctx).replace(/\n\s*\n(\s*\n)+/g, '\n\n');
+    const out = join(root, l.path, tp.dir, 'index.html');
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, html);
+    console.log(`wrote ${l.path}${tp.dir}/index.html (${html.length} bytes)`);
+  }
 }
 
 // 404 page: self-contained (inline styles, absolute links) because GitHub Pages

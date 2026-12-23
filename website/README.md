@@ -16,6 +16,8 @@ buttons keep linking to the Releases page (for the VM: filtered to `vm-v`).
 | `i18n/de.json`, `i18n/en.json`, `i18n/it.json` | All texts. German is the default (`/`), English lives at `/en/`, Italian at `/it/` |
 | `build.mjs` | Zero-dependency Node script that renders the template into the pages below |
 | `index.html`, `en/index.html`, `it/index.html`, `404.html` | **Generated** – do not edit by hand, but do commit them |
+| `page.html`, `pages/<name>/<lang>.html` | Template and texts of the text pages `code-signing/` (code signing policy for SignPath) and `privacy/` (privacy policy); their titles live under `pages` in the JSON files |
+| `code-signing/`, `privacy/` (also below `en/`, `it/`, `pt/`) | **Generated** text pages |
 | `styles.css`, `main.js` | Styles (light/dark via `prefers-color-scheme`) and progressive enhancement |
 | `assets/` | Logos, favicons, OG image, screenshots (WebP, light/dark pairs) |
 | `robots.txt`, `sitemap.xml`, `site.webmanifest`, `.nojekyll` | Static extras |
