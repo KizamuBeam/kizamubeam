@@ -1,0 +1,33 @@
+<h1>Code signing policy</h1>
+<p class="updated">Last updated: 23 December 2026</p>
+
+<p class="statement">Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+
+<h2>What is signed</h2>
+<p>The Windows installer of KizamuBeam (<code>.exe</code>) and the program files it contains. Every signed file is built automatically by GitHub Actions from the public source code in the <a href="{{repo}}">KizamuBeam repository</a>. We only sign software built from our own source code. The macOS and Linux packages are not covered by this certificate.</p>
+<p><strong>Status:</strong> We have applied to the SignPath Foundation. Until signing is active, the Windows installer stays unsigned, and Windows SmartScreen shows a warning on first launch.</p>
+
+<h2>Team roles</h2>
+<table>
+  <thead><tr><th>Role</th><th>Members</th></tr></thead>
+  <tbody>
+    <tr><td>Committers and reviewers</td><td><a href="https://github.com/orgs/KizamuBeam/people">Members of the KizamuBeam organization</a> (currently <a href="https://github.com/negurvulkan">Hanjo Winter</a>)</td></tr>
+    <tr><td>Approvers</td><td><a href="https://github.com/orgs/KizamuBeam/people?query=role%3Aowner">Owners of the KizamuBeam organization</a> (currently <a href="https://github.com/negurvulkan">Hanjo Winter</a>)</td></tr>
+  </tbody>
+</table>
+<p>Changes from people outside the team are only merged after a reviewer has checked the pull request.</p>
+
+<h2>How a release is signed</h2>
+<ol>
+  <li>A release is built by GitHub Actions from a tag in the public repository, never on a personal computer.</li>
+  <li>The build sends the Windows installer to SignPath.</li>
+  <li>An approver checks the release and approves the signing request by hand.</li>
+  <li>Only then is the signed installer published on <a href="{{releases}}">GitHub Releases</a>.</li>
+</ol>
+<p>All team members use multi-factor authentication for GitHub and SignPath.</p>
+
+<h2>Privacy</h2>
+<p>KizamuBeam does not collect telemetry and has no user accounts. It only connects to other systems for the functions described in our <a href="{{home}}privacy/">privacy policy</a>, for example the update check, which you can turn off.</p>
+
+<h2>Reporting a problem</h2>
+<p>If you think a file signed with this certificate was not built by us or misbehaves, please <a href="{{repo}}/issues">open an issue</a> or write to SignPath at <a href="mailto:support@signpath.io">support@signpath.io</a>.</p>

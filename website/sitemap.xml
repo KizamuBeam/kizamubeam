@@ -32,4 +32,60 @@
     <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://kizamubeam.com/"/>
   </url>
+  <url>
+    <loc>https://kizamubeam.com/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/en/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/it/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/pt/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/privacy/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/privacy/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/it/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/privacy/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.com/pt/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.com/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.com/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.com/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.com/pt/privacy/"/>
+  </url>
 </urlset>

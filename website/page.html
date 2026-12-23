@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{page.title}} – KizamuBeam</title>
+<meta name="description" content="{{page.description}}">
+<link rel="canonical" href="{{page_url}}">
+{{#each page_langs}}<link rel="alternate" hreflang="{{.code}}" href="{{.url}}">
+{{/each}}<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161c21" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="{{base}}assets/favicon.ico" sizes="any">
+<link rel="icon" href="{{base}}assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="{{base}}assets/apple-touch-icon.png">
+<link rel="manifest" href="{{base}}site.webmanifest">
+<link rel="stylesheet" href="{{base}}styles.css">
+<script src="{{base}}main.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">{{ui.skip}}</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="{{home}}" aria-label="{{ui.home_label}}">
+      <picture>
+        <source srcset="{{base}}assets/logo-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="{{base}}assets/logo-light.webp" alt="{{alt.logo}}" width="337" height="80" class="brand-logo">
+      </picture>
+    </a>
+    <nav class="main-nav" aria-label="{{ui.nav_label}}">
+      <ul>
+        <li><a href="{{home}}#features">{{nav.features}}</a></li>
+        <li><a href="{{home}}#download">{{nav.download}}</a></li>
+        <li><a href="{{base}}{{nav.docs_href}}">{{nav.docs}}</a></li>
+      </ul>
+    </nav>
+    <div class="header-actions">
+      <nav class="lang-switch" aria-label="{{ui.lang_label}}">
+        <span class="lang-current" lang="{{lang}}" title="{{ui.lang_current}}"><span aria-hidden="true">{{lang_upper}}</span><span class="visually-hidden">{{ui.lang_current}}</span></span>{{#each langs_other}}<span class="lang-sep" aria-hidden="true">/</span><a class="lang-other" href="{{.href}}" hreflang="{{.code}}" lang="{{.code}}" data-set-lang="{{.code}}" title="{{.name}}"><span aria-hidden="true">{{.upper}}</span><span class="visually-hidden">{{.name}}</span></a>{{/each}}
+      </nav>
+      <a class="icon-btn" href="{{discord}}" aria-label="{{ui.discord_label}}">{{svg:discord}}</a>
+      <a class="icon-btn" href="{{repo}}" aria-label="{{ui.github_label}}">{{svg:github}}</a>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<article class="section">
+  <div class="container narrow prose">
+{{raw:page_html}}
+  </div>
+</article>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <img src="{{base}}assets/logo-dark.webp" alt="{{alt.logo}}" width="337" height="80" loading="lazy" decoding="async" class="footer-logo">
+      <p>{{footer.tagline}}</p>
+      <p>{{footer.license}}</p>
+    </div>
+    <nav class="footer-nav" aria-label="Footer">
+      <ul>
+        <li><a href="{{repo}}">{{footer.link_github}}</a></li>
+        <li><a href="{{releases}}">{{footer.link_releases}}</a></li>
+        <li><a href="{{base}}{{nav.docs_href}}">{{nav.docs}}</a></li>
+        <li><a href="{{repo}}/issues">{{footer.link_issues}}</a></li>
+        <li><a href="{{license_url}}">{{footer.link_license}}</a></li>
+        <li><a href="{{home}}code-signing/">{{footer.link_signing}}</a></li>
+        <li><a href="{{home}}privacy/">{{footer.link_privacy}}</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="container">
+    <hr class="beam beam-footer">
+    <p class="trademark">{{footer.trademark}}</p>
+  </div>
+</footer>
+</body>
+</html>
