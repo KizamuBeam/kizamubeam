@@ -96,7 +96,7 @@ Releases, updates, translations and the code structure are described in the [dev
 
 Questions, ideas or something you made with KizamuBeam? Join us on [Discord](https://discord.gg/SSr8VHh7EJ) or [r/KizamuBeam](https://www.reddit.com/r/KizamuBeam/), and find videos on our [YouTube channel](https://www.youtube.com/@KizamuBeam). Bugs and feature requests are best filed as [GitHub issues](https://github.com/KizamuBeam/kizamubeam/issues).
 
-[![Listed on Remade](https://remade.wiki/badges/listed-on-remade.svg)](https://remade.wiki/projects/kizamubeam/)
+[![Listed on Remade](https://remade.wiki/badges/listed-on-remade.svg)](https://remade.wiki/projects/kizamubeam/) [![I did my own LightBurn](https://idmo.app/badge/kizamubeam)
 
 ## Contributors
 
