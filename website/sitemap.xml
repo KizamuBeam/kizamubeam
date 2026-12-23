@@ -32,4 +32,60 @@
     <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://kizamubeam.github.io/kizamubeam/"/>
   </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/en/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/it/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/pt/code-signing/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/code-signing/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/code-signing/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/privacy/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/privacy/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/it/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/privacy/"/>
+  </url>
+  <url>
+    <loc>https://kizamubeam.github.io/kizamubeam/pt/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://kizamubeam.github.io/kizamubeam/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kizamubeam.github.io/kizamubeam/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://kizamubeam.github.io/kizamubeam/it/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://kizamubeam.github.io/kizamubeam/pt/privacy/"/>
+  </url>
 </urlset>

@@ -1,0 +1,34 @@
+<h1>Code signing policy (Politica di firma del codice)</h1>
+<p class="updated">Ultimo aggiornamento: 23 dicembre 2026</p>
+
+<p class="statement">Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.<br>
+<span lang="it">Firma del codice gratuita fornita da SignPath.io, certificato della SignPath Foundation.</span></p>
+
+<h2>Cosa viene firmato</h2>
+<p>L’installer Windows di KizamuBeam (<code>.exe</code>) e i file del programma che contiene. Ogni file firmato viene compilato automaticamente da GitHub Actions a partire dal codice sorgente pubblico nel <a href="{{repo}}">repository di KizamuBeam</a>. Firmiamo solo software compilato dal nostro codice sorgente. I pacchetti per macOS e Linux non sono coperti da questo certificato.</p>
+<p><strong>Stato:</strong> abbiamo presentato la domanda alla SignPath Foundation. Finché la firma non è attiva, l’installer Windows resta non firmato e Windows SmartScreen mostra un avviso al primo avvio.</p>
+
+<h2>Ruoli nel team</h2>
+<table>
+  <thead><tr><th>Ruolo</th><th>Membri</th></tr></thead>
+  <tbody>
+    <tr><td>Committer e revisori</td><td><a href="https://github.com/orgs/KizamuBeam/people">Membri dell’organizzazione KizamuBeam</a> (attualmente <a href="https://github.com/negurvulkan">Hanjo Winter</a>)</td></tr>
+    <tr><td>Approvatori</td><td><a href="https://github.com/orgs/KizamuBeam/people?query=role%3Aowner">Owner dell’organizzazione KizamuBeam</a> (attualmente <a href="https://github.com/negurvulkan">Hanjo Winter</a>)</td></tr>
+  </tbody>
+</table>
+<p>Le modifiche di persone esterne al team vengono accettate solo dopo che un revisore ha controllato la pull request.</p>
+
+<h2>Come viene firmata una release</h2>
+<ol>
+  <li>GitHub Actions compila la release da un tag nel repository pubblico, mai su un computer personale.</li>
+  <li>La build invia l’installer Windows a SignPath.</li>
+  <li>Un approvatore controlla la release e approva a mano la richiesta di firma.</li>
+  <li>Solo allora l’installer firmato viene pubblicato su <a href="{{releases}}">GitHub Releases</a>.</li>
+</ol>
+<p>Tutti i membri del team usano l’autenticazione a più fattori per GitHub e SignPath.</p>
+
+<h2>Privacy</h2>
+<p>KizamuBeam non raccoglie dati di utilizzo (nessuna telemetria) e non ha account utente. Si collega ad altri sistemi solo per le funzioni descritte nella nostra <a href="{{home}}privacy/">informativa sulla privacy</a>, ad esempio il controllo degli aggiornamenti, che si può disattivare.</p>
+
+<h2>Segnalare un problema</h2>
+<p>Se pensi che un file firmato con questo certificato non sia stato compilato da noi o si comporti in modo dannoso, <a href="{{repo}}/issues">apri una issue</a> oppure scrivi a SignPath all’indirizzo <a href="mailto:support@signpath.io">support@signpath.io</a>.</p>

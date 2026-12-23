@@ -185,7 +185,9 @@
     "button_win": "Scarica per Windows",
     "button_linux": "Scarica per Linux",
     "all_releases": "Tutte le versioni su GitHub",
-    "source": "Preferisci compilarlo da te? Vedi il README."
+    "source": "Preferisci compilarlo da te? Vedi il README.",
+    "signing": "Firma del codice per Windows: Free code signing provided by SignPath.io, certificate by SignPath Foundation (domanda presentata).",
+    "signing_link": "Code signing policy"
   },
   "vm": {
     "eyebrow": "Prova senza laser",
@@ -240,11 +242,23 @@
     "link_youtube": "YouTube",
     "link_reddit": "Reddit",
     "link_license": "Licenza",
+    "link_signing": "Code signing policy",
+    "link_privacy": "Privacy",
     "trademark": "LightBurn è un marchio di LightBurn Software, LLC. KizamuBeam è un progetto indipendente e non è affiliato né approvato da LightBurn Software. Tutti gli altri marchi appartengono ai rispettivi proprietari."
   },
   "notfound": {
     "title": "Pagina non trovata",
     "text": "Questa pagina non esiste (più).",
     "home": "Vai alla pagina iniziale"
+  },
+  "pages": {
+    "signing": {
+      "title": "Code signing policy",
+      "description": "Come viene firmato KizamuBeam per Windows: certificato della SignPath Foundation, ruoli nel team e processo di approvazione."
+    },
+    "privacy": {
+      "title": "Informativa sulla privacy",
+      "description": "Quali connessioni effettuano KizamuBeam e questo sito. Nessuna telemetria, nessun account, nessun cookie."
+    }
   }
 }

@@ -268,7 +268,10 @@
       <a href="{{releases}}">{{dl.all_releases}}</a>
       <span aria-hidden="true">·</span>
       <a href="{{repo}}#readme">{{dl.source}}</a>
+      <span aria-hidden="true">·</span>
+      <a href="code-signing/">{{dl.signing_link}}</a>
     </p>
+    <p class="dl-signing">{{dl.signing}}</p>
 
     <div class="notes">
       <aside class="note note-beta" aria-labelledby="beta-title">
@@ -352,7 +355,9 @@
         <li><a href="{{discord}}">{{footer.link_discord}}</a></li>
         <li><a href="{{youtube}}">{{footer.link_youtube}}</a></li>
         <li><a href="{{reddit}}">{{footer.link_reddit}}</a></li>
-        <li><a href="{{license_url}}">{{footer.link_license}}</a></li>{{#each langs_other}}
+        <li><a href="{{license_url}}">{{footer.link_license}}</a></li>
+        <li><a href="code-signing/">{{footer.link_signing}}</a></li>
+        <li><a href="privacy/">{{footer.link_privacy}}</a></li>{{#each langs_other}}
         <li><a href="{{.href}}" hreflang="{{.code}}" lang="{{.code}}" data-set-lang="{{.code}}">{{.name}}</a></li>{{/each}}
       </ul>
     </nav>
