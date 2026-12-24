@@ -125,9 +125,11 @@ export function zJogLines(d: Device, dz: number, f: number): string[] {
   return FIRMWARES[d.fw].jog(0, dz, f, 'Z');
 }
 
-/** Hold-to-Jog wird nur unterstützt, wenn die Firmware $J-Joggen nutzt (derzeit nur `grbl`).
+/** Hold-to-Jog wird nur unterstützt, wenn die Firmware $J-Joggen nutzt und per Jog-Cancel (0x85) abbricht.
  *  Bei anderen Firmwares bleibt es beim Einzelschritt pro Klick (heutiges Verhalten). */
 export function jogHoldSupported(d: Device): boolean {
+  // Ruida and driver plugins only translate the $J line: they get the long move as a whole, and 0x85 does not end it
+  if (d.fw === 'ruida' || d.fw === 'plugin') return false;
   return FIRMWARES[d.fw].jog === grblJog;
 }
 
