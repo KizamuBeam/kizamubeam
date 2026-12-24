@@ -9,12 +9,14 @@ import { detectFirmware, parseGrblSettings } from './setup';
 export interface NetHit {
   host: string;
   port: number;
-  kind: 'telnet' | 'http' | 'ruida';
+  kind: 'telnet' | 'http' | 'ruida' | 'driver';
   reply: string;
   card?: number;
   cardName?: string;
   magic?: number;
   bed?: [number, number];
+  /** Driver plugin whose discovery probe matched (kind 'driver'; reply in hex) */
+  driver?: string;
 }
 
 /** Result of `net_discover` */
@@ -24,6 +26,8 @@ export interface NetOutcome {
   first: string;
   last: string;
   ruidaReplyPortBusy: boolean;
+  /** Drivers whose UDP reply port was taken */
+  busyDrivers?: string[];
   cancelled: boolean;
 }
 
@@ -55,6 +59,8 @@ export interface NetCandidate {
   sMax?: number;
   /** State from the status report when it is not Idle (Run, Hold, Alarm …) */
   state?: string;
+  /** Driver plugin that recognised the controller (fw 'plugin') */
+  driver?: string;
 }
 
 const STATE = /^<([A-Za-z]+)[|:]/m;
@@ -76,14 +82,25 @@ function fromTelnet(h: NetHit): NetCandidate {
   };
 }
 
-/** One candidate per address: Telnet, web interface and Ruida answers of the same host merged */
-export function mergeHits(hits: NetHit[]): NetCandidate[] {
+/**
+ * One candidate per address: Telnet, web interface and Ruida answers of the same host merged. A driver plugin that
+ * recognised the address adds a candidate of its own (driverNames: id → name to show).
+ */
+export function mergeHits(hits: NetHit[], driverNames: Record<string, string> = {}): NetCandidate[] {
   const byHost = new Map<string, NetHit[]>();
+  const out: NetCandidate[] = [];
+  const drivers = new Set<string>();
   for (const h of hits) {
+    if (h.kind === 'driver' && h.driver) {
+      const key = `${h.host.toLowerCase()} ${h.driver}`;
+      if (drivers.has(key)) continue;
+      drivers.add(key);
+      out.push({ host: h.host, fw: 'plugin', driver: h.driver, version: driverNames[h.driver] ?? h.driver, hostname: '', tcpPort: h.port });
+      continue;
+    }
     const k = h.host.toLowerCase();
     byHost.set(k, [...(byHost.get(k) ?? []), h]);
   }
-  const out: NetCandidate[] = [];
   for (const group of byHost.values()) {
     const ruida = group.find((h) => h.kind === 'ruida');
     if (ruida) {
@@ -121,6 +138,7 @@ export function candidateName(c: NetCandidate): string {
 /** Device settings for a candidate (for a new device or to apply to an existing one) */
 export function candidatePatch(c: NetCandidate): Partial<Device> & { fw: Firmware } {
   const p: Partial<Device> & { fw: Firmware } = { fw: c.fw, conn: 'tcp', host: c.host };
+  if (c.driver) p.driver = c.driver;
   if (c.tcpPort) p.tcpPort = c.tcpPort;
   if (c.httpPort) p.httpPort = c.httpPort;
   if (c.ruidaPort) p.ruidaPort = c.ruidaPort;

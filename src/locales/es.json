@@ -6693,7 +6693,6 @@
   "Keine Steuerung gefunden ({first} – {last}). Ist der Laser eingeschaltet und im selben Netzwerk?": "No se ha encontrado ningún controlador ({first} – {last}). ¿Está el láser encendido y en la misma red?",
   "UDP-Port 40200 ist belegt (andere Lasersoftware oder eine offene Ruida-Verbindung). Ruida-Steuerungen antworten an diesen Port und werden deshalb womöglich nicht gefunden.": "El puerto UDP 40200 está ocupado (otro software láser o una conexión Ruida abierta). Los controladores Ruida responden en este puerto, por lo que puede que no se encuentren.",
   "Laser im Netzwerk suchen": "Buscar láseres en la red",
-  "Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC und Ruida-Steuerungen über UDP. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.": "Solo se muestran los controladores que responden de verdad: GRBL, grblHAL y FluidNC por Telnet, la interfaz web de FluidNC y los controladores Ruida por UDP. La búsqueda solo pregunta el estado y la versión; no mueve nada ni enciende ningún láser. La primera vez, macOS pide acceso a la red local.",
   "Eigenes Netz": "Red propia",
   "IP-Bereich": "Rango de IP",
   "GRBL, grblHAL, FluidNC (Telnet), Ports": "GRBL, grblHAL, FluidNC (Telnet), puertos",
@@ -6703,5 +6702,12 @@
   "Dieser Rechner: {ip}/{prefix}, durchsucht wird {first} – {last}.": "Este equipo: {ip}/{prefix}, se busca en {first} – {last}.",
   "GRBL-, grblHAL-, FluidNC- und Ruida-Steuerungen im lokalen Netzwerk suchen": "Buscar controladores GRBL, grblHAL, FluidNC y Ruida en la red local",
   "Im Netzwerk suchen …": "Buscar en la red …",
-  "oder finden": "o encontrar"
+  "oder finden": "o encontrar",
+  "Höchstens 32 Treiber pro Suche.": "Como máximo 32 controladores por búsqueda.",
+  "Treiber-Plugin aus dem Katalog, noch nicht installiert": "plugin de controlador del catálogo, aún no instalado",
+  "Treiber installieren …": "Instalar controlador …",
+  "Der Katalog war nicht erreichbar; gesucht wird nur mit installierten Treibern ({error}).": "No se pudo acceder al catálogo; la búsqueda solo usa los controladores instalados ({error}).",
+  "Der Antwortport dieser Treiber ist belegt, ihre Steuerungen werden womöglich nicht gefunden: {drivers}.": "El puerto de respuesta de estos controladores está ocupado, por lo que puede que no se encuentren sus equipos: {drivers}.",
+  "Treiber-Plugins (installiert und aus dem Katalog)": "Plugins de controlador (instalados y del catálogo)",
+  "Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC, Ruida-Steuerungen über UDP und Steuerungen, die ein Treiber-Plugin erkennt. Treiber-Plugins schicken dafür ihre eigene, kurze Erkennungsabfrage. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.": "Solo se muestran los controladores que responden de verdad: GRBL, grblHAL y FluidNC por Telnet, la interfaz web de FluidNC, los controladores Ruida por UDP y los que reconoce un plugin de controlador. Los plugins de controlador envían para ello su propia consulta breve de detección. La búsqueda solo pregunta el estado y la versión; no mueve nada ni enciende ningún láser. La primera vez, macOS pide acceso a la red local."
 }

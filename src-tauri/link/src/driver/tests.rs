@@ -162,6 +162,17 @@ fn manifest_needs_a_stop_sequence() {
 }
 
 #[test]
+fn manifest_discover_uses_the_transport_section() {
+    let m = |d: &str| DriverManifest::from_json(&format!(r#"{{"api":1,"transport":{{"kinds":["udp","serial"],"port":50200,"localPort":40200}},"capabilities":[],"stopSequence":"18","discover":{d}}}"#));
+    // Port from transport.port
+    assert!(m(r#"{"transport":"udp","send":"0102","expect":["c6"]}"#).is_ok());
+    // TCP is not one of the driver's transports
+    assert!(m(r#"{"transport":"tcp","port":23,"expectText":["x"]}"#).is_err());
+    assert!(m(r#"{"transport":"udp","send":"zz","expect":["c6"]}"#).is_err());
+    assert!(m(r#"{"transport":"udp","send":"01","expect":[]}"#).is_err());
+}
+
+#[test]
 fn manifest_rejects_newer_api_and_bad_framing() {
     let m = |extra: &str| DriverManifest::from_json(&format!(r#"{{"api":1,"transport":{{"kinds":["serial"]}},"capabilities":[],"stopSequence":"18"{extra}}}"#));
     assert!(m("").is_ok());

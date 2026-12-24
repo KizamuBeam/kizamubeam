@@ -20,6 +20,8 @@ The driver only translates: it turns KizamuBeam's commands and jobs into the byt
 6. If the driver has settings of its own (for example the corner where the machine origin is), they appear below the port. They are stored with this device.
 7. Check the work area, then connect in the Laser window.
 
+For a controller on the network you can skip these steps when its driver brings a detection query: **Find lasers on the network** (see [Connecting a laser](../getting-started/connect-laser.md)) also asks with installed drivers and with drivers from the catalogue, and creates the device with the driver, address and port filled in. A driver that isn't installed yet is installed first, after the usual confirmation.
+
 The note at the bottom of the driver section tells you where the driver comes from and whether the laser may fire.
 
 If the device says that the driver is not installed or is switched off, install or switch on its extension again under **File → Extensions …**. The device keeps its settings in the meantime.

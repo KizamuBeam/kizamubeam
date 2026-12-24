@@ -8,7 +8,7 @@ import { compareVersions } from './updates';
 import { localText, Pack, parsePack, PACK_EXT } from './packs';
 import { t } from './i18n';
 import { PLUGIN_API } from './plugins/contract';
-import { codeBytes, isValidPluginCategory } from './plugins/manifest';
+import { codeBytes, DriverDiscover, isValidPluginCategory, parseDriverDiscover } from './plugins/manifest';
 import { checkImageBytes, parsePluginImage, type PluginImageKind } from './plugins/images';
 
 /**
@@ -68,6 +68,8 @@ export interface CatalogEntry {
   categories?: string[];
   /** Localized labels for custom plugin categories: categoryId -> { lang: label } */
   categoryLabels?: Record<string, Record<string, string>>;
+  /** Driver plugins of the pack that the network search can recognise before the pack is installed */
+  drivers?: CatalogDriver[];
   /** Icon and preview picture of the first plugin that has one, as files next to catalog.json */
   icon?: CatalogImage;
   preview?: CatalogImage;
@@ -77,6 +79,30 @@ export interface CatalogEntry {
   size: number;
   /** Runtime-only: URL des Katalogs, aus dem dieser Eintrag stammt */
   catalogUrl?: string;
+}
+
+/** A driver plugin in a catalogue entry: id, name per language and its discovery probe */
+export interface CatalogDriver {
+  id: string;
+  name: Record<string, string>;
+  discover: DriverDiscover;
+}
+
+/** Drivers of a catalogue entry; entries with a bad probe are dropped */
+function catalogDrivers(v: unknown): CatalogDriver[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: CatalogDriver[] = [];
+  for (const d of v.slice(0, 16)) {
+    if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !/^[a-z0-9][a-z0-9.-]{0,127}$/.test(d.id)) continue;
+    try {
+      const name: Record<string, string> = {};
+      for (const [l, n] of Object.entries((d.name ?? {}) as Record<string, unknown>)) if (typeof n === 'string' && n.length <= 80) name[l] = n;
+      out.push({ id: d.id, name, discover: parseDriverDiscover(d.discover) });
+    } catch {
+      /* skip a driver this app can't probe */
+    }
+  }
+  return out.length ? out : undefined;
 }
 
 /** A picture next to catalog.json (plugin icon or preview), checked by its SHA-256 like a pack */
@@ -179,6 +205,7 @@ export function parseCatalog(text: string): Catalog {
       ...(Array.isArray(p.network) && p.network.length ? { network: p.network.filter((x): x is string => typeof x === 'string' && /^[a-z0-9.-]{1,253}$/.test(x)).slice(0, 16) } : {}),
       ...(categories ? { categories } : {}),
       ...(categoryLabels ? { categoryLabels } : {}),
+      ...(catalogDrivers(p.drivers) ? { drivers: catalogDrivers(p.drivers) } : {}),
       ...(catalogImage(p.icon) ? { icon: catalogImage(p.icon) } : {}),
       ...(catalogImage(p.preview) ? { preview: catalogImage(p.preview) } : {}),
       file: p.file, sha256: p.sha256, size: n(p.size),
@@ -342,6 +369,14 @@ export async function buildCatalog(files: [name: string, text: string][], genera
         (categoryLabels[pl.category] ??= {})[l] ??= lbl.slice(0, 60);
       }
     }
+    // Driver plugins with a discovery probe, so the network search can offer them before they are installed
+    const drivers: CatalogDriver[] = p.plugins
+      .filter((x) => x.type === 'driver' && x.driver?.discover)
+      .map((x) => ({
+        id: x.id,
+        name: Object.fromEntries(Object.entries(x.texts).flatMap(([l, dict]) => (dict.name ? [[l, dict.name.slice(0, 80)]] : []))),
+        discover: x.driver!.discover!,
+      }));
     packs.push({
       id: p.id, version: p.version, ...(p.minApp ? { minApp: p.minApp } : {}),
       name: raw.name, ...(raw.description ? { description: raw.description } : {}),
@@ -357,6 +392,7 @@ export async function buildCatalog(files: [name: string, text: string][], genera
       ...(p.plugins.some((x) => x.network?.length) ? { network: [...new Set(p.plugins.flatMap((x) => (x.network ?? []).map((h) => h.hostname)))].sort() } : {}),
       ...(categories.length ? { categories } : {}),
       ...(Object.keys(categoryLabels).length ? { categoryLabels } : {}),
+      ...(drivers.length ? { drivers } : {}),
       ...(sources[p.id] ? { source: sources[p.id] } : {}),
       ...(await catalogImageEntries(text)),
       file: name, sha256: await sha256Hex(text), size: new TextEncoder().encode(text).length,

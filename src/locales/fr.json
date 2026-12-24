@@ -6693,7 +6693,6 @@
   "Keine Steuerung gefunden ({first} – {last}). Ist der Laser eingeschaltet und im selben Netzwerk?": "Aucun contrôleur trouvé ({first} – {last}). Le laser est-il allumé et sur le même réseau ?",
   "UDP-Port 40200 ist belegt (andere Lasersoftware oder eine offene Ruida-Verbindung). Ruida-Steuerungen antworten an diesen Port und werden deshalb womöglich nicht gefunden.": "Le port UDP 40200 est occupé (autre logiciel laser ou connexion Ruida ouverte). Les contrôleurs Ruida répondent sur ce port et risquent donc de ne pas être trouvés.",
   "Laser im Netzwerk suchen": "Rechercher des lasers sur le réseau",
-  "Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC und Ruida-Steuerungen über UDP. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.": "Seuls les contrôleurs qui répondent vraiment sont listés : GRBL, grblHAL et FluidNC via Telnet, l’interface web de FluidNC et les contrôleurs Ruida via UDP. La recherche ne demande que l’état et la version ; elle ne déplace rien et n’allume aucun laser. La première fois, macOS demande l’accès au réseau local.",
   "Eigenes Netz": "Propre réseau",
   "IP-Bereich": "Plage d’adresses IP",
   "GRBL, grblHAL, FluidNC (Telnet), Ports": "GRBL, grblHAL, FluidNC (Telnet), ports",
@@ -6703,5 +6702,12 @@
   "Dieser Rechner: {ip}/{prefix}, durchsucht wird {first} – {last}.": "Cet ordinateur : {ip}/{prefix}, recherche sur {first} – {last}.",
   "GRBL-, grblHAL-, FluidNC- und Ruida-Steuerungen im lokalen Netzwerk suchen": "Rechercher des contrôleurs GRBL, grblHAL, FluidNC et Ruida sur le réseau local",
   "Im Netzwerk suchen …": "Rechercher sur le réseau …",
-  "oder finden": "ou trouver"
+  "oder finden": "ou trouver",
+  "Höchstens 32 Treiber pro Suche.": "32 pilotes au maximum par recherche.",
+  "Treiber-Plugin aus dem Katalog, noch nicht installiert": "plugin de pilote du catalogue, pas encore installé",
+  "Treiber installieren …": "Installer le pilote …",
+  "Der Katalog war nicht erreichbar; gesucht wird nur mit installierten Treibern ({error}).": "Le catalogue est injoignable ; la recherche n’utilise que les pilotes installés ({error}).",
+  "Der Antwortport dieser Treiber ist belegt, ihre Steuerungen werden womöglich nicht gefunden: {drivers}.": "Le port de réponse de ces pilotes est occupé, leurs contrôleurs risquent de ne pas être trouvés : {drivers}.",
+  "Treiber-Plugins (installiert und aus dem Katalog)": "Plugins de pilote (installés et du catalogue)",
+  "Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC, Ruida-Steuerungen über UDP und Steuerungen, die ein Treiber-Plugin erkennt. Treiber-Plugins schicken dafür ihre eigene, kurze Erkennungsabfrage. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.": "Seuls les contrôleurs qui répondent vraiment sont listés : GRBL, grblHAL et FluidNC via Telnet, l’interface web de FluidNC, les contrôleurs Ruida via UDP et ceux qu’un plugin de pilote reconnaît. Les plugins de pilote envoient pour cela leur propre courte requête de détection. La recherche ne demande que l’état et la version ; elle ne déplace rien et n’allume aucun laser. La première fois, macOS demande l’accès au réseau local."
 }
