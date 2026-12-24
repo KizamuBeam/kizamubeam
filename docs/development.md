@@ -50,6 +50,7 @@ UI texts are written in German in the code inside `t('…')` (placeholders in cu
 | `src/geom.ts` | Shapes as Bézier paths, bounding boxes, text layout, hit testing, SVG paths |
 | `src/editor.ts` | Editor class: state, view, selection, tool choice; pulls in the parts below |
 | `src/editor/*.ts` | Editor parts: `document` (undo, autosave, pages), `pointer` (mouse input), `keyboard`, `snapping`, `nodes`, `paths` (path tools), `shapeops` (convert, booleans, offset, arrays), `joints`, `hinges`, `generators` (parametric parts), `nest` (nesting), `check` (design check), `params` (project parameters, templates), `series` (series from a table), `commands`, `objects`, `text` (QR, variable text, text on path, text boxes), `imageops` (images, import, trace), `render` (drawing the workspace) |
+| `src/editor/sketch.ts`, `src/editor/sketch/` | Sketch mode. The methods are split into several parts (`session`, `pick`, `patternTool`, `draw`, `pointer`, `dims`, `keys`) that `editor.ts` composes like the other editor parts; shared types and helpers are in `types`, `patternDraft`, `helpers`. A new sketch part goes into `SKETCH_PARTS` and the two lists in `editor.ts`. |
 | `src/ui.ts` | Menu, toolbar actions, numeric edits toolbar, layer window, palette, status bar, text input |
 | `src/storageMigration.ts` | Copies settings saved under the old name (`laserwerk.*`) to `kizamubeam.*` on first start |
 | `src/dock.ts` | Dockable windows: tabs, groups, floating windows, sizing, show/hide, saved layout |

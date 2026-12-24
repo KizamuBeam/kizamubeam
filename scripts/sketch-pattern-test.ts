@@ -450,7 +450,10 @@ const H2 = await import('../src/history');
 const D2 = await import('../src/model');
 const SOL2 = await import('../src/sketch/solver');
 const { resolve: resolvePhase2 } = await import('node:path');
-const { readFileSync: readPhase2 } = await import('node:fs');
+const { readFileSync: readPhase2, readdirSync: readDirPhase2 } = await import('node:fs');
+// Sketch mode code: src/editor/sketch.ts re-exports src/editor/sketch/*.ts; static checks read all of it
+const readSketchSource = (root: URL) => [new URL('editor/sketch.ts', root), ...readDirPhase2(new URL('editor/sketch/', root)).filter((f) => f.endsWith('.ts')).sort().map((f) => new URL(`editor/sketch/${f}`, root))]
+  .map((u) => readPhase2(u, 'utf8')).join('\n');
 SOL2.setSolverWasm(resolvePhase2('node_modules/@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm'));
 await SOL2.loadSolver();
 
@@ -653,7 +656,7 @@ test('Phase 2: Rechtsklick bestätigt und wendet bei vollem Entwurf an', () => {
 test('Phase 2: Verdrahtung (statisch): Gruppe, Fenster-Texte, Overlay, Klick-Routing', () => {
   const root = new URL('../src/', import.meta.url);
   const panel = readPhase2(new URL('sketchPanel.ts', root), 'utf8');
-  const sketch = readPhase2(new URL('editor/sketch.ts', root), 'utf8');
+  const sketch = readSketchSource(root);
   const render = readPhase2(new URL('editor/render.ts', root), 'utf8');
   assert.ok(panel.includes("group('pattern', t('Muster')"), 'PATTERN-Gruppe');
   for (const icon of ['sketchCircularPattern', 'sketchRectangularPattern', 'mirrorh']) {
@@ -892,7 +895,7 @@ test('Phase 3: Kreis-Fenster und geschlossenes Fenster → kein Pfeil-Hit, Picks
 
 test('Phase 3: Verdrahtung (statisch): Cache, Pfeile, Ziehen, Cap, Dialog-Refresh', () => {
   const root = new URL('../src/', import.meta.url);
-  const sketch = readPhase2(new URL('editor/sketch.ts', root), 'utf8');
+  const sketch = readSketchSource(root);
   const render = readPhase2(new URL('editor/render.ts', root), 'utf8');
   const panel = readPhase2(new URL('sketchPanel.ts', root), 'utf8');
   for (const fn of ['patternSpacingArrows', 'projectPatternSpacing', 'formatPatternSpacing', 'cachedPatternPreviewGeom', 'patternDraftSignature', 'sketchPatternArrowAt', 'sketchPatternDragTo']) {
@@ -1217,7 +1220,7 @@ test('Phase 4: Rechtsklick im Edit-Modus macht Update mit ID', () => {
 
 test('Phase 4: Verdrahtung (statisch): Badge, Menü, Edit-Fenster, Param-Hook', () => {
   const root = new URL('../src/', import.meta.url);
-  const sketch = readPhase2(new URL('editor/sketch.ts', root), 'utf8');
+  const sketch = readSketchSource(root);
   const render = readPhase2(new URL('editor/render.ts', root), 'utf8');
   const panel = readPhase2(new URL('sketchPanel.ts', root), 'utf8');
   const context = readPhase2(new URL('sketchContext.ts', root), 'utf8');
@@ -1432,7 +1435,7 @@ test('Phase 5: Update mit Überlauf → Fehler, bestehende Instanzen unveränder
 
 test('Phase 5: Verdrahtung (statisch): Sync nach Solve, Stepper-Max, Koordinaten-Check', () => {
   const root5 = new URL('../src/', import.meta.url);
-  const sketch5 = readPhase2(new URL('editor/sketch.ts', root5), 'utf8');
+  const sketch5 = readSketchSource(root5);
   const panel5 = readPhase2(new URL('sketchPanel.ts', root5), 'utf8');
   const build5 = readPhase2(new URL('sketch/patternBuild.ts', root5), 'utf8');
   assert.ok(build5.includes('syncPatternDirections'), 'Sync in patternBuild.ts');

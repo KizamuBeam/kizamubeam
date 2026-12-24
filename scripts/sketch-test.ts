@@ -9,7 +9,15 @@ import type { Editor } from '../src/editor';
 import type { GenShape, Mat } from '../src/model';
 const M = await import('../src/sketch/model');
 const S = await import('../src/sketch/solver');
-const { EditorSketch } = await import('../src/editor/sketch');
+const { SKETCH_PARTS } = await import('../src/editor/sketch');
+// Sketch mode is split into several classes (src/editor/sketch/); merge them like editor.ts does
+const EditorSketch = (() => {
+  class SketchParts {}
+  for (const part of SKETCH_PARTS) for (const [key, desc] of Object.entries(Object.getOwnPropertyDescriptors(part.prototype))) {
+    if (key !== 'constructor') Object.defineProperty(SketchParts.prototype, key, desc);
+  }
+  return SketchParts as unknown as typeof import('../src/editor/sketch').EditorSketch;
+})();
 const { EditorGuides } = await import('../src/editor/guides');
 const { EditorCommands } = await import('../src/editor/commands');
 const { EditorSnapping } = await import('../src/editor/snapping');
