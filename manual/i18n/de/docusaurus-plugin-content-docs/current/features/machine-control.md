@@ -87,7 +87,7 @@ Das Fenster **Verschieben** verfährt den Kopf in Schritten, setzt und löscht d
 
 - **Laser zur Auswahl** fährt den Kopf zu den ausgewählten Objekten.
 - **Laser zur Klickposition**: Solange die Schaltfläche aktiv ist, fährt jeder Klick auf die Arbeitsfläche den Kopf mit ausgeschaltetem Laser dorthin. Esc beendet den Modus.
-- Bei GRBL, grblHAL, Marlin und FluidNC fährt der Kopf, solange du einen Verfahrknopf **gedrückt hältst**, durchgehend, bis du loslässt; ein Klick fährt einen Schritt.
+- Bei GRBL, grblHAL und FluidNC fährt der Kopf, solange du einen Verfahrknopf **gedrückt hältst**, durchgehend, bis du loslässt; ein Klick fährt einen Schritt. Bei anderen Controllern (Marlin, Smoothieware, xTool, Ruida, Treiber-Plugins) fährt jeder Druck einen Schritt.
 - Mit motorisierter Z-Achse verfährt ein Abschnitt **Z** den Fokus mit eigener Schrittweite (Vorgabe 0,1 mm) und Geschwindigkeit. Standardmäßig muss Z einmal referenziert sein; die Geräteeinstellungen können das lockern.
 - Mit Rotpunkt-Zeiger wählt **Positionieren mit**, ob der rote Punkt oder der Laserkopf auf dem Ziel landet.
 

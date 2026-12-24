@@ -89,7 +89,7 @@ The **Move** window jogs the head in steps, sets and clears the user origin, unl
 
 - **Move Laser to Selection** moves the head to the selected objects.
 - **Move Laser to Click**: while this button is active, every click on the workspace moves the head there with the laser off. Esc ends the mode.
-- On GRBL, grblHAL, Marlin and FluidNC, **holding** a jog button moves the head continuously until you release it; a click moves one step.
+- On GRBL, grblHAL and FluidNC, **holding** a jog button moves the head continuously until you release it; a click moves one step. On other controllers (Marlin, Smoothieware, xTool, Ruida, driver plugins) every press moves one step.
 - With a motorized Z axis, a **Z** section jogs the focus with its own step (default 0.1 mm) and speed. By default Z must have been homed once; the device settings can relax this.
 - With a red-dot pointer, **Position with** chooses whether the red dot or the laser head lands on the target.
 
