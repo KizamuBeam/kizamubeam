@@ -210,6 +210,8 @@ A driver plugin has no `params`, host functions or `network`.
 - `file`: extension (1 … 8 letters or digits) and label for *Save job as file*. Optional.
 - `settings`: up to 20 device settings, written like plugin parameters (`number`, `int`, `length`, `enum`, `bool`;
   labels from `texts`). The device dialog shows them; the driver gets the values in `device.settings`.
+- `experimental`: `true` for a driver not yet tested on real hardware. The laser then stays locked until the
+  per-device unlock even when the driver comes from the signed catalog, and the device dialog says why.
 - Unknown fields are refused, so a typo doesn't silently change behaviour.
 
 ## Safety

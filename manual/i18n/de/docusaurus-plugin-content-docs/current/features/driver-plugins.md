@@ -36,7 +36,7 @@ Manche Steuerungen, zum Beispiel die Karten vieler Galvo-Markierlaser, erscheine
 
 ## Die Lasersperre
 
-Ein Treiber aus dem signierten Katalog darf den Laser sofort einschalten; der Gerätedialog zeigt **Aus dem signierten Katalog: Der Laser ist freigegeben**.
+Ein Treiber aus dem signierten Katalog darf den Laser sofort einschalten; der Gerätedialog zeigt **Aus dem signierten Katalog: Der Laser ist freigegeben**. Ausnahme: Treiber, die als **experimentell** markiert sind, wurden noch nicht an einer echten Maschine getestet. Sie starten wie ein Treiber aus einer Datei ohne Laser, auch aus dem Katalog.
 
 Jeder andere Treiber, etwa einer, der aus einer Datei installiert wurde, startet **ohne Laser**. Du kannst verbinden, den Status lesen, joggen, verfahren, referenzieren und rahmen (Rahmen laufen immer ohne Laser), aber jeder Job mit Laserleistung wird abgelehnt. So kannst du prüfen, ob der Treiber den Kopf an die richtigen Stellen fährt, bevor er irgendetwas brennen kann.
 

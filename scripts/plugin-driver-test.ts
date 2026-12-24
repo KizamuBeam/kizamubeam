@@ -60,6 +60,15 @@ await test('manifest: driver section is read and normalized', () => {
   assert.deepEqual(m.driver?.capabilities, ['status', 'jog', 'move', 'job']);
 });
 
+await test('manifest: experimental and startGraceMs are read like in Rust', () => {
+  const m = parse(plugin(DRIVER, { driver: section({ experimental: true, startGraceMs: 4000 }) }));
+  assert.equal(m.driver?.experimental, true);
+  assert.equal(m.driver?.startGraceMs, 4000);
+  assert.equal(parse(plugin(DRIVER, { driver: section({ experimental: false }) })).driver?.experimental, undefined);
+  assert.throws(() => parse(plugin(DRIVER, { driver: section({ experimental: 'yes' }) })), /ungültige Angabe/);
+  assert.throws(() => parse(plugin(DRIVER, { driver: section({ startGraceMs: 50 }) })), /ungültige Angabe/);
+});
+
 await test('manifest: wrong driver sections and driver fields elsewhere are refused', () => {
   const bad = (p: unknown, re: RegExp = /ungültige Angabe/) => assert.throws(() => parse(p), re, JSON.stringify(p).slice(0, 200));
   bad(plugin(DRIVER, { driver: section({ stopSequence: '' }) }));

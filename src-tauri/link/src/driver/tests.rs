@@ -904,3 +904,9 @@ fn live_poll_reports_status_and_lets_pause_through() {
     let last = sent.iter().rposition(|h| h == "20").unwrap();
     assert!(pause < last, "{sent:?}");
 }
+
+#[test]
+fn manifest_accepts_experimental() {
+    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"stopSequence":"00","capabilities":["frame"],"experimental":true}"#).unwrap();
+    assert!(m.experimental && m.can(Capability::Frame));
+}

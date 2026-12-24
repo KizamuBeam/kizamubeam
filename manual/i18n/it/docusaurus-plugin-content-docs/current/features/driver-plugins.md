@@ -36,7 +36,7 @@ Alcuni controller, ad esempio le schede di molti marcatori galvo, non compaiono 
 
 ## Il blocco del laser
 
-Un driver del catalogo firmato può accendere il laser subito; il dialogo del dispositivo mostra **Dal catalogo firmato: il laser è sbloccato**.
+Un driver del catalogo firmato può accendere il laser subito; il dialogo del dispositivo mostra **Dal catalogo firmato: il laser è sbloccato**. Eccezione: i driver contrassegnati come **sperimentali** non sono ancora stati provati su una macchina reale. Partono con il laser spento come un driver da file, anche dal catalogo.
 
 Qualsiasi altro driver, per esempio uno installato da un file, parte **a laser spento**. Puoi connetterti, leggere lo stato, spostare la testa a passi o a una posizione, fare l'azzeramento e il frame (i frame girano sempre a laser spento), ma ogni lavoro con potenza laser viene rifiutato. Così puoi verificare che il driver porti la testa nei punti giusti prima che possa bruciare qualcosa.
 

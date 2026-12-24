@@ -22,7 +22,7 @@ export async function driverArgs(d: Device): Promise<{ manifest: string; runtime
     manifest: JSON.stringify(m.driver),
     runtime: m.runtime,
     code: Array.from(codeBytes(m.code)),
-    laser: drv.verified || d.driverLaser === true,
+    laser: (drv.verified && !m.driver?.experimental) || d.driverLaser === true,
     // The host adds transport (serial, tcp, udp, or file when saving)
     device: { name: d.name, bedW: d.bedW, bedH: d.bedH, baud: d.baud, laser: d.laser ?? null, settings: driverSettingValues(m.driver?.settings, d.driverSettings) },
   };

@@ -6543,5 +6543,8 @@
   "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "搜索驱动支持的已连接 USB 设备",
   "Steuerung antwortet nicht wie erwartet": "控制器的应答与预期不符",
   "Steuerung wird nicht bereit": "控制器一直未就绪",
-  "Steuerung lehnt ab: {bytes}": "控制器拒绝：{bytes}"
+  "Steuerung lehnt ab: {bytes}": "控制器拒绝：{bytes}",
+  "Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.": "实验性驱动，尚未在机器上测试。此设备的激光已解锁。",
+  "Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.": "实验性驱动，尚未在机器上测试。解锁前只能连接、移动和走边框。",
+  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "此驱动插件为实验性，尚未在机器上测试。有缺陷的驱动可能以错误的功率或在错误的位置发射激光。"
 }

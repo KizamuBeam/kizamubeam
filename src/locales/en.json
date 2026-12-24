@@ -6543,5 +6543,8 @@
   "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Search connected USB devices the driver supports",
   "Steuerung antwortet nicht wie erwartet": "The controller does not answer as expected",
   "Steuerung wird nicht bereit": "The controller does not become ready",
-  "Steuerung lehnt ab: {bytes}": "The controller refuses: {bytes}"
+  "Steuerung lehnt ab: {bytes}": "The controller refuses: {bytes}",
+  "Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.": "Experimental driver, not yet tested on a machine. The laser is unlocked for this device.",
+  "Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.": "Experimental driver, not yet tested on a machine. Until it is unlocked, only connecting, moving and framing are possible.",
+  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "This driver plugin is experimental and has not been tested on a machine yet. A faulty driver can fire the laser with the wrong power or in the wrong place."
 }

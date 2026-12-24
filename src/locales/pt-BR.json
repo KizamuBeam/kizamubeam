@@ -6543,5 +6543,8 @@
   "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Procurar dispositivos USB conectados compatíveis com o driver",
   "Steuerung antwortet nicht wie erwartet": "O controlador não responde como esperado",
   "Steuerung wird nicht bereit": "O controlador não fica pronto",
-  "Steuerung lehnt ab: {bytes}": "O controlador recusa: {bytes}"
+  "Steuerung lehnt ab: {bytes}": "O controlador recusa: {bytes}",
+  "Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.": "Driver experimental, ainda não testado em uma máquina. O laser está liberado para este dispositivo.",
+  "Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.": "Driver experimental, ainda não testado em uma máquina. Até a liberação, só é possível conectar, mover e enquadrar.",
+  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "Este plugin de driver é experimental e ainda não foi testado em uma máquina. Um driver com defeito pode disparar o laser com a potência errada ou no lugar errado."
 }

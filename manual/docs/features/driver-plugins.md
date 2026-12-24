@@ -36,7 +36,7 @@ Some controllers, for example the boards in many galvo markers, don't show up as
 
 ## The laser lock
 
-A driver from the signed catalogue can fire the laser right away; the device dialog says **From the signed catalog: the laser is unlocked**.
+A driver from the signed catalogue can fire the laser right away; the device dialog says **From the signed catalog: the laser is unlocked**. Exception: drivers marked **experimental** have not been tested on a real machine yet. They start with the laser off like a driver from a file, even from the catalogue.
 
 Any other driver, for example one installed from a file, starts **with the laser off**. You can connect, read the status, jog, move, home and frame (frames always run with the laser off), but every job with laser power is refused. That way you can check that the driver moves the head to the right places before it can burn anything.
 

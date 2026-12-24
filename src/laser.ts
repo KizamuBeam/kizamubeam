@@ -1599,7 +1599,9 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
         laserBox.checked = false;
         const ok = await confirmAsync(
           t('⚠ Achtung') + '\n\n' +
-          t('Dieses Treiber-Plugin stammt nicht aus dem signierten Katalog. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.') + '\n\n' +
+          (getPluginDriver(d.driver)?.verified
+            ? t('Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.')
+            : t('Dieses Treiber-Plugin stammt nicht aus dem signierten Katalog. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.')) + '\n\n' +
           t('Nur freigeben, wenn du dem Autor vertraust, und den ersten Job mit wenig Leistung und Blick auf die Maschine testen.') + '\n\n' +
           t('Laser für dieses Gerät freigeben?'),
           { focus: 'cancel' },
@@ -1642,16 +1644,22 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
       buildSettings();
       settingsBox.hidden = !settingsBox.childElementCount;
       const verified = drv?.verified ?? false;
-      laserLab2.hidden = laserBox.hidden = !drv || verified;
+      // Experimental drivers (not yet tested on hardware) need the unlock even from the signed catalog
+      const experimental = !!drv?.manifest.driver?.experimental;
+      laserLab2.hidden = laserBox.hidden = !drv || (verified && !experimental);
       state.textContent = !drivers.length
         ? t('Kein Treiber-Plugin installiert. Treiber kommen als Erweiterung (Erweiterungen-Fenster).')
         : !drv
           ? t('Bitte einen Treiber wählen.')
-          : verified
-            ? t('Aus dem signierten Katalog: Der Laser ist freigegeben.')
-            : d.driverLaser
-              ? t('Nicht aus dem signierten Katalog. Der Laser ist für dieses Gerät freigegeben.')
-              : t('Nicht aus dem signierten Katalog. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.');
+          : experimental
+            ? d.driverLaser
+              ? t('Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.')
+              : t('Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.')
+            : verified
+              ? t('Aus dem signierten Katalog: Der Laser ist freigegeben.')
+              : d.driverLaser
+                ? t('Nicht aus dem signierten Katalog. Der Laser ist für dieses Gerät freigegeben.')
+                : t('Nicht aus dem signierten Katalog. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.');
     };
   })();
   head(t('Lasermodul'));
