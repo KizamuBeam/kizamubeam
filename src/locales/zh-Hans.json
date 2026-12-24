@@ -6693,7 +6693,6 @@
   "Keine Steuerung gefunden ({first} – {last}). Ist der Laser eingeschaltet und im selben Netzwerk?": "未找到控制器（{first} – {last}）。激光器是否已开机并位于同一网络？",
   "UDP-Port 40200 ist belegt (andere Lasersoftware oder eine offene Ruida-Verbindung). Ruida-Steuerungen antworten an diesen Port und werden deshalb womöglich nicht gefunden.": "UDP 端口 40200 已被占用（其他激光软件或已打开的 Ruida 连接）。Ruida 控制器通过此端口应答，因此可能无法找到。",
   "Laser im Netzwerk suchen": "在网络中查找激光器",
-  "Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC und Ruida-Steuerungen über UDP. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.": "只列出真正应答的控制器：通过 Telnet 的 GRBL、grblHAL 和 FluidNC，FluidNC 网页界面，以及通过 UDP 的 Ruida 控制器。搜索只询问状态和版本；不会移动任何部件，也不会打开激光。macOS 首次会请求访问本地网络。",
   "Eigenes Netz": "本机网络",
   "IP-Bereich": "IP 范围",
   "GRBL, grblHAL, FluidNC (Telnet), Ports": "GRBL、grblHAL、FluidNC（Telnet），端口",
@@ -6703,5 +6702,12 @@
   "Dieser Rechner: {ip}/{prefix}, durchsucht wird {first} – {last}.": "本机：{ip}/{prefix}，搜索 {first} – {last}。",
   "GRBL-, grblHAL-, FluidNC- und Ruida-Steuerungen im lokalen Netzwerk suchen": "在局域网中搜索 GRBL、grblHAL、FluidNC 和 Ruida 控制器",
   "Im Netzwerk suchen …": "在网络中搜索 …",
-  "oder finden": "或查找"
+  "oder finden": "或查找",
+  "Höchstens 32 Treiber pro Suche.": "每次搜索最多 32 个驱动。",
+  "Treiber-Plugin aus dem Katalog, noch nicht installiert": "目录中的驱动插件，尚未安装",
+  "Treiber installieren …": "安装驱动 …",
+  "Der Katalog war nicht erreichbar; gesucht wird nur mit installierten Treibern ({error}).": "无法访问目录；仅使用已安装的驱动进行搜索（{error}）。",
+  "Der Antwortport dieser Treiber ist belegt, ihre Steuerungen werden womöglich nicht gefunden: {drivers}.": "这些驱动的应答端口已被占用，其控制器可能无法找到：{drivers}。",
+  "Treiber-Plugins (installiert und aus dem Katalog)": "驱动插件（已安装的和目录中的）",
+  "Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC, Ruida-Steuerungen über UDP und Steuerungen, die ein Treiber-Plugin erkennt. Treiber-Plugins schicken dafür ihre eigene, kurze Erkennungsabfrage. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.": "只列出真正应答的控制器：通过 Telnet 的 GRBL、grblHAL 和 FluidNC，FluidNC 网页界面，通过 UDP 的 Ruida 控制器，以及驱动插件能识别的控制器。驱动插件为此发送各自简短的识别查询。搜索只询问状态和版本；不会移动任何部件，也不会打开激光。macOS 首次会请求访问本地网络。"
 }

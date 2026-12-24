@@ -6,6 +6,53 @@ import { t, tBackend, tn } from '../i18n';
 import { isTauri } from '../machine';
 import { candidateName, knownDevice, mergeHits, NetCandidate, NetHit, NetInfo, NetOutcome } from '../netDiscovery';
 import { store } from './state';
+import { version as APP_VERSION } from '../../package.json';
+import type { CatalogEntry } from '../catalog';
+import type { DriverDiscover } from '../plugins/manifest';
+
+/** A driver probe for the scan, with where the driver comes from */
+interface ProbeSource {
+  id: string;
+  name: string;
+  discover: DriverDiscover;
+  /** Catalogue entry when the driver is not installed yet */
+  entry?: CatalogEntry;
+}
+
+/** Installed driver plugins with a discovery probe, then those from the catalogue that aren't installed */
+async function driverProbes(withCatalog: boolean): Promise<{ probes: ProbeSource[]; catalogError?: string }> {
+  const [{ pluginDrivers }, { localText, allPacks }] = await Promise.all([import('../plugins/registry'), import('../packs')]);
+  const probes: ProbeSource[] = pluginDrivers()
+    .filter((d) => d.manifest.driver?.discover)
+    .map((d) => ({ id: d.id, name: d.name, discover: d.manifest.driver!.discover! }));
+  if (!withCatalog) return { probes };
+  try {
+    const { fetchCatalog, catalogState } = await import('../catalog');
+    const cat = await fetchCatalog();
+    for (const e of cat.packs) {
+      if (!e.drivers || catalogState(e, allPacks().find((x) => x.pack.id === e.id)?.pack, APP_VERSION) !== 'install') continue;
+      for (const d of e.drivers) {
+        if (probes.some((p) => p.id === d.id)) continue;
+        probes.push({ id: d.id, name: localText(d.name) || d.id, discover: d.discover, entry: e });
+      }
+    }
+    return { probes: probes.slice(0, 32) };
+  } catch (e) {
+    return { probes, catalogError: tBackend(String((e as Error).message ?? e)) };
+  }
+}
+
+/** Installs the pack of a catalogue driver after the usual confirmation; true when it is installed */
+async function installDriver(entry: CatalogEntry): Promise<boolean> {
+  const [{ fetchCatalogPack }, { installPackFile }] = await Promise.all([import('../catalog'), import('../packsDialog')]);
+  try {
+    const text = await fetchCatalogPack(entry);
+    return !!(await installPackFile(entry.file, text, true));
+  } catch (e) {
+    alert(String((e as Error).message ?? e));
+    return false;
+  }
+}
 
 export interface NetPickOptions {
   /** Button text per row; `known` is the device that already uses this address */
@@ -31,6 +78,8 @@ export function openNetDiscovery(opts: NetPickOptions) {
   const httpOn = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
   const httpPort = h('input', { type: 'text', value: '80', class: 'net-ports' }) as HTMLInputElement;
   const ruidaOn = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
+  const driversOn = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
+  let sources: ProbeSource[] = [];
 
   const bar = h('progress', { max: 1, value: 0, class: 'net-progress' }) as HTMLProgressElement;
   const status = h('div', { class: 'note' });
@@ -38,10 +87,11 @@ export function openNetDiscovery(opts: NetPickOptions) {
   const startBtn = h('button', { class: 'btn primary', onclick: () => (running ? cancel() : void start()) }, t('Suchen')) as HTMLButtonElement;
 
   const fill = () => {
-    const found = mergeHits(hits);
+    const found = mergeHits(hits, Object.fromEntries(sources.map((x) => [x.id, x.name])));
     list.replaceChildren();
     for (const c of found) {
       const known = knownDevice(c, store.devices);
+      const entry = c.driver ? sources.find((x) => x.id === c.driver)?.entry : undefined;
       // Firmware name only where the version doesn't already say it (Ruida card names)
       const label = fwLabel(c.fw);
       const sameName = c.version.toLowerCase().startsWith(label.split(/[\s(]/)[0].toLowerCase());
@@ -51,9 +101,18 @@ export function openNetDiscovery(opts: NetPickOptions) {
           h('b', {}, candidateName(c)), h('br'),
           h('span', { class: 'note' }, c.version !== candidateName(c) ? `${c.version} · ${details}` : details),
           c.state ? h('span', { class: 'note error' }, ` · ${t('Zustand: {state}', { state: c.state })}`) : '',
+          entry ? h('span', { class: 'note' }, ` · ${t('Treiber-Plugin aus dem Katalog, noch nicht installiert')}`) : '',
           known ? h('span', { class: 'note' }, ` · ${t('schon als „{name}“ eingerichtet', { name: known.name })}`) : '',
         ),
-        h('button', { class: 'btn small primary', onclick: () => (cancel(), dlg.close(), opts.onPick(c, known)) }, opts.pickLabel(c, known)),
+        h('button', {
+          class: 'btn small primary',
+          onclick: async () => {
+            cancel();
+            if (entry && !(await installDriver(entry))) return;
+            dlg.close();
+            opts.onPick(c, known);
+          },
+        }, entry ? t('Treiber installieren …') : opts.pickLabel(c, known)),
       ));
     }
     return found.length;
@@ -68,7 +127,7 @@ export function openNetDiscovery(opts: NetPickOptions) {
   async function start() {
     const telnet = telnetOn.checked ? telnetPorts.value.trim() : '';
     const http = httpOn.checked ? Number(httpPort.value.trim()) : 0;
-    if (!telnet && !http && !ruidaOn.checked) return void (status.textContent = t('Bitte mindestens eine Steuerungsart wählen.'));
+    if (!telnet && !http && !ruidaOn.checked && !driversOn.checked) return void (status.textContent = t('Bitte mindestens eine Steuerungsart wählen.'));
     if (httpOn.checked && !(Number.isInteger(http) && http > 0 && http < 65536)) return void (status.textContent = t('Ungültiger Web-Port.'));
     const { invoke } = await import('@tauri-apps/api/core');
     const { listen } = await import('@tauri-apps/api/event');
@@ -79,6 +138,12 @@ export function openNetDiscovery(opts: NetPickOptions) {
     syncScope();
     bar.value = 0;
     status.textContent = t('Suche im Netzwerk …');
+    let catalogNote = '';
+    if (driversOn.checked) {
+      const r = await driverProbes(true);
+      sources = r.probes;
+      if (r.catalogError) catalogNote = t('Der Katalog war nicht erreichbar; gesucht wird nur mit installierten Treibern ({error}).', { error: r.catalogError });
+    } else sources = [];
     unlisten = [
       await listen<{ done: number; total: number }>('net-discover-progress', (e) => ((bar.max = e.payload.total), (bar.value = e.payload.done))),
       await listen<NetHit>('net-discover-hit', (e) => (hits.push(e.payload), fill())),
@@ -86,7 +151,10 @@ export function openNetDiscovery(opts: NetPickOptions) {
     try {
       const own = ownRadio.checked;
       const r = await invoke<NetOutcome>('net_discover', {
-        opts: { start: own ? '' : startIn.value, end: own ? '' : endIn.value, telnetPorts: telnet, httpPort: http, ruida: ruidaOn.checked },
+        opts: {
+          start: own ? '' : startIn.value, end: own ? '' : endIn.value, telnetPorts: telnet, httpPort: http, ruida: ruidaOn.checked,
+          drivers: sources.map((x) => ({ id: x.id, discover: x.discover })),
+        },
       });
       hits = r.hits;
       const n = fill();
@@ -95,6 +163,8 @@ export function openNetDiscovery(opts: NetPickOptions) {
         n
           ? tn('{n} Steuerung gefunden ({first} – {last}).', '{n} Steuerungen gefunden ({first} – {last}).', n, { n, first: r.first, last: r.last })
           : t('Keine Steuerung gefunden ({first} – {last}). Ist der Laser eingeschaltet und im selben Netzwerk?', { first: r.first, last: r.last }),
+        catalogNote,
+        r.busyDrivers?.length ? t('Der Antwortport dieser Treiber ist belegt, ihre Steuerungen werden womöglich nicht gefunden: {drivers}.', { drivers: r.busyDrivers.map((id) => sources.find((x) => x.id === id)?.name ?? id).join(', ') }) : '',
         r.ruidaReplyPortBusy ? t('UDP-Port 40200 ist belegt (andere Lasersoftware oder eine offene Ruida-Verbindung). Ruida-Steuerungen antworten an diesen Port und werden deshalb womöglich nicht gefunden.') : '',
       ];
       status.textContent = msgs.filter(Boolean).join(' ');
@@ -113,13 +183,14 @@ export function openNetDiscovery(opts: NetPickOptions) {
   const row = (...els: (HTMLElement | string)[]) => h('label', { class: 'conn-row' }, ...els);
   const dlg = h('dialog', { class: 'fluid-dialog net-discover-dialog' },
     h('h3', {}, t('Laser im Netzwerk suchen')),
-    h('div', { class: 'note' }, t('Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC und Ruida-Steuerungen über UDP. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.')),
+    h('div', { class: 'note' }, t('Gefunden werden nur Steuerungen, die wirklich antworten: GRBL, grblHAL und FluidNC über Telnet, die Weboberfläche von FluidNC, Ruida-Steuerungen über UDP und Steuerungen, die ein Treiber-Plugin erkennt. Treiber-Plugins schicken dafür ihre eigene, kurze Erkennungsabfrage. Die Suche fragt nur nach Status und Version; sie bewegt nichts und schaltet keinen Laser ein. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.')),
     netNote,
     row(ownRadio, t('Eigenes Netz')),
     row(rangeRadio, t('IP-Bereich'), startIn, '–', endIn),
     row(telnetOn, t('GRBL, grblHAL, FluidNC (Telnet), Ports'), telnetPorts),
     row(httpOn, t('FluidNC-Weboberfläche, Port'), httpPort),
     row(ruidaOn, t('Ruida (UDP-Port 50200)')),
+    row(driversOn, t('Treiber-Plugins (installiert und aus dem Katalog)')),
     h('div', { class: 'conn-row' }, startBtn, bar),
     status,
     list,

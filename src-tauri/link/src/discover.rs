@@ -11,6 +11,7 @@
 //! nothing but `?` while a controller reports that it is running a job, and all Ruida controllers of a
 //! network are asked at once from one socket instead of one thread per address.
 
+use crate::driver::manifest::{parse_hex, to_hex, Discover};
 use kizamubeam_core::ruida::{self, checked_payload, mem, mem_read_cmd, packet, parse_mem_reply, u35, unswizzle, validate_target_ip};
 use serde::Serialize;
 use std::io::{ErrorKind, Read, Write};
@@ -146,11 +147,14 @@ pub struct Hit {
     pub magic: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bed: Option<[f64; 2]>,
+    /// Driver plugin whose discovery probe matched (kind "driver"; `reply` then holds the reply in hex)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub driver: Option<String>,
 }
 
 impl Hit {
     pub fn telnet(host: String, port: u16, reply: String) -> Self {
-        Self { host, port, kind: "telnet", reply, card: None, card_name: None, magic: None, bed: None }
+        Self { host, port, kind: "telnet", reply, card: None, card_name: None, magic: None, bed: None, driver: None }
     }
 }
 
@@ -275,16 +279,43 @@ fn recv_until(sock: &UdpSocket, until: Instant, mut each: impl FnMut(Ipv4Addr, &
     }
 }
 
+/// Socket for a UDP scan: on `reply_port` when given and free (controllers that answer a fixed port), otherwise any
+/// port. The flag says the wanted port was taken.
+fn scan_socket(hosts: &[Ipv4Addr], reply_port: u16) -> Result<(UdpSocket, bool), String> {
+    let any = if hosts.iter().all(|h| h.is_loopback()) { Ipv4Addr::LOCALHOST } else { Ipv4Addr::UNSPECIFIED };
+    match UdpSocket::bind((any, reply_port)) {
+        Ok(s) => Ok((s, false)),
+        // Taken: controllers that answer the sender's port (the Virtual Machine) are still found
+        Err(e) if e.kind() == ErrorKind::AddrInUse && reply_port != 0 => Ok((UdpSocket::bind((any, 0)).map_err(|e| format!("UDP-Socket: {e}"))?, true)),
+        Err(e) => Err(format!("UDP-Socket: {e}")),
+    }
+}
+
+/// Sends every query to every address on `port`, picking up early answers on the way so the socket buffer never
+/// overflows, then waits `wait` for the rest. `take` gets each datagram with its sender.
+fn udp_sweep(sock: &UdpSocket, hosts: &[Ipv4Addr], port: u16, queries: &[Vec<u8>], wait: Duration, stop: &AtomicBool, take: &mut dyn FnMut(Ipv4Addr, &[u8]) -> bool) {
+    for (i, h) in hosts.iter().enumerate() {
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        if validate_target_ip(IpAddr::V4(*h)).is_err() {
+            continue;
+        }
+        for q in queries {
+            // Unreachable hosts may make single sends fail (no ARP answer yet); that is no reason to stop
+            let _ = sock.send_to(q, (*h, port));
+        }
+        if i % 32 == 31 {
+            recv_until(sock, Instant::now() + Duration::from_millis(2), &mut *take);
+        }
+    }
+    recv_until(sock, Instant::now() + wait, take);
+}
+
 /// Asks every address for its Ruida card ID on `port` (50200) at once, from one socket on the reply
 /// port 40200, then reads the bed size of each controller that answered.
 pub fn scan_ruida(hosts: &[Ipv4Addr], port: u16, reply_port: u16, wait: Duration, stop: &AtomicBool) -> Result<RuidaScan, String> {
-    let any = if hosts.iter().all(|h| h.is_loopback()) { Ipv4Addr::LOCALHOST } else { Ipv4Addr::UNSPECIFIED };
-    let (sock, reply_port_busy) = match UdpSocket::bind((any, reply_port)) {
-        Ok(s) => (s, false),
-        // Taken: controllers that answer the sender's port (the Virtual Machine) are still found
-        Err(e) if e.kind() == ErrorKind::AddrInUse => (UdpSocket::bind((any, 0)).map_err(|e| format!("UDP-Socket: {e}"))?, true),
-        Err(e) => return Err(format!("UDP-Socket: {e}")),
-    };
+    let (sock, reply_port_busy) = scan_socket(hosts, reply_port)?;
     let queries: Vec<Vec<u8>> = MAGICS.iter().map(|&m| packet(&mem_read_cmd(mem::CARD_ID), m)).collect();
     let mut found: Vec<(Ipv4Addr, u32, u8)> = Vec::new();
     let mut take = |from: Ipv4Addr, pkt: &[u8]| {
@@ -298,23 +329,7 @@ pub fn scan_ruida(hosts: &[Ipv4Addr], port: u16, reply_port: u16, wait: Duration
         }
         false
     };
-    for (i, h) in hosts.iter().enumerate() {
-        if stop.load(Ordering::Relaxed) {
-            break;
-        }
-        if validate_target_ip(IpAddr::V4(*h)).is_err() {
-            continue;
-        }
-        for q in &queries {
-            // Unreachable hosts may make single sends fail (no ARP answer yet); that is no reason to stop
-            let _ = sock.send_to(q, (*h, port));
-        }
-        // Spread the packets a little and pick up early answers so the socket buffer never overflows
-        if i % 32 == 31 {
-            recv_until(&sock, Instant::now() + Duration::from_millis(2), &mut take);
-        }
-    }
-    recv_until(&sock, Instant::now() + wait, &mut take);
+    udp_sweep(&sock, hosts, port, &queries, wait, stop, &mut take);
     let mut hits = Vec::new();
     for (ip, id, magic) in found {
         let read = |addr: u32| -> Option<f64> {
@@ -347,9 +362,74 @@ pub fn scan_ruida(hosts: &[Ipv4Addr], port: u16, reply_port: u16, wait: Duration
             card_name: Some(ruida::card_name(id).to_string()),
             magic: Some(magic),
             bed,
+            driver: None,
         });
     }
     Ok(RuidaScan { hits, reply_port_busy })
+}
+
+/// Discovery probe of a driver plugin, as the app passes it to the scan (ports already resolved)
+pub struct DriverProbe {
+    pub id: String,
+    pub discover: Discover,
+}
+
+impl DriverProbe {
+    fn port(&self) -> u16 {
+        self.discover.port.unwrap_or(0)
+    }
+    fn wait(&self) -> Duration {
+        Duration::from_millis(self.discover.wait_ms.unwrap_or(400))
+    }
+    fn hit(&self, host: String, reply: &[u8]) -> Hit {
+        let r: Vec<u8> = reply.iter().copied().take(64).collect();
+        Hit { kind: "driver", driver: Some(self.id.clone()), ..Hit::telnet(host, self.port(), to_hex(&r)) }
+    }
+}
+
+/// UDP probe of a driver to every address at once (like the Ruida scan); the flag says its reply port was taken
+pub fn scan_driver_udp(hosts: &[Ipv4Addr], p: &DriverProbe, stop: &AtomicBool) -> Result<(Vec<Hit>, bool), String> {
+    p.discover.validate(None)?;
+    let query = parse_hex(&p.discover.send).unwrap_or_default();
+    let (sock, busy) = scan_socket(hosts, p.discover.local_port.unwrap_or(0))?;
+    let mut hits: Vec<Hit> = Vec::new();
+    udp_sweep(&sock, hosts, p.port(), &[query], p.wait(), stop, &mut |from, pkt| {
+        if p.discover.matches(pkt) && !hits.iter().any(|h| h.host == from.to_string()) {
+            hits.push(p.hit(from.to_string(), pkt));
+        }
+        false
+    });
+    Ok((hits, busy))
+}
+
+/// TCP probe of a driver at one address: connect, send the query (if any), and wait for a matching reply
+pub fn probe_driver_tcp(ip: Ipv4Addr, p: &DriverProbe, connect: Duration) -> Option<Hit> {
+    p.discover.validate(None).ok()?;
+    let mut s = TcpStream::connect_timeout(&SocketAddr::new(IpAddr::V4(ip), p.port()), connect).ok()?;
+    let _ = s.set_nodelay(true);
+    let _ = s.set_read_timeout(Some(Duration::from_millis(40)));
+    let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
+    let query = parse_hex(&p.discover.send).unwrap_or_default();
+    if !query.is_empty() {
+        s.write_all(&query).ok()?;
+    }
+    let until = Instant::now() + p.wait();
+    let mut heard = Vec::new();
+    let mut buf = [0u8; 512];
+    while Instant::now() < until && heard.len() < 4096 {
+        match s.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                heard.extend_from_slice(&buf[..n]);
+                if p.discover.matches(&heard) {
+                    return Some(p.hit(ip.to_string(), &heard));
+                }
+            }
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+            Err(_) => break,
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -518,5 +598,74 @@ mod tests {
         // Nobody answers
         let r = scan_ruida(&[Ipv4Addr::LOCALHOST], port, 0, Duration::from_millis(200), &stop).unwrap();
         assert!(r.hits.is_empty());
+    }
+
+    fn probe(json: &str) -> DriverProbe {
+        DriverProbe { id: "org.example.driver".into(), discover: serde_json::from_str(json).unwrap() }
+    }
+
+    #[test]
+    fn driver_udp_probe_matches_reply_prefix() {
+        let ctrl = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = ctrl.local_addr().unwrap().port();
+        ctrl.set_read_timeout(Some(Duration::from_millis(1000))).unwrap();
+        let srv = std::thread::spawn(move || {
+            let mut buf = [0u8; 64];
+            let (n, from) = ctrl.recv_from(&mut buf).unwrap();
+            assert_eq!(&buf[..n], &[0xa5, 0x01]);
+            ctrl.send_to(&[0x5a, 0x01, 0x42], from).unwrap();
+        });
+        let p = probe(&format!(r#"{{"transport":"udp","port":{port},"send":"a5 01","expect":["5a01"],"waitMs":300}}"#));
+        let (hits, busy) = scan_driver_udp(&[Ipv4Addr::LOCALHOST], &p, &AtomicBool::new(false)).unwrap();
+        srv.join().unwrap();
+        assert!(!busy);
+        assert_eq!(hits.len(), 1);
+        assert_eq!((hits[0].kind, hits[0].driver.as_deref(), hits[0].reply.as_str(), hits[0].port), ("driver", Some("org.example.driver"), "5a0142", port));
+    }
+
+    #[test]
+    fn driver_tcp_probe_needs_the_expected_answer() {
+        let srv = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = srv.local_addr().unwrap().port();
+        let h = std::thread::spawn(move || {
+            for reply in [&b"TOPWISDOM TL-410C ready\r\n"[..], &b"SSH-2.0-OpenSSH\r\n"[..]] {
+                let (mut c, _) = srv.accept().unwrap();
+                let mut buf = [0u8; 16];
+                let _ = c.read(&mut buf);
+                let _ = c.write_all(reply);
+                std::thread::sleep(Duration::from_millis(300));
+            }
+        });
+        let p = probe(&format!(r#"{{"transport":"tcp","port":{port},"send":"0d0a","expectText":["topwisdom"],"waitMs":200}}"#));
+        assert!(probe_driver_tcp(Ipv4Addr::LOCALHOST, &p, Duration::from_millis(300)).is_some());
+        assert!(probe_driver_tcp(Ipv4Addr::LOCALHOST, &p, Duration::from_millis(300)).is_none());
+        h.join().unwrap();
+    }
+
+    #[test]
+    fn discover_section_is_checked() {
+        let ok = |j: &str| serde_json::from_str::<Discover>(j).map_err(|e| e.to_string()).and_then(|d| d.validate(None));
+        assert!(ok(r#"{"transport":"udp","port":50200,"send":"01","expect":["02"]}"#).is_ok());
+        assert!(ok(r#"{"transport":"tcp","port":23,"expectText":["Grbl"]}"#).is_ok(), "TCP may only listen");
+        assert!(ok(r#"{"transport":"udp","port":50200,"expect":["02"]}"#).is_err(), "UDP needs a query");
+        assert!(ok(r#"{"transport":"udp","send":"01","expect":["02"]}"#).is_err(), "port");
+        assert!(ok(r#"{"transport":"udp","port":1,"send":"01"}"#).is_err(), "no expectation");
+        assert!(ok(r#"{"transport":"serial","port":1,"send":"01","expect":["02"]}"#).is_err());
+        assert!(ok(r#"{"transport":"tcp","port":1,"localPort":5,"expect":["02"]}"#).is_err());
+        assert!(ok(r#"{"transport":"udp","port":1,"send":"01","expect":["02"],"waitMs":5000}"#).is_err());
+        assert!(ok(r#"{"transport":"udp","port":1,"send":"01","expect":["02"],"extra":1}"#).is_err());
+    }
+
+    #[test]
+    fn reference_ruida_driver_asks_for_the_card_id() {
+        let pack: serde_json::Value = serde_json::from_str(include_str!("../../../plugins/ruida-driver/plugin.json")).unwrap();
+        let d: Discover = serde_json::from_value(pack["plugins"][0]["driver"]["discover"].clone()).unwrap();
+        assert_eq!(parse_hex(&d.send).unwrap(), packet(&mem_read_cmd(mem::CARD_ID), 0x88));
+        assert!(d.matches(&[swizzle(&[ruida::ACK], 0x88)[0]]), "acknowledgement");
+        let mut reply = vec![0xDA, 0x01];
+        reply.extend_from_slice(&mem_read_cmd(mem::CARD_ID)[2..]);
+        reply.extend_from_slice(&[0, 0, 0, 0, 1]);
+        assert!(d.matches(&swizzle(&reply, 0x88)), "card ID reply");
+        assert!(!d.matches(b"Grbl 1.1h"));
     }
 }

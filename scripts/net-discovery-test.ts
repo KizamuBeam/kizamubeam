@@ -3,6 +3,8 @@ import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { newDevice } from '../src/gcode';
 import { candidateName, candidatePatch, knownDevice, mergeHits, NetHit } from '../src/netDiscovery';
+import { parseDriverDiscover } from '../src/plugins/manifest';
+import { parseCatalog } from '../src/catalog';
 
 let failed = 0;
 function test(name: string, fn: () => void) {
@@ -84,6 +86,38 @@ test('known devices by IP or FluidNC hostname, never a USB device', () => {
   assert.equal(knownDevice(c, [usb, byName]), byName);
   assert.equal(knownDevice(c, [byIp]), byIp);
   assert.equal(knownDevice(mergeHits([ruida])[0], [byIp, byName]), undefined);
+});
+
+test('a driver plugin hit is its own candidate next to the built-in one', () => {
+  const drv: NetHit = { host: '192.168.178.120', port: 50200, kind: 'driver', reply: 'c6', driver: 'org.example.topwisdom' };
+  const c = mergeHits([ruida, drv, { ...drv }], { 'org.example.topwisdom': 'TopWisdom' });
+  assert.equal(c.length, 2);
+  const d = c.find((x) => x.driver)!;
+  assert.equal(candidateName(d), 'TopWisdom (192.168.178.120)');
+  const dev = newDevice(candidatePatch(d));
+  assert.deepEqual({ fw: dev.fw, driver: dev.driver, conn: dev.conn, port: dev.tcpPort }, { fw: 'plugin', driver: 'org.example.topwisdom', conn: 'tcp', port: 50200 });
+});
+
+test('discover section: ports from the transport, same rules as in Rust', () => {
+  const tr = { kinds: ['udp', 'serial'], port: 50200, localPort: 40200 };
+  assert.deepEqual(parseDriverDiscover({ transport: 'udp', send: '02 61', expect: ['C6'] }, tr), { transport: 'udp', port: 50200, localPort: 40200, send: '0261', expect: ['c6'] });
+  assert.deepEqual(parseDriverDiscover({ transport: 'tcp', port: 23, expectText: ['Grbl'] }, { kinds: ['tcp'] }), { transport: 'tcp', port: 23, send: '', expectText: ['Grbl'] });
+  const bad = (v: unknown, t = tr) => assert.throws(() => parseDriverDiscover(v, t));
+  bad({ transport: 'tcp', port: 23, expectText: ['x'] });
+  bad({ transport: 'udp', expect: ['c6'] });
+  bad({ transport: 'udp', send: '01' });
+  bad({ transport: 'udp', send: '01', expect: ['c6'], waitMs: 9000 });
+  bad({ transport: 'udp', send: '01', expect: ['c6'], extra: 1 });
+  bad({ transport: 'udp', send: '01'.repeat(65), expect: ['c6'] });
+  bad({ transport: 'udp', send: '01', expect: ['c6'] }, { kinds: ['udp'] } as typeof tr);
+});
+
+test('catalogue entries carry driver probes; broken ones are dropped', () => {
+  const entry = (drivers: unknown) => JSON.stringify({ format: 'kizamubeam-catalog', version: 1, generated: 'x', packs: [{ id: 'p', version: '1.0.0', name: { en: 'P' }, file: 'p.kzp', sha256: 'a'.repeat(64), size: 1, drivers }] });
+  const ok = { id: 'org.example.drv', name: { en: 'Example', de: 'Beispiel' }, discover: { transport: 'udp', port: 9000, send: '01', expect: ['02'] } };
+  const [p] = parseCatalog(entry([ok, { ...ok, id: 'bad', discover: { transport: 'udp', port: 9000 } }])).packs;
+  assert.deepEqual(p.drivers, [{ id: 'org.example.drv', name: { en: 'Example', de: 'Beispiel' }, discover: { transport: 'udp', port: 9000, send: '01', expect: ['02'] } }]);
+  assert.equal(parseCatalog(entry('x')).packs[0].drivers, undefined);
 });
 
 if (failed) {

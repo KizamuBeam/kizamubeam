@@ -203,6 +203,7 @@ const BACKEND_MESSAGES = [
   'Das eigene IPv4-Netz wurde nicht erkannt. Bitte einen IP-Bereich eingeben.',
   'Die Start-Adresse muss vor der End-Adresse liegen.',
   'Höchstens 64 Ports pro Suche.',
+  'Höchstens 32 Treiber pro Suche.',
 ];
 // i18n-keys-end
 

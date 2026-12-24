@@ -3,7 +3,8 @@
 //! The probes live in the link crate (link/src/discover.rs) so KizamuBeam Mobile can use them too;
 //! this module runs them in parallel, reports progress and hits as events and can be cancelled.
 
-use kizamubeam_link::discover::{self as disc, Hit, LocalNet};
+use kizamubeam_link::discover::{self as disc, DriverProbe, Hit, LocalNet};
+use kizamubeam_link::driver::manifest::{Discover, TransportKind};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -38,7 +39,19 @@ pub struct Options {
     http_port: u16,
     #[serde(default)]
     ruida: bool,
+    /// Discovery probes of driver plugins (installed or from the catalogue), ports already resolved by the app
+    #[serde(default)]
+    drivers: Vec<DriverIn>,
 }
+
+#[derive(Deserialize)]
+pub struct DriverIn {
+    id: String,
+    discover: Discover,
+}
+
+/// Most driver probes per scan
+const MAX_DRIVERS: usize = 32;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,6 +62,8 @@ pub struct Outcome {
     first: String,
     last: String,
     ruida_reply_port_busy: bool,
+    /// Drivers whose UDP reply port was taken (their controllers may be missing)
+    busy_drivers: Vec<String>,
     cancelled: bool,
 }
 
@@ -93,6 +108,7 @@ pub fn net_discover_cancel(state: State<'_, Discovery>) {
 enum Probe {
     Telnet(SocketAddr),
     Http(SocketAddr, String),
+    Driver(Ipv4Addr, usize),
 }
 
 #[tauri::command]
@@ -119,6 +135,16 @@ fn scan(app: &AppHandle, o: &Options, stop: &AtomicBool) -> Result<Outcome, Stri
     };
     let hosts = disc::ip_range(&first, &last, own.map(|n| n.ip))?;
     let ports = disc::parse_ports(&o.telnet_ports)?;
+    if o.drivers.len() > MAX_DRIVERS {
+        return Err(format!("Höchstens {MAX_DRIVERS} Treiber pro Suche."));
+    }
+    let drivers: Vec<DriverProbe> = o
+        .drivers
+        .iter()
+        .filter(|d| d.discover.validate(None).is_ok())
+        .map(|d| DriverProbe { id: d.id.clone(), discover: d.discover.clone() })
+        .collect();
+    let (udp_drivers, tcp_drivers): (Vec<usize>, Vec<usize>) = (0..drivers.len()).partition(|&i| drivers[i].discover.transport == TransportKind::Udp);
 
     let mut probes: Vec<Probe> = Vec::new();
     if auto && o.http_port > 0 {
@@ -133,8 +159,11 @@ fn scan(app: &AppHandle, o: &Options, stop: &AtomicBool) -> Result<Outcome, Stri
         if o.http_port > 0 {
             probes.push(Probe::Http(SocketAddr::new(IpAddr::V4(*h), o.http_port), h.to_string()));
         }
+        for &i in &tcp_drivers {
+            probes.push(Probe::Driver(*h, i));
+        }
     }
-    let total = probes.len() + usize::from(o.ruida);
+    let total = probes.len() + usize::from(o.ruida) + udp_drivers.len();
     let done = AtomicUsize::new(0);
     let hits: Mutex<Vec<Hit>> = Mutex::new(Vec::new());
     let last_emit = Mutex::new(Instant::now());
@@ -152,8 +181,24 @@ fn scan(app: &AppHandle, o: &Options, stop: &AtomicBool) -> Result<Outcome, Stri
     };
     let next = AtomicUsize::new(0);
     let mut ruida_busy = false;
+    let mut busy_drivers = Vec::new();
     std::thread::scope(|sc| {
-        let ruida = o.ruida.then(|| sc.spawn(|| disc::scan_ruida(&hosts, RUIDA_PORT, kizamubeam_link::ruida_link::REPLY_PORT, Duration::from_millis(1200), stop)));
+        // UDP scans one after the other: several of them may want the same reply port (Ruida drivers: 40200)
+        let udp = sc.spawn(|| {
+            let ruida = o.ruida.then(|| disc::scan_ruida(&hosts, RUIDA_PORT, kizamubeam_link::ruida_link::REPLY_PORT, Duration::from_millis(1200), stop));
+            if ruida.is_some() {
+                tick();
+            }
+            let drv: Vec<_> = udp_drivers
+                .iter()
+                .map(|&i| {
+                    let r = disc::scan_driver_udp(&hosts, &drivers[i], stop);
+                    tick();
+                    (i, r)
+                })
+                .collect();
+            (ruida, drv)
+        });
         for _ in 0..WORKERS.min(probes.len()) {
             sc.spawn(|| loop {
                 if stop.load(Ordering::Relaxed) {
@@ -164,6 +209,7 @@ fn scan(app: &AppHandle, o: &Options, stop: &AtomicBool) -> Result<Outcome, Stri
                 let hit = match p {
                     Probe::Telnet(a) => disc::probe_telnet(*a, CONNECT).map(|r| Hit::telnet(a.ip().to_string(), a.port(), r)),
                     Probe::Http(a, host) => crate::fluid::probe(*a, host).map(|r| Hit { kind: "http", ..Hit::telnet(host.clone(), a.port(), r) }),
+                    Probe::Driver(ip, d) => disc::probe_driver_tcp(*ip, &drivers[*d], CONNECT),
                 };
                 if let Some(h) = hit {
                     found(h);
@@ -171,21 +217,31 @@ fn scan(app: &AppHandle, o: &Options, stop: &AtomicBool) -> Result<Outcome, Stri
                 tick();
             });
         }
-        if let Some(r) = ruida {
-            match r.join() {
-                Ok(Ok(rs)) => {
+        if let Ok((ruida, drv)) = udp.join() {
+            match ruida {
+                Some(Ok(rs)) => {
                     ruida_busy = rs.reply_port_busy;
                     rs.hits.into_iter().for_each(&found);
                 }
-                Ok(Err(e)) => eprintln!("Ruida-Suche: {e}"),
-                Err(_) => {}
+                Some(Err(e)) => eprintln!("Ruida-Suche: {e}"),
+                None => {}
             }
-            tick();
+            for (i, r) in drv {
+                match r {
+                    Ok((hs, busy)) => {
+                        if busy {
+                            busy_drivers.push(drivers[i].id.clone());
+                        }
+                        hs.into_iter().for_each(&found);
+                    }
+                    Err(e) => eprintln!("Treiber-Suche {}: {e}", drivers[i].id),
+                }
+            }
         }
     });
     let mut hits = hits.into_inner().unwrap();
     // fluidnc.local and the same controller under its IP: keep the IP
     let ips: Vec<String> = hits.iter().filter(|h| h.kind == "http" && h.host != "fluidnc.local").map(|h| h.reply.clone()).collect();
     hits.retain(|h| !(h.host == "fluidnc.local" && ips.contains(&h.reply)));
-    Ok(Outcome { hits, hosts: hosts.len(), first, last, ruida_reply_port_busy: ruida_busy, cancelled: stop.load(Ordering::Relaxed) })
+    Ok(Outcome { hits, hosts: hosts.len(), first, last, ruida_reply_port_busy: ruida_busy, busy_drivers, cancelled: stop.load(Ordering::Relaxed) })
 }

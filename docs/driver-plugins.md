@@ -240,7 +240,37 @@ A driver plugin has no `params`, host functions or `network`.
   labels from `texts`). The device dialog shows them; the driver gets the values in `device.settings`.
 - `experimental`: `true` for a driver not yet tested on real hardware. The laser then stays locked until the
   per-device unlock even when the driver comes from the signed catalog, and the device dialog says why.
+- `discover`: an optional detection probe for *Find lasers on the network* (see below).
 - Unknown fields are refused, so a typo doesn't silently change behaviour.
+
+### `discover`: found by the network search
+
+```json
+"discover": { "transport": "udp", "send": "0261d4890df7", "expect": ["c6", "d4090df7"], "waitMs": 600 }
+```
+
+The network search sends `send` to every address it scans and lists each address whose reply matches. It never
+runs plugin code: the probe is data, checked by the host (`Discover` in `driver/manifest.rs`, `parseDriverDiscover`
+in `src/plugins/manifest.ts`, same rules).
+
+- `transport`: `udp` or `tcp`, and one of `transport.kinds`.
+- `port`: the controller's port; defaults to `transport.port`. `localPort` (UDP only) defaults to
+  `transport.localPort`: all addresses are asked from one socket on that port, as the built-in Ruida search does.
+  When another program holds it, the search takes any port and warns that the driver's controllers may be missed.
+- `send`: hex, at most 64 bytes. UDP needs at least one byte; with TCP it may be empty, to wait for a greeting.
+- `expect`: up to 8 hex prefixes (1 … 32 bytes) the reply may start with; `expectText`: up to 8 texts
+  (1 … 64 printable ASCII characters) it may contain, any case. At least one of them is required.
+- `waitMs`: 50 … 2000 ms (default 400), how long to wait for replies: for UDP after the last address was asked,
+  for TCP per address.
+- Ask only. The probe must not change anything on the controller: no settings, no motion, no laser. The catalogue
+  review checks this.
+
+The search also asks the catalogue for driver plugins with a probe that aren't installed (the catalogue copies
+`discover` into each entry's `drivers`); a controller found that way is offered with *Install driver …*. A hit
+becomes a device with firmware `plugin`, the driver and `tcpPort` = the probe port. Up to 32 drivers take part in
+one search. `discover` came after the first driver release: an older app refuses the field, so a driver that uses
+it needs `minApp` of the release that added it. The reference Ruida driver (`plugins/ruida-driver`) has an example;
+the Rust test `reference_ruida_driver_asks_for_the_card_id` checks its bytes.
 
 ## Safety
 
