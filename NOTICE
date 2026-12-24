@@ -44,6 +44,12 @@ starting settings of EtchRay's crates/er-doc/src/effects.rs (Walter Senekal,
 GPL-3.0-or-later, https://github.com/waltersenekal/EtchRay), written anew in
 TypeScript on KizamuBeam's own geometry.
 
+Finding lasers on the network (src-tauri/link/src/discover.rs) takes the real
+netmask of the local interface, port lists and recognising firmware only from
+real replies from EtchRay's crates/etchray/src/device_wizard.rs and
+crates/er-grbl/src/probe.rs (Walter Senekal, GPL-3.0-or-later,
+https://github.com/waltersenekal/EtchRay), written anew for KizamuBeam.
+
 Reading LightBurn device files (src/lbdev.ts) follows BurnCraft's
 crates/bc-io/src/lbdev.rs and lbzip.rs (GPL-3.0-or-later,
 https://github.com/DnG-Crafts/BurnCraft).

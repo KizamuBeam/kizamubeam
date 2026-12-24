@@ -79,12 +79,6 @@ export interface FluidConfig {
   file: string;
 }
 
-/** Steuerung mit FluidNC, gefunden bei der Suche im Netzwerk */
-export interface FoundController {
-  host: string;
-  info: string;
-}
-
 export interface PortInfo {
   name: string;
   description: string;
@@ -816,12 +810,6 @@ class Machine {
     }
   }
 
-  /** FluidNC-Steuerungen im lokalen Netz suchen (fluidnc.local und das eigene /24-Netz) */
-  async discover(httpPort = 80): Promise<FoundController[]> {
-    if (!isTauri()) return [];
-    const { invoke } = await import('@tauri-apps/api/core');
-    return invoke<FoundController[]>('fluid_discover', { port: httpPort });
-  }
 
   /** Echtzeitbefehl: ? Status, ! Halt, ~ Weiter, 0x18 Reset, 0x85 Jog abbrechen, 0x90 … Overrides */
   async realtime(byte: number) {

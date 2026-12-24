@@ -156,6 +156,10 @@ const BACKEND_PATTERNS: [RegExp, string, string?][] = [
   [/^USB (\S+): (.*)\. Unter Linux fehlt oft die Berechtigung: eine udev-Regel für das Gerät anlegen \(siehe Handbuch, Treiber-Plugins\)\.$/s,
     'USB {device}: {error}. Unter Linux fehlt oft die Berechtigung: eine udev-Regel für das Gerät anlegen (siehe Handbuch, Treiber-Plugins).'],
   [/^USB (\S+): (.*)\. Läuft noch ein anderes Programm, das das Gerät benutzt\?$/s, 'USB {device}: {error}. Läuft noch ein anderes Programm, das das Gerät benutzt?'],
+  [/^„(.*)“ ist keine IPv4-Adresse\.$/, '„{ip}“ ist keine IPv4-Adresse.'],
+  [/^Der Bereich hat (\d+) Adressen, höchstens (\d+) sind erlaubt\.$/, 'Der Bereich hat {count} Adressen, höchstens {max} sind erlaubt.'],
+  [/^„(.*)“ ist kein gültiger Portbereich \(höchstens 256 Ports\)\.$/, '„{ports}“ ist kein gültiger Portbereich (höchstens 256 Ports).'],
+  [/^„(.*)“ ist kein gültiger Port \(1–65535\)\.$/, '„{port}“ ist kein gültiger Port (1–65535).'],
   [/^Host und dieser Rechner verwenden verschiedene Protokollversionen \((\d+) statt (\d+)\)\. Bitte beide KizamuBeam auf dieselbe Version bringen\.$/,
     'Host und dieser Rechner verwenden verschiedene Protokollversionen ({theirs} statt {ours}). Bitte beide KizamuBeam auf dieselbe Version bringen.'],
 ];
@@ -195,6 +199,10 @@ const BACKEND_MESSAGES = [
   'Kein passendes USB-Gerät gefunden. Ist der Laser eingeschaltet und angeschlossen?',
   'Steuerung antwortet nicht wie erwartet',
   'Steuerung wird nicht bereit',
+  'Es läuft schon eine Suche.',
+  'Das eigene IPv4-Netz wurde nicht erkannt. Bitte einen IP-Bereich eingeben.',
+  'Die Start-Adresse muss vor der End-Adresse liegen.',
+  'Höchstens 64 Ports pro Suche.',
 ];
 // i18n-keys-end
 

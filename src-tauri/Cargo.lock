@@ -1973,6 +1973,7 @@ dependencies = [
 name = "kizamubeam-link"
 version = "2.9.38"
 dependencies = [
+ "if-addrs",
  "kizamubeam-core",
  "nusb",
  "serde",

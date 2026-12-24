@@ -41,7 +41,23 @@ Controller mit WLAN oder Ethernet, etwa FluidNC oder Ruida DSP, erreichst du üb
 - **WebSocket** auf Port 81 (FluidNC; antwortet 81 nicht, wird Port 80 versucht) oder
 - **UDP** auf Port 50200 (Ruida DSP; Tastenport 50207). Die Steuerung antwortet an Port 40200 deines Computers; schließe daher andere Lasersoftware wie LightBurn oder RDWorks, bevor du verbindest.
 
-Gib die Adresse des Controllers ein, zum Beispiel `192.168.1.50` oder `fluidnc.local`. **Suchen …** neben dem Adressfeld findet FluidNC-Controller in deinem Netzwerk.
+Gib die Adresse des Controllers ein, zum Beispiel `192.168.1.50` oder `fluidnc.local`, oder lass KizamuBeam sie mit **Suchen …** neben dem Adressfeld finden.
+
+### Laser im Netzwerk suchen
+
+**Laser → Gerät → Geräte … → Laser im Netzwerk suchen …** (auch **Im Netzwerk suchen …** im ersten Schritt des Assistenten „Laser einrichten“ und **Suchen …** neben der Adresse in den Geräteeinstellungen) sucht Controller in deinem lokalen Netzwerk:
+
+- **GRBL, grblHAL und FluidNC über Telnet** (standardmäßig Port 23; weitere Ports kannst du eintragen, etwa `23, 8080-8082`),
+- die **Weboberfläche von FluidNC** (Port 80, auch unter `fluidnc.local`),
+- **Ruida**-Controller über UDP-Port 50200.
+
+Standardmäßig wird das ganze Netz deines Rechners durchsucht, mit seiner echten Netzmaske (bis 1022 Adressen; in einem größeren Netz zuerst nur dein eigenes /24-Netz). Mit **IP-Bereich** suchst du andere Adressen ab (bis 4096). Aufgeführt werden nur Controller, die wirklich antworten, mit Firmware, Version und, wenn der Controller ihn meldet, dem Arbeitsbereich (GRBL `$130`/`$131`, Bettgröße bei Ruida). Die Suche fragt nur nach Status und Version: Sie bewegt nie den Kopf und schaltet den Laser nicht ein, und ein Controller, der gerade einen Job abarbeitet, wird nur nach seinem Status gefragt.
+
+**Als Gerät anlegen** legt ein Gerät mit Steuerung, Adresse, Ports und Arbeitsbereich an; für eine Adresse, die schon eingerichtet ist, gibt es **Bearbeiten** bzw. **Auswählen**. In den Geräteeinstellungen übernimmt **Übernehmen** Adresse, Ports und Steuerung in das gerade bearbeitete Gerät.
+
+:::note
+macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk. Ruida-Controller antworten an Port 40200 deines Rechners; belegt eine andere Lasersoftware oder eine offene Ruida-Verbindung diesen Port, sagt der Dialog das, und Ruida-Controller fehlen womöglich.
+:::
 
 :::tip Wackeliges WLAN
 Bei FluidNC kannst du einen Job auf die SD-Karte oder den Flash-Speicher des Controllers laden und dort starten (**Laser → FluidNC**). Bei Ruida legt **In Steuerung speichern …** einen benannten `.rd`-Job im internen Speicher des Controllers ab. Ein Netzwerkabbruch stoppt den Job dann nicht mehr.

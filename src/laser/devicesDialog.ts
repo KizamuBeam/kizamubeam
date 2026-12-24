@@ -10,6 +10,8 @@ import { presetList } from '../packs';
 import { presetPicker } from '../packsDialog';
 import { t, tn } from '../i18n';
 import { openDeviceDialog } from './deviceDialog';
+import { openNetDiscovery } from './netDiscoveryDialog';
+import { candidateName, candidatePatch } from '../netDiscovery';
 import { device, deviceChanged, deviceEditBlocked, selectDevice, store } from './state';
 
 // ---------- Geräteliste ----------
@@ -96,6 +98,24 @@ export function openDevicesDialog(ed: Editor) {
     h('h3', {}, t('Geräte')),
     list,
     h('div', { class: 'conn-row' }, h('label', {}, t('Neues Gerät aus Vorlage')), presetSel, h('button', { class: 'btn primary', onclick: add }, t('Hinzufügen'))),
+    h('div', { class: 'conn-row' },
+      h('label', {}, t('Im Netzwerk')),
+      h('button', {
+        class: 'btn', title: t('GRBL-, grblHAL-, FluidNC- und Ruida-Steuerungen im lokalen Netzwerk suchen und als Gerät anlegen'),
+        onclick: () => openNetDiscovery({
+          pickLabel: (_c, known) => (known ? t('Bearbeiten') : t('Als Gerät anlegen')),
+          onPick: (c, known) => {
+            if (known) return openDeviceDialog(ed, known, fill);
+            if (deviceEditBlocked()) return;
+            const d = newDevice({ ...candidatePatch(c), name: candidateName(c) });
+            store.devices.push(d);
+            deviceChanged();
+            fill();
+            openDeviceDialog(ed, d, fill);
+          },
+        }),
+      }, t('Laser im Netzwerk suchen …')),
+    ),
     h('div', { class: 'conn-row' },
       h('label', {}, t('Aus LightBurn')),
       h('button', { class: 'btn', title: t('Gerätedatei aus LightBurn (.lbdev oder .lbzip) importieren, wie sie Hersteller anbieten'), onclick: importLightBurn }, t('Gerätedatei importieren …')),

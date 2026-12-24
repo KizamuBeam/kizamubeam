@@ -201,13 +201,6 @@ pub async fn fluid_upload(
     Ok(size)
 }
 
-#[derive(Serialize)]
-pub struct Found {
-    host: String,
-    /// Antwort auf [ESP800], wird in der Oberfläche ausgewertet (fluidnc.ts parseEsp800)
-    info: String,
-}
-
 /// Eigene IPv4-Adresse im lokalen Netz (ohne Pakete zu senden: UDP „verbinden“ legt nur die Route fest)
 pub(crate) fn local_ipv4() -> Option<Ipv4Addr> {
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
@@ -219,53 +212,10 @@ pub(crate) fn local_ipv4() -> Option<Ipv4Addr> {
 }
 
 /// Fragt die Weboberfläche nach [ESP800]; liefert die Antwort, wenn sie von FluidNC kommt
-fn probe(addr: SocketAddr, host: &str) -> Option<String> {
+pub(crate) fn probe(addr: SocketAddr, host: &str) -> Option<String> {
     TcpStream::connect_timeout(&addr, Duration::from_millis(400)).ok()?;
     let r = request(addr, host, "GET", "/command?plain=%5BESP800%5D", None, &[], Duration::from_millis(2500), &mut |_, _| {}).ok()?;
     (r.status == 200 && r.body.contains("FluidNC")).then(|| r.body.chars().take(1000).collect())
-}
-
-/// Steuerungen mit FluidNC im lokalen Netz: fluidnc.local und alle Adressen des eigenen /24-Netzes
-#[tauri::command]
-pub async fn fluid_discover(port: u16) -> Vec<Found> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut cands: Vec<(SocketAddr, String)> = Vec::new();
-        if let Some(a) = ("fluidnc.local", port).to_socket_addrs().ok().and_then(|mut i| i.next()) {
-            cands.push((a, "fluidnc.local".into()));
-        }
-        if let Some(ip) = local_ipv4() {
-            let [a, b, c, _] = ip.octets();
-            for d in 1..=254u8 {
-                let other = Ipv4Addr::new(a, b, c, d);
-                if other != ip {
-                    cands.push((SocketAddr::new(IpAddr::V4(other), port), other.to_string()));
-                }
-            }
-        }
-        let mut found: Vec<Found> = Vec::new();
-        // Je 64 Adressen gleichzeitig
-        for chunk in cands.chunks(64) {
-            let hits: Vec<Found> = std::thread::scope(|sc| {
-                let hs: Vec<_> = chunk.iter().map(|(a, h)| sc.spawn(move || probe(*a, h).map(|info| Found { host: h.clone(), info }))).collect();
-                hs.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
-            });
-            found.extend(hits);
-        }
-        // fluidnc.local und dieselbe Steuerung unter ihrer IP: nur einmal zeigen
-        let mut seen = Vec::new();
-        found.retain(|f| {
-            let key = f.info.clone();
-            if seen.contains(&key) {
-                false
-            } else {
-                seen.push(key);
-                true
-            }
-        });
-        found
-    })
-    .await
-    .unwrap_or_default()
 }
 
 #[cfg(test)]

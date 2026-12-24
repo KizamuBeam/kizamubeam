@@ -2,6 +2,7 @@
 //! (`ruida_link`), driver plugins (`driver`, issue #616) and USB serial ports (`serial_transport`). Shared by the desktop app and KizamuBeam Mobile;
 //! the Tauri commands that drive it live in the app (src-tauri/src/machine.rs).
 
+pub mod discover;
 pub mod driver;
 pub mod keep_awake;
 pub mod ruida_link;
