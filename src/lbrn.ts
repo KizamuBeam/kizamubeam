@@ -662,6 +662,7 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
         };
         const file = (n.attrs.File ?? '').split(/[\\/]/).pop() || undefined;
         // Bildzeile 0 liegt bei LightBurn lokal unten (y = -H/2); geprüft an echten Dateien gegen das Vorschaubild
+        // Kein TM wie beim Text: Bei MirrorX/MirrorY speichert LightBurn die Pixel selbst schon entsprechend gespiegelt
         return {
           id: newId(),
           m: mul(P, mul(X, C)),

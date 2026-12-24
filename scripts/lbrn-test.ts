@@ -356,6 +356,18 @@ await test('Bild: Asset, Pixelmaße, Lage, Anpassungen, aufrecht', async () => {
   near(bottom.y - top.y, 40);
 });
 
+await test('Bild mit MirrorX/MirrorY: Das erste gespeicherte Pixel liegt am nächsten zum Nullpunkt der Maschine', async () => {
+  // LightBurn speichert die Pixel entlang der Achsen der Datei; das Bild braucht deshalb keine Korrektur wie der Text
+  for (const [mx, my, x, y] of [['False', 'False', 85, 330], ['True', 'True', 515, 70], ['True', 'False', 515, 330], ['False', 'True', 85, 70]] as const) {
+    const { objs } = await convertLbrn(
+      `<LightBurnProject MirrorX="${mx}" MirrorY="${my}"><CutSetting_Img type="Image"><index Value="0"/></CutSetting_Img><Shape Type="Bitmap" CutIndex="0" W="30" H="20" Data="${PNG}"><XForm>1 0 0 1 100 80</XForm></Shape></LightBurnProject>`,
+      { bedH: 400, bedW: 600, assetId: async () => 'x' },
+    );
+    const first = apply(objs[0].m, 0, 0);
+    near(first.x, x), near(first.y, y);
+  }
+});
+
 await test('Bild ohne Spiegelfunktion: Matrix spiegelt', async () => {
   const { objs } = await conv();
   const im = objs.find((o) => o.shape.kind === 'image')!;
