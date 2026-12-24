@@ -14,20 +14,26 @@ export type LangPref = Lang | 'system';
 
 type Dict = Record<string, string>;
 
-/** All language files in src/locales. Vite inlines them at build time; the esbuild test runners
- *  have no import.meta.glob, so they only know German and English. */
-function localeFiles(): Record<string, Dict> {
+/** Loaders for all language files in src/locales. Vite turns each into its own chunk, so only the active
+ *  language is downloaded (loadLanguage, called by main.ts before the app starts); the esbuild test
+ *  runners have no import.meta.glob, so they only know German and English. */
+function localeLoaders(): Record<string, () => Promise<Dict>> {
   try {
-    return import.meta.glob<Dict>('./locales/*.json', { eager: true, import: 'default' });
+    return import.meta.glob<Dict>('./locales/*.json', { import: 'default' });
   } catch {
     return {};
   }
 }
 
+const LOADERS: Record<Lang, () => Promise<Dict>> = {};
+/** Known languages; null until loaded ('de' is the source language and needs no file). */
 const DICTS: Record<Lang, Dict | null> = { de: null, en };
-for (const [file, dict] of Object.entries(localeFiles())) {
+for (const [file, load] of Object.entries(localeLoaders())) {
   const code = /([^/]+)\.json$/.exec(file)?.[1];
-  if (code && code !== 'de') DICTS[code] = dict;
+  if (code && code !== 'de' && code !== 'en') {
+    DICTS[code] = null;
+    LOADERS[code] = load;
+  }
 }
 
 /** Name of a language in itself, e.g. "Italiano" */
@@ -86,6 +92,17 @@ export const lang: Lang = pref === 'system' ? systemLang() : pref;
 if (typeof document !== 'undefined') document.documentElement.lang = lang;
 
 export const langPref = () => pref;
+
+/** Loads the active language's file. Until it resolves, t() falls back to English. */
+export async function loadLanguage(): Promise<void> {
+  const load = LOADERS[lang];
+  if (!load || DICTS[lang]) return;
+  try {
+    DICTS[lang] = await load();
+  } catch {
+    /* chunk missing: stay with English */
+  }
+}
 
 /** Speichert die Sprachwahl. Gibt true zurück, wenn sich die angezeigte Sprache ändert. */
 export function setLangPref(p: LangPref): boolean {

@@ -18,7 +18,8 @@ for (const [language, label] of Object.entries(labels)) {
   globalThis.localStorage = { getItem: key => key === 'kizamubeam.lang' ? language : null };
   const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false }, appType: 'custom' });
   try {
-    const { lang, t, LANGUAGES } = await server.ssrLoadModule('/src/i18n.ts');
+    const { lang, t, LANGUAGES, loadLanguage } = await server.ssrLoadModule('/src/i18n.ts');
+    await loadLanguage();
     const { electricityTariffField } = await server.ssrLoadModule('/src/energyUi.ts');
     assert.equal(lang, language);
     assert.equal(LANGUAGES.length, Object.keys(labels).length);
