@@ -32,6 +32,10 @@ Offline-Regressionen: `npm run test:camera`. Tests öffnen keine Hardware.
 ## Oberfläche und Arbeitsfläche
 
 - **Schriftgrößen der Oberfläche** (Bearbeiten → Einstellungen → Darstellung): Bedienelemente und Menüs, Hinweise und Zusatztexte, technische Werte und Ausgaben sowie Beschriftungen im Arbeitsbereich unabhängig auf 80 %, 100 %, 125 % oder 150 % stellen. Eine lokale Vorschau zeigt die Auswahl; OK übernimmt sie, Abbrechen verwirft sie. 100 % stellt die ursprünglichen Größen einer Gruppe wieder her; Dokumente und Exporte bleiben unverändert.
+- **Arbeitsbereiche** (Menüleiste oben rechts oder Fenster → Arbeitsbereich): *Einstieg*, *Deko*, *Technik* und *Alles* legen fest, welche mitgelieferten Funktionen Menüs, Leisten und Werkzeugkasten zeigen; jeder Arbeitsbereich merkt sich außerdem Fenster, Leisten und Werkzeugkasten. Eigene Arbeitsbereiche lassen sich speichern, zurücksetzen, umbenennen, duplizieren, als `.kzw` exportieren und in Erweiterungspaketen weitergeben. Ausgeblendetes bleibt über die Befehlssuche erreichbar, Dateien damit öffnen und lasern weiter, und selbst installierte Plugins werden nie ausgeblendet. Neue Nutzer wählen beim ersten Start einen Arbeitsbereich, bestehende bleiben bei *Alles*.
+- **Befehlssuche** (Hilfe → Befehl suchen …, Ctrl+Shift+P): findet Menübefehle, Leistenaktionen, Werkzeuge im Werkzeugkasten und Einstellungen, auch ausgeblendete, und kann eine ausgeblendete Funktion dauerhaft einblenden.
+- **Lernpfad „Erste Gravur“** (Hilfe): eine kleine Karte hakt Verbinden, Zeichnen, Layer-Einstellungen, Vorschau, Rahmen und Start ab, sobald sie erledigt sind, mit Link zur passenden Handbuchseite.
+- **Einfache Dialoge**: im Arbeitsbereich Einstieg (oder Bearbeiten → Einstellungen → Darstellung) klappen die Layer-Einstellungen seltene Optionen unter „Erweitert“ zu; ein Punkt zeigt, wenn dort etwas benutzt wird.
 
 ### Erweiterte Vektorbearbeitung
 

@@ -52,6 +52,9 @@ import { stackingActions } from '../editorContext';
 import { t } from '../i18n';
 import { type KeyCommand, OUTSIDE_DIALOGS, beginShapeBuilder, menuCommands, shortcutCommands, setShortcutCommands } from './commands';
 import { showHelp } from './help';
+import { openCommandSearch } from '../commandSearch';
+import { openWorkspaceDialog } from '../workspaces/ui';
+import { showLearnPath } from '../learnPath';
 import { openAdjustDialog, openTraceDialog } from './imageDialogs';
 import { BOOL_BASE_HINT, REL_ICONS, openBooleanDialog, openCornerDialog, openOffsetDialog } from './pathDialogs';
 import { applyTheme, isDark, themeListeners } from './theme';
@@ -229,6 +232,9 @@ export function buildBars(ed: Editor) {
     { id: 'preferences', cat: F, icon: 'settings', label: t('Einstellungen …'), run: () => void openSettings() },
     { id: 'fonts', cat: F, icon: 'fonts', short: t('Schriften'), label: t('Schriften: Google Fonts laden, eigene Schriften und Favoriten verwalten'), run: () => openFontManager(ed) },
     { id: 'apps', cat: W, icon: 'apps', label: t('Werkzeugkasten: alle Generatoren und Werkzeuge mit Suche'), run: () => toggleWindow('apps'), on: () => !isHidden('apps') },
+    { id: 'cmdsearch', cat: t('Hilfe'), icon: 'search', label: t('Befehl suchen: alle Funktionen, auch ausgeblendete'), run: () => openCommandSearch() },
+    { id: 'workspaces', cat: V, icon: 'workspace', label: t('Arbeitsbereiche verwalten'), run: () => openWorkspaceDialog() },
+    { id: 'learnpath', cat: t('Hilfe'), icon: 'learn', label: t('Lernpfad „Erste Gravur“'), run: () => showLearnPath() },
     // Knopfgruppen: ein Knopf für die zuletzt benutzte Aktion, der Pfeil daneben zeigt die übrigen
     { id: 'grp:select', cat: W, label: t('Auswählen (Gruppe)'), items: ['tool:select', 'tool:lasso'], run: () => {} },
     { id: 'grp:draw', cat: W, label: t('Zeichnen (Gruppe)'), items: ['tool:line', 'tool:pencil', 'tool:curvature', 'tool:arc'], run: () => {} },

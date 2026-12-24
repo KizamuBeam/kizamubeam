@@ -11,10 +11,12 @@ import { machine } from '../machine';
 import { previewSplitter } from '../previewLayout';
 import { type JobSource, makeJob, nothingToDo, runBlocker, saveGCode, startJobAt } from './job';
 import { device } from './state';
+import { learnEvent } from '../learnEvents';
 
 // ---------- Vorschau ----------
 
 export async function openPreview(ed: Editor, src?: JobSource) {
+  learnEvent('preview');
   const job = await makeJob(ed, true, src);
   if (nothingToDo(job)) return;
   const est = estimate(job.moves, device);

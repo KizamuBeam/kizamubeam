@@ -582,6 +582,52 @@ async fn print_open_pdf(name: String, base64: String) -> Result<String, String> 
     Ok(path.display().to_string())
 }
 
+/// Help links (learning path, dialogs): opens a page of the user manual in the system browser. Only manual pages:
+/// the URL is built here from a language code and a page path of lowercase letters, digits, '-' and '/'.
+#[tauri::command]
+fn open_manual(lang: String, page: String) -> Result<(), String> {
+    let url = manual_url(&lang, &page).ok_or("Ungültige Handbuchseite")?;
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn manual_url(lang: &str, page: &str) -> Option<String> {
+    let page_ok = page.len() <= 80
+        && !page.contains("//")
+        && !page.starts_with('/')
+        && page.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '/');
+    let prefix = match lang {
+        "de" | "it" | "zh-Hans" => format!("{lang}/"),
+        _ => String::new(),
+    };
+    page_ok.then(|| format!("https://kizamubeam.github.io/kizamubeam/docs/{prefix}{page}"))
+}
+
+#[cfg(test)]
+mod manual_url_tests {
+    use super::manual_url;
+
+    #[test]
+    fn builds_only_manual_pages() {
+        assert_eq!(manual_url("de", "getting-started/first-project").as_deref(), Some("https://kizamubeam.github.io/kizamubeam/docs/de/getting-started/first-project"));
+        assert_eq!(manual_url("en", "features/layers").as_deref(), Some("https://kizamubeam.github.io/kizamubeam/docs/features/layers"));
+        assert!(manual_url("de", "../x").is_none());
+        assert!(manual_url("de", "a?b=c").is_none());
+        assert!(manual_url("de", "//evil.example").is_none());
+        assert!(manual_url("de", "https:x").is_none());
+    }
+}
+
 #[derive(serde::Deserialize)]
 struct ExportFileEntry {
     name: String,
@@ -715,6 +761,7 @@ pub fn run() {
             netcam::netcam_close,
             save_text_file,
             write_text_file,
+            open_manual,
             open_text_file,
             project_list_dir,
             project_read_file,

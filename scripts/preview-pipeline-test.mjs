@@ -106,7 +106,7 @@ const mocks = { h, setIcon() {}, t: (s) => s, dec: (s) => s, locale: 'en', loadD
   rotaryOn: () => false, formatDuration: String, energyDraft: () => ({}), estimateEnergy: () => ({}),
   electricityTariffText: () => '', parseEnergyNumber: () => null, energyPreview: () => h('section'),
   machine: { connected: false, status: {}, fire: { locked: false }, on: () => () => {}, send: deny('machine.send'), connect: deny('machine.connect') },
-  native: new Proxy({}, { get: (_, name) => deny(`native.${String(name)}`) }), saveText: deny('saveText') };
+  native: new Proxy({}, { get: (_, name) => deny(`native.${String(name)}`) }), saveText: deny('saveText'), learnEvent() {} };
 globalThis.__previewMocks = mocks;
 // openPreview lives in src/laser/preview.ts; it and the laser modules it uses (job, state) load for real,
 // every other import is replaced by the mocks above (an unmocked call throws).

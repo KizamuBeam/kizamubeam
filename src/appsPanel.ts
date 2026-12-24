@@ -29,6 +29,7 @@ import { openPluginTool, toolNeeds } from './plugins/toolDialog';
 import { openAnalyzer } from './plugins/analyzeDialog';
 import { openGenerator } from './generators/run';
 import { version as APP_VERSION } from '../package.json';
+import { isVisible, onWorkspaceChange } from './workspaces';
 
 const KEY = 'kizamubeam.apps';
 const svgUrl = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -55,6 +56,8 @@ interface Tile {
   fromPack?: boolean;
   /** Plugin-Generator oder Plugin-Werkzeug (bekommt dezentes Plugin-Abzeichen) */
   isPlugin?: boolean;
+  /** Comes with the app (core plugin): filtered by the workspace like the built-in tools */
+  core?: boolean;
   /** Suchtext für Plugins und Vorlagen (gefaltet); Kern-Werkzeuge sucht apps.ts */
   text: string;
   /** false: ging gerade nicht (z. B. Auswahl fehlt), zählt nicht als benutzt */
@@ -106,6 +109,10 @@ function hint(ed: Editor, msg: string) {
   ed.emit('tool');
 }
 
+/** All tiles of the toolbox, with plugins and templates (command search); empty before the window is built */
+let toolboxTiles: () => readonly Tile[] = () => [];
+export const toolboxEntries = (): readonly Pick<Tile, 'key' | 'name' | 'desc' | 'group' | 'fromPack' | 'core' | 'run'>[] => toolboxTiles();
+
 /** Suchfeld des Fensters (für openAppsPanel) */
 let searchBox: HTMLInputElement | null = null;
 
@@ -154,7 +161,7 @@ export function buildAppsPanel(ed: Editor) {
         const gInfo = groupById.get(group);
         return {
           key: g.id, group, name: g.name, desc: g.desc ? `${g.desc} (${g.pack.name})` : g.pack.name, icon: g.icon, png: g.manifest.iconImage,
-          isNew: false, fromPack: true, isPlugin: true,
+          isNew: false, fromPack: true, isPlugin: true, ...(g.core ? { core: true } : {}),
           text: fold(`${g.name} ${g.desc} ${g.keys} ${g.pack.name} ${gInfo?.label ?? ''} ${gInfo?.chip ?? ''}`),
           run: () => openGenerator(ed, g),
         };
@@ -197,6 +204,9 @@ export function buildAppsPanel(ed: Editor) {
     return [...tools, ...packTiles];
   };
   let all: Tile[] = buildPackState();
+  toolboxTiles = () => all;
+  /** Workspace filter: plugins the user installed always show, the app's own tools and core generators follow the workspace */
+  const shown = (x: Tile) => (x.fromPack && !x.core) || isVisible(x.key);
 
   const search = h('input', { type: 'search', class: 'apps-search', placeholder: t('Werkzeuge suchen …'), 'aria-label': t('Werkzeuge suchen') }) as HTMLInputElement;
   searchBox = search;
@@ -254,9 +264,10 @@ export function buildAppsPanel(ed: Editor) {
     const pluginBadge = tile.isPlugin ? h('span', { class: 'app-plugin', icon: 'packs', 'aria-hidden': 'true' }) : null;
     const badges = [isNew ? h('span', { class: 'app-new' }, t('NEU')) : null, fav ? h('span', { class: 'app-fav', icon: 'star' }) : null];
     const rows = st.view === 'list';
+    const hidden = !shown(tile);
     return h('button', {
-      class: 'app-tile', 'data-g': tile.group, 'data-key': tile.key,
-      title: `${tile.name}\n${tile.desc}\n${fav ? t('Rechtsklick: aus den Favoriten entfernen') : t('Rechtsklick: zu den Favoriten')}`,
+      class: `app-tile${hidden ? ' app-hidden' : ''}`, 'data-g': tile.group, 'data-key': tile.key,
+      title: `${tile.name}\n${tile.desc}\n${hidden ? `${t('Im aktuellen Arbeitsbereich ausgeblendet')}\n` : ''}${fav ? t('Rechtsklick: aus den Favoriten entfernen') : t('Rechtsklick: zu den Favoriten')}`,
       onclick: () => use(tile),
       oncontextmenu: (e: MouseEvent) => {
         e.preventDefault();
@@ -293,7 +304,8 @@ export function buildAppsPanel(ed: Editor) {
           render();
         },
       }, label);
-    chips.replaceChildren(chip('', t('Alle|Werkzeugkasten')), ...groups.map((g) => chip(g.id, g.chip)));
+    const used = new Set(all.filter(shown).map((x) => x.group));
+    chips.replaceChildren(chip('', t('Alle|Werkzeugkasten')), ...groups.filter((g) => g.id === cur || used.has(g.id) || (g.id === 'pack' && all.some((x) => x.fromPack && shown(x)))).map((g) => chip(g.id, g.chip)));
   };
 
   const section = (id: Section, label: string, icon: string, items: Tile[], collapsible = true) => {
@@ -316,18 +328,20 @@ export function buildAppsPanel(ed: Editor) {
     return h('section', { class: 'apps-sec' }, head, closed ? null : h('div', { class: 'apps-grid' }, ...items.map(tileEl)));
   };
 
-  const filtered = () => {
+  const filtered = (withHidden = false) => {
     const f = activeFilter();
-    if (!f) return all;
-    if (f === 'pack') return all.filter((x) => x.fromPack);
-    return all.filter((x) => x.group === f);
+    const pool = withHidden ? all : all.filter(shown);
+    if (!f) return pool;
+    if (f === 'pack') return pool.filter((x) => x.fromPack);
+    return pool.filter((x) => x.group === f);
   };
   const byKey = (keys: string[]) => keys.map((k) => all.find((x) => x.key === k)).filter((x): x is Tile => !!x);
 
   /** Suche: Werkzeuge über apps.ts (beide Sprachen, Schlagwörter), Plugins, Vorlagen und „Verwalten“ über ihren Text */
   const hits = (q: string) => {
     const words = fold(q).split(/\s+/).filter(Boolean);
-    const inFilter = filtered();
+    // The search also finds tools the workspace hides (they are marked)
+    const inFilter = filtered(true);
     const toolHits = searchApps(appList().filter((a) => inFilter.some((x) => !x.fromPack && x.key === a.id)), q).map(
       (a) => inFilter.find((x) => !x.fromPack && x.key === a.id)!,
     );
@@ -426,6 +440,11 @@ export function buildAppsPanel(ed: Editor) {
   };
   onPacksChanged(refreshPacks);
   void ensurePacks().then(refreshPacks);
+  // Another workspace: its own toolbox state (favorites, filter, view) and its own set of tools
+  onWorkspaceChange(() => {
+    Object.assign(st, load());
+    render();
+  });
 
   // Bestehende Nutzer: einmal auf das neue Fenster hinweisen (es startet bei ihnen ausgeblendet)
   setTimeout(() => {

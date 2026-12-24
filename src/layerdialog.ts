@@ -15,12 +15,15 @@ import { imageCutSettings, type ImageCut } from './imageCut';
 import { fieldActive } from './generators/index';
 import { computeFill, fillParams, fillPatterns, getFillPattern } from './plugins/fills';
 import { clipFillPaths, effectModulation, modStep, powerAlong } from './effectFill';
+import { learnEvent } from './learnEvents';
+import { simpleDialogs } from './workspaces';
 
 /** Opens "Adjust Image" for a layer; set by the UI module (it lives there) */
 let openAdjust: ((ed: Editor, layer: number) => void) | null = null;
 export const setAdjustOpener = (fn: (ed: Editor, layer: number) => void) => (openAdjust = fn);
 
 export function openLayerDialog(ed: Editor, i: number) {
+  learnEvent('layer');
   const L = ed.layer(i);
   const c: CutSettings = cutSettings(L);
   // Images use speed, power and passes of the layer; their own image settings are edited live and reverted on cancel
@@ -146,14 +149,16 @@ export function openLayerDialog(ed: Editor, i: number) {
       ...(row(t('Je Durchgang tiefer (mm)'), num(() => e.zStep, (v) => (e.zStep = v), -20, 20, false, t('Fokus nach jedem Durchgang um diesen Wert tiefer setzen, z. B. bei dickem Material. Am Ende fährt Z zurück.')))),
     );
     modeBox.replaceChildren(...(vecs ? [e.mode === 'line'
-      ? fold(t('Linie'), true, t('Haltestege, doppelte Linien, Perforation, Anschnitt, Leistungsrampe und Pause'), lineSection(e))
+      ? fold(t('Linie'), !simple || lineExtrasOn(e), t('Haltestege, doppelte Linien, Perforation, Anschnitt, Leistungsrampe und Pause'), lineSection(e))
       : fold(t('Füllen'), true, t('Füllart, Zeilenabstand und Schraffuroptionen'), fillSection(e))] : []));
     lookGroup.hidden = !!sub;
     lookNote.hidden = cutsThrough(working);
     imageGroup.hidden = !!sub;
     imageCutGroup.hidden = !!sub;
     if (!sub) { renderImage(); renderImageCut(); }
+    if (simple) markAdvanced();
   };
+  const lineExtrasOn = (e: Entry) => e.tabs.enabled || e.dedup || e.perf.enabled || e.lead.leadIn || e.lead.leadOut || e.lead.overcut > 0 || e.ramp.enabled || e.dwell.start > 0 || e.dwell.end > 0 || e.dwell.cutThrough;
 
   const lineSection = (c: Entry, suffix = '') => {
     const T = c.tabs;
@@ -579,16 +584,38 @@ export function openLayerDialog(ed: Editor, i: number) {
     );
   };
 
+  // Simple dialogs (workspace, e.g. Beginner): the basic values stay on top, everything rarely needed sits folded
+  // under „Advanced“; a dot on its title shows when something in there is switched on or changed
+  const simple = simpleDialogs();
+  const advancedInUse = () => {
+    const e = cur();
+    return !!(e.kerf || e.zOffset || e.zStep || subs.length || imgCut?.output);
+  };
+  const advancedHead = h('summary', { title: t('Kerf, Z-Versatz, Haltestege, Perforation, Anschnitt, Bildschnitt und Aussehen in 3D') }, t('Erweitert'));
+  const advanced = h('details', { class: 'cut-extra layer-advanced' }, advancedHead,
+    h('div', { class: 'layer-cols' },
+      h('div', { class: 'layer-col' }, geomGroup),
+      h('div', { class: 'layer-col' }, ...(parts.img ? [imageCutGroup] : []), lookGroup),
+    ));
+  const markAdvanced = () => advancedHead.classList.toggle('in-use', advancedInUse());
+  if (simple) advanced.open = advancedInUse();
   let applied = false;
   const dlg = h(
     'dialog',
-    { class: 'layer-dialog' },
+    { class: `layer-dialog${simple ? ' simple' : ''}` },
     h('h3', {}, h('span', { class: 'swatch', style: `background:${PALETTE[i]}` }, layerLabel(i)), ' ', t('Layer-Einstellungen')),
     vecs ? tabBar : null,
-    h('div', { class: 'layer-cols' },
-      h('div', { class: 'layer-col' }, generalGroup, geomGroup),
-      h('div', { class: 'layer-col' }, modeBox, ...(parts.img ? [imageGroup, imageCutGroup] : []), lookGroup),
-    ),
+    simple
+      ? h('div', {},
+          h('div', { class: 'layer-cols' },
+            h('div', { class: 'layer-col' }, generalGroup),
+            h('div', { class: 'layer-col' }, modeBox, ...(parts.img ? [imageGroup] : [])),
+          ),
+          advanced)
+      : h('div', { class: 'layer-cols' },
+          h('div', { class: 'layer-col' }, generalGroup, geomGroup),
+          h('div', { class: 'layer-col' }, modeBox, ...(parts.img ? [imageGroup, imageCutGroup] : []), lookGroup),
+        ),
     h(
       'div',
       { class: 'dialog-buttons' },
@@ -633,6 +660,7 @@ export function openLayerDialog(ed: Editor, i: number) {
     dlg.remove();
   });
   dlg.addEventListener('keydown', (e) => e.stopPropagation());
+  if (simple) dlg.addEventListener('change', markAdvanced);
   document.body.append(dlg);
   dlg.showModal();
 }

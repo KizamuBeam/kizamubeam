@@ -32,6 +32,10 @@ Test offline: `npm run test:camera`. I test non usano alcun hardware.
 ## Interfaccia e area di lavoro
 
 - **Dimensioni del testo dell’interfaccia** (Modifica → Impostazioni → Aspetto): imposta separatamente controlli e menu, testi di supporto, valori e output tecnici ed etichette dell’area di lavoro su 80%, 100%, 125% o 150%. Un campione locale mostra l’anteprima; OK applica le modifiche, Annulla le scarta. Il 100% ripristina le dimensioni originali di un gruppo; documenti ed esportazioni restano invariati.
+- **Aree di lavoro** (barra dei menu in alto a destra o Finestra → Area di lavoro): *Principiante*, *Decorazione*, *Tecnica* e *Tutto* stabiliscono quali funzioni integrate mostrano menu, barre e cassetta degli attrezzi; ogni area ricorda anche finestre, barre e cassetta. Le aree personali si possono salvare, ripristinare, rinominare, duplicare, esportare come `.kzw` e condividere nei pacchetti di estensioni. Le funzioni nascoste restano raggiungibili con la ricerca comandi, i file che le usano si aprono e si incidono come prima e i plugin installati da te non vengono mai nascosti. I nuovi utenti scelgono un'area al primo avvio; gli utenti esistenti restano su *Tutto*.
+- **Ricerca comandi** (Aiuto → Cerca comando …, Ctrl+Shift+P): trova comandi dei menu, azioni delle barre, strumenti della cassetta e impostazioni, anche nascosti, e può mostrare in modo permanente una funzione nascosta.
+- **Percorso “Prima incisione”** (Aiuto): una piccola scheda spunta connessione, disegno, impostazioni del livello, anteprima, frame e avvio man mano che li esegui, con un link alla pagina del manuale.
+- **Dialoghi semplici**: nell'area Principiante (o Modifica → Impostazioni → Aspetto) le impostazioni del livello raccolgono le opzioni rare sotto “Avanzate”; un punto segnala quando una di esse è in uso.
 
 ### Modifica vettoriale avanzata
 

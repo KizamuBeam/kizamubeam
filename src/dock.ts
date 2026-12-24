@@ -141,6 +141,23 @@ export function resetLayout() {
   commit();
 }
 
+/**
+ * Read the arrangement again from storage (switching workspaces writes another one there first). Without a stored
+ * arrangement the default one is used, with these windows hidden (the start state of a built-in workspace).
+ */
+export function reloadLayout(hiddenIfDefault: readonly string[] = []) {
+  if (!dockEls) return;
+  let stored = false;
+  try {
+    stored = localStorage.getItem(KEY) != null;
+  } catch {
+    stored = false;
+  }
+  layout = normalize(load());
+  if (!stored) layout.hidden = [...new Set([...layout.hidden, ...hiddenIfDefault.filter((id) => wins.has(id))])];
+  commit();
+}
+
 // ---------- Laden, Speichern, Prüfen ----------
 
 function load(): Layout {

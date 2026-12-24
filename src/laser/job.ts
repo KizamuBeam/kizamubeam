@@ -1,4 +1,5 @@
 // Running jobs: checks before start, upload, start, frame and continuous frame, G-code file, estimate.
+import { learnEvent } from '../learnEvents';
 import { version as APP_VERSION } from '../../package.json';
 import { BedCheck, Box, Job, Moves, type PreparedGCode, buildJob, burns, checkBed, estimate, formatDuration, frameGCode, liveStatus, prepareGCode, sameMoves, sanitizeRuidaFilename, scanOffsetAt, startHere } from '../gcode';
 import { DEFAULT_TARGET, analyzePlayback } from '../previewPlayback';
@@ -259,6 +260,7 @@ export async function startJob(ed: Editor, src?: JobSource) {
   const est = estimate(job.moves, device);
   const g = await prepareGCode(job, device, est, src?.name, src?.layer ?? ((i) => ed.layer(i)));
   notify(t('Job gestartet, geschätzt {total}.', { total: formatDuration(est.total) }));
+  learnEvent('start');
   if ((await runGCode(g)) && !src) ed.afterJob();
 }
 
@@ -421,6 +423,7 @@ export async function frameJob(ed: Editor, contour: boolean, src?: JobSource, re
     frameLoopChanged();
     return;
   }
+  learnEvent('frame');
   if (!repeat) return void (await frameOnce(ed, contour, src, true));
   await runFrameLoop((first) => frameOnce(ed, contour, src, first), contour, device.frameRepeatMinutes);
 }

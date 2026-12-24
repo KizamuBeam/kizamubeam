@@ -42,6 +42,9 @@ import { registerCoreSettings } from '../settings/core';
 import { startAgentBridge } from '../agent';
 import { startRemoteHost } from '../remoteHost';
 import { t } from '../i18n';
+import { initWorkspaces } from '../workspaces';
+import { maybeAskWorkspace, mountWorkspaceSwitcher, registerWorkspaceSettings } from '../workspaces/ui';
+import { mountLearnPath } from '../learnPath';
 import { buildBars } from './bars';
 import { beginShapeBuilder, changeLanguage, shortcutCommands, translateStatic } from './commands';
 import { fixedKeyRows } from './help';
@@ -54,6 +57,8 @@ import { buildTextEditor } from './textEditor';
 import { applyTheme, editBarcode, initTheme, themeMode } from './theme';
 
 export function buildUI(ed: Editor) {
+  // Workspace filter first: the bars, menus and toolbox are built with it
+  initWorkspaces();
   translateStatic();
   initTheme(ed);
   dockWindow('cuts', t('Schnitte / Layer'), { bodyId: 'layers' });
@@ -86,7 +91,8 @@ export function buildUI(ed: Editor) {
   buildView3dPanel(ed);
   buildAppsPanel(ed);
   buildLaser(ed);
-  setTimeout(() => maybeOfferSetup(ed), 300);
+  // First start: ask for the workspace, then the laser setup assistant
+  setTimeout(() => maybeAskWorkspace(ed, () => maybeOfferSetup(ed)), 300);
   setTimeout(() => maybeCheckForUpdates(), 5000);
   initSync(ed);
   initDock();
@@ -103,6 +109,8 @@ export function buildUI(ed: Editor) {
     fixedKeys: fixedKeyRows,
   });
   buildMenu(ed);
+  mountWorkspaceSwitcher();
+  registerWorkspaceSettings();
 
   const isolationBadge = h('div', { class: 'editor-isolation-badge', hidden: true },
     h('span', {}, t('Isolation aktiv – kein Ausgabefilter')),
@@ -128,4 +136,5 @@ export function buildUI(ed: Editor) {
   ed.onRelDistance = (cur) => askDistance(cur);
   installDropAndPaste(ed, $('#stage'));
   buildTabBar(ed);
+  mountLearnPath(ed);
 }

@@ -7330,3 +7330,340 @@ div.jg-warn, div.jg-error { background: color-mix(in srgb, currentColor 9%, tran
   align-items: center;
   margin: 4px 0;
 }
+
+/* Workspaces (workspaces/ui.ts): switcher in the menu bar, manage dialog, first-start question */
+.menu-items [hidden],
+.submenu[hidden] {
+  display: none !important;
+}
+.menu.ws-switch {
+  margin-left: auto;
+}
+.ws-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted) !important;
+}
+.ws-btn:hover,
+.ws-switch.open .ws-btn {
+  color: var(--text) !important;
+}
+.ws-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.ws-switch .ws-items {
+  left: auto;
+  right: 0;
+}
+.ws-dialog {
+  width: min(860px, 94vw);
+}
+.ws-cols {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 14px;
+  min-height: 420px;
+}
+.ws-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--line);
+  padding-right: 10px;
+}
+.ws-side .btn {
+  margin-top: 6px;
+  align-self: flex-start;
+}
+.ws-group {
+  color: var(--muted);
+  font-size: calc(11px * var(--ty-supporting));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 8px 0 2px;
+}
+.ws-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 4px 8px;
+}
+.ws-item:hover {
+  background: var(--accent-soft);
+}
+.ws-item.on {
+  background: var(--accent);
+  color: #fff;
+}
+.ws-cur {
+  font-size: calc(11px * var(--ty-supporting));
+  opacity: 0.8;
+}
+.ws-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ws-fhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ws-fhead .ws-filter {
+  margin-left: auto;
+  width: 200px;
+}
+.ws-functions {
+  columns: 2 220px;
+  column-gap: 18px;
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 10px 8px;
+}
+.ws-fgroup {
+  break-inside: avoid-column;
+}
+.ws-functions .check {
+  display: flex;
+  gap: 6px;
+  padding: 1px 0;
+}
+.ws-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ws-first {
+  width: min(760px, 94vw);
+}
+.ws-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+.ws-card {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  grid-template-rows: auto auto auto;
+  column-gap: 10px;
+  row-gap: 2px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  padding: 12px;
+  cursor: pointer;
+}
+.ws-card:hover {
+  border-color: var(--accent);
+}
+.ws-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.ws-card-icon {
+  grid-row: 1 / 4;
+  color: var(--accent);
+}
+.ws-card-icon svg {
+  width: 34px;
+  height: 34px;
+}
+.ws-card-desc {
+  color: var(--muted);
+}
+.ws-card-ex {
+  font-size: calc(11px * var(--ty-supporting));
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Command search (commandSearch.ts) */
+.cmd-search {
+  width: min(640px, 92vw);
+  padding: 10px;
+  margin-top: 12vh;
+}
+.cmd-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 15px;
+  padding: 7px 10px;
+}
+.cmd-count,
+.cmd-foot {
+  color: var(--muted);
+  font-size: calc(11px * var(--ty-supporting));
+  margin: 6px 2px;
+}
+.cmd-list {
+  max-height: 52vh;
+  overflow: auto;
+}
+.cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cmd-row.on {
+  background: var(--accent-soft);
+}
+.cmd-row.off {
+  opacity: 0.5;
+}
+.cmd-label {
+  white-space: nowrap;
+}
+.cmd-path {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: calc(11px * var(--ty-supporting));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmd-hidden {
+  font-size: calc(10px * var(--ty-supporting));
+  border: 1px dashed var(--muted);
+  border-radius: 3px;
+  padding: 0 4px;
+  color: var(--muted);
+}
+.cmd-row kbd {
+  color: var(--muted);
+  font: inherit;
+}
+
+/* Toolbox: a tool the workspace hides, found through the search */
+.app-tile.app-hidden {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+/* Learning path „First engraving“ (learnPath.ts) */
+.learn-card {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 5;
+  width: 290px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px var(--shadow);
+  padding: 10px 12px;
+}
+.learn-card[hidden] {
+  display: none;
+}
+.learn-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.learn-icon {
+  color: var(--accent);
+}
+.learn-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.learn-count {
+  color: var(--muted);
+  margin-left: auto;
+}
+.learn-close {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.learn-steps {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.learn-steps li {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  column-gap: 6px;
+  align-items: baseline;
+  padding: 3px 0;
+}
+.learn-steps li.done .learn-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.learn-steps li.next .learn-title {
+  font-weight: 600;
+}
+.learn-mark {
+  color: var(--accent);
+}
+.learn-tip {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  color: var(--muted);
+  font-size: calc(11px * var(--ty-supporting));
+}
+.learn-help {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: calc(11px * var(--ty-supporting));
+  cursor: pointer;
+  padding: 0;
+}
+.learn-next {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Simple dialogs: everything rarely needed under „Advanced“; the dot shows that something in there is in use */
+.layer-advanced > summary.in-use::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.ws-props {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+.ws-props > label:first-child,
+.ws-props > label:nth-child(3) {
+  color: var(--muted);
+}
+.ws-props input[type='text'],
+.ws-props select {
+  max-width: 280px;
+}

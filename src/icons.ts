@@ -185,6 +185,8 @@ export const ICONS: Record<string, string> = {
   fonts: svg('<path d="M4 19L9 5h1.5l5 14M6 14h7.5"/><path d="M16.5 19v-5.5a2.5 2.5 0 015 0V19M16.5 16h5"/>'),
   sync: svg('<path d="M19 8a8 8 0 00-14 1M5 16a8 8 0 0014-1"/><path d="M19 3v5h-5M5 21v-5h5"/>'),
   packs: svg('<path d="M9 4h4v2.5a1.5 1.5 0 003 0V4h4v6h-2.5a1.5 1.5 0 000 3H20v7h-6v-2.5a1.5 1.5 0 00-3 0V20H4v-6h2.5a1.5 1.5 0 000-3H4V4z"/>'),
+  learn: svg('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6"/>'),
+  workspace: svg('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M9 9v11"/>'),
   star: svg('<path d="M12 3.5l2.6 5.5 6 .7-4.5 4.1 1.2 5.9L12 16.8l-5.3 2.9 1.2-5.9-4.5-4.1 6-.7z"/>'),
   search: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'),
   devsettings: svg('<rect x="3" y="4" width="18" height="11" rx="1"/><path d="M9 20h6M12 15v5"/><circle cx="12" cy="9.5" r="2.2"/><path d="M12 5.8v1M12 12.4v1M8.3 9.5h1M14.7 9.5h1M9.4 6.9l.7.7M14.6 12.1l.7.7M9.4 12.1l.7-.7M14.6 6.9l.7-.7"/>'),

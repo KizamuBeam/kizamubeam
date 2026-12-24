@@ -5,6 +5,7 @@ import { detachedId, ownEntry } from './model';
 import type { GroupContent, Item, ToolbarState } from './model';
 import type { ControlDefinition, ToolbarAction, ToolbarControl } from './registry';
 import { ToolbarRegistry } from './registry';
+import { toolbarFilterActive, toolbarItemShown } from './filter';
 
 const LONG_PRESS_MS = 350;
 const TEAR_DISTANCE_PX = 3;
@@ -179,11 +180,34 @@ export class ToolbarRenderer {
     return registration && registration.enabled?.() !== false ? ownEntry(snapshot.content.groups, id) : undefined;
   }
 
+  /** Workspace filter: hidden functions, and groups whose entries are all hidden, render no button */
+  private shown(item: Item, snapshot: ToolbarState): boolean {
+    if (!('id' in item)) return true;
+    if (!toolbarItemShown(item.id)) return false;
+    const isGroup = item.kind === 'group' || item.kind === 'legacy' && this.options.registry.resolveLegacy(item.id) === 'group';
+    if (!isGroup) return true;
+    const group = ownEntry(snapshot.content.groups, item.id);
+    return !group || group.items.some((leaf) => 'id' in leaf && toolbarItemShown(leaf.id));
+  }
+
+  /** Items after the workspace filter, without separators that would now stand at an edge or next to each other */
+  private visibleItems(items: readonly Item[], snapshot: ToolbarState): readonly Item[] {
+    if (!toolbarFilterActive()) return items;
+    const out: Item[] = [];
+    for (const item of items) {
+      if (item.kind === 'separator') {
+        if (out.length && out[out.length - 1].kind !== 'separator') out.push(item);
+      } else if (this.shown(item, snapshot)) out.push(item);
+    }
+    while (out.length && out[out.length - 1].kind === 'separator') out.pop();
+    return out;
+  }
+
   private current(groupId: string, snapshot: ToolbarState): ToolbarAction | undefined {
     const group = this.groupContent(groupId, snapshot);
     const actions = (group?.items ?? []).flatMap((leaf) => {
       const action = this.actionFor(leaf);
-      return action && !action.small ? [action] : [];
+      return action && !action.small && toolbarItemShown(action.id) ? [action] : [];
     });
     return actions.find((action) => action.on?.())
       ?? actions.find((action) => action.id === ownEntry(snapshot.content.choices, groupId)) ?? actions[0];
@@ -196,7 +220,7 @@ export class ToolbarRenderer {
         const next = new Map<string, Entry>();
         const counts = new Map<string, number>();
         let cursor = host.firstChild;
-        for (const item of items) {
+        for (const item of this.visibleItems(items, snapshot)) {
           const base = JSON.stringify([item.kind, 'id' in item ? item.id : null]);
           const occurrence = counts.get(base) ?? 0;
           counts.set(base, occurrence + 1);
@@ -409,6 +433,7 @@ export class ToolbarRenderer {
   private popupItems(group: GroupContent): readonly Item[] {
     return group.items.filter((leaf) => {
       if (leaf.kind === 'separator') return true;
+      if (!toolbarItemShown(leaf.id)) return false;
       if (leaf.kind === 'action') return !!this.actionFor(leaf);
       if (leaf.kind === 'control') return !!this.options.registry.getControl(leaf.id);
       const resolved = this.options.registry.resolveLegacy(leaf.id);

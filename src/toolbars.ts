@@ -240,6 +240,14 @@ export function initToolbars(list: Action[], def: Record<BarId, string[]>, migra
   }
 }
 
+/** Read the bars again from storage (another workspace wrote its own arrangement there) */
+export function reloadToolbars() {
+  if (initialized) initToolbars(initialized.list, initialized.def, initialized.migrate);
+}
+
+/** All registered actions (command search, workspace dialog) */
+export const allActions = (): Action[] => [...actions.values()];
+
 /** Aktivierung und Zustand aller Knöpfe nachziehen (nach Auswahl- oder Werkzeugwechsel) */
 export function refreshBars() {
   system?.refresh();
