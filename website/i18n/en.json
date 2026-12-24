@@ -93,6 +93,7 @@
         "Material test grid with photo evaluation, focus test (ramp or Z series), rotary support (roller or chuck), custom G-code scripts per device",
         "Print and Cut: print registration marks, measure them with a low-power laser dot or the camera, and lay the design precisely onto the print",
         "Jig generator: holding plates with precise cut-outs for workpieces from a vector file, photo or camera, with slot numbers and registration marks",
+        "Pass-through mode: laser workpieces longer than the work area in sections, with registration crosses that correct offset and rotation after pushing the material on",
         "Save G-code or stream it directly – streaming runs in the Rust core",
         "Adjust power and speed during a job; FluidNC: upload jobs to SD card or flash and run them there, edit config.yaml with backups, find the controller on Wi-Fi",
         "Laser in another room: control it through the KizamuBeam at the laser over your home network or a VPN – that computer computes and runs the job, you start, watch (also through the host's camera) and stop it from your desk; device, materials and cameras can be taken over from the host, and KizamuBeam finds the host on your home network by itself"

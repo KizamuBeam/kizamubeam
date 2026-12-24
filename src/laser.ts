@@ -216,6 +216,8 @@ export interface JobSource {
   color: (i: number) => string;
   /** Only these top-level objects (remote jobs with "selection only"); default: all */
   only?: Obj[] | null;
+  /** Keep parts outside the work area (pass-through mode) */
+  noPark?: boolean;
 }
 
 export async function makeJob(ed: Editor, forPreview: boolean, src?: JobSource, overlay = false, scanOffset?: boolean): Promise<Job> {
@@ -231,6 +233,7 @@ export async function makeJob(ed: Editor, forPreview: boolean, src?: JobSource, 
     forPreview,
     overlay,
     scanOffset,
+    noPark: src?.noPark,
   });
 }
 
@@ -438,6 +441,34 @@ export async function startJob(ed: Editor, src?: JobSource) {
   notify(t('Job gestartet, geschätzt {total}.', { total: formatDuration(est.total) }));
   if ((await runGCode(g)) && !src) ed.afterJob();
 }
+
+/**
+ * Start a job that was computed elsewhere (pass-through sections): same checks as startJob except the design
+ * check, which the caller runs once with designOk. Returns true if the job was sent.
+ */
+export async function startPreparedJob(ed: Editor, job: Job, name: string, layer?: (i: number) => Layer): Promise<boolean> {
+  if (!canRun()) return false;
+  if (machine.remote) return notify(t('Durchschubmodus geht über einen anderen KizamuBeam noch nicht.'), true), false;
+  if (nothingToDo(job) || !(await boundsOk(ed, job)) || !(await airOk(job))) return false;
+  if (!stillRunnable()) return false;
+  job.warnings.forEach((w) => notify(w));
+  const est = estimate(job.moves, device);
+  const g = await prepareGCode(job, device, est, name, layer ?? ((i) => ed.layer(i)));
+  notify(t('Job gestartet, geschätzt {total}.', { total: formatDuration(est.total) }));
+  return runGCode(g);
+}
+
+/** Frame of a job that was computed elsewhere (pass-through sections), after the work-area check */
+export async function framePreparedJob(ed: Editor, job: Job, contour: boolean): Promise<boolean> {
+  if (!canRun()) return false;
+  if (machine.remote) return notify(t('Durchschubmodus geht über einen anderen KizamuBeam noch nicht.'), true), false;
+  if (!job.bounds) return (nothingToDo(job), false);
+  if (!(await boundsOk(ed, job)) || !canRun()) return false;
+  return runFrame(job, contour);
+}
+
+/** Konstruktion prüfen vor einem Job, den der Aufrufer selbst startet (Durchschubmodus) */
+export const checkDesignBeforeRun = (ed: Editor) => designOk(ed);
 
 /**
  * „Start Here“: den Job ab einer Stelle der Vorschau lasern. preview sind die Bewegungen der Vorschau,

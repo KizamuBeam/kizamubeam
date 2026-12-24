@@ -37,6 +37,7 @@ This chapter describes every part of KizamuBeam, one page per topic. If you are 
 | [Rotary](rotary.md) | Engraving cups, glasses and other round objects |
 | [Camera](camera.md) | Camera overlay, calibration, head camera, placing designs on workpieces |
 | [Print and Cut and jigs](print-and-cut.md) | Cutting out printed sheets, holding plates for batches |
+| [Pass-through mode](pass-through.md) | Lasering workpieces longer than the work area in sections |
 | [Remote control](remote-control.md) | Using a laser connected to another computer |
 | [Virtual Machine](virtual-machine.md) | A simulated laser for trying things without hardware |
 | [Driver plugins](driver-plugins.md) | Controllers KizamuBeam doesn't know yet, connected with a driver from an extension |

@@ -93,6 +93,7 @@
         "Grade de teste de material com avaliação por foto, teste de foco (rampa ou série em Z), suporte a rotary (rolo ou mandril), scripts G-code personalizados por dispositivo",
         "Print and Cut: imprima marcas de registro, meça-as com um ponto de laser de baixa potência ou com a câmera e alinhe o desenho com precisão na impressão",
         "Gerador de gabaritos: placas de fixação com recortes precisos para peças a partir de arquivo vetorial, foto ou câmera, com numeração de slots e marcas de registro",
+        "Modo passante: grave em seções peças mais longas que a área de trabalho, com cruzes de registro que corrigem deslocamento e rotação após avançar o material",
         "Salve G-code ou envie em streaming direto – o streaming roda no núcleo Rust",
         "Ajuste potência e velocidade durante um job; FluidNC: envie jobs para cartão SD ou flash e execute lá, edite config.yaml com backups, encontre o controlador no Wi-Fi",
         "Laser em outro cômodo: controle pela instância do KizamuBeam no laser pela rede doméstica ou VPN – aquele computador calcula e executa o job; você inicia, acompanha (também pela câmera do host) e para da sua mesa; dispositivo, materiais e câmeras podem ser herdados do host, e o KizamuBeam encontra o host na rede sozinho"
