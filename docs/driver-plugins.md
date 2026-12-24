@@ -158,10 +158,12 @@ the operations in order, without calling the driver again:
 | `{ send: "hex" }` | write |
 | `{ read: n, ms?: 500 }` | read up to `n` bytes (a command's reply) and drop them |
 | `{ expect: "hex", ms, reject?: ["hex", …], error?: "text" }` | read until the bytes arrive; fail on a `reject` sequence or after `ms` |
-| `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value`; fail after `ms` |
+| `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, not?, live?, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value` (`not`: until it differs); fail after `ms` |
 | `{ delayMs: n }` | wait (at most 60 s) |
 
-Waits are at most 600000 ms, a program at most 1000000 operations and 64 MiB written. Stop and Close are checked
+A `live` poll is for waiting on one part of a job before the next is uploaded (a controller that runs one file at a
+time): each reply is also decoded as a `status` reply and shown, pause and resume reach the driver while it waits,
+`Alarm` ends the job, and `ms` may be up to 86400000 (24 h). Other waits are at most 600000 ms, a program at most 1000000 operations and 64 MiB written. Stop and Close are checked
 before every operation and every 50 ms inside a wait; pause and other commands wait until the program is through
 (they would land in the middle of the upload). A failed `expect` or `poll` ends the job like a driver error: stop
 sequence, `jobEnd`, the `error` text (or a default) in the app. Progress follows the `send` operations. Saving a job

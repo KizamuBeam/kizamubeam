@@ -751,6 +751,8 @@ fn program_ops_are_parsed_and_checked() {
         json!({ "program": [{ "send": "00" }, { "expect": "5a", "ms": 600001 }] }),
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 4, "value": 0, "ms": 10 }] }),
         json!({ "program": [{ "send": "00" }, { "fly": 1 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "ms": 3600000 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "not": 1, "ms": 10 }] }),
     ] {
         assert!(program::parse(&bad).is_err(), "{bad}");
     }
@@ -879,4 +881,26 @@ fn connect_may_take_many_steps() {
     let (_tx, rx) = channel();
     s.handle_cmd(Cmd::Line("$H".into()), &rx);
     assert!(log.last().contains("steps: 1 … 16"), "{}", log.last());
+}
+
+#[test]
+fn live_poll_reports_status_and_lets_pause_through() {
+    // Wait until the controller runs (state byte not 0), then until it is idle again, as between two parts of a job
+    let src = JS_DRIVER.replace(
+        "return { data: hex(out) };",
+        "return { program: [{ send: hex(out) }, { poll: { send: 'b1', replyBytes: 9 }, at: 0, value: 0, not: true, ms: 500 }, \
+          { poll: { send: 'b1', replyBytes: 9 }, at: 0, value: 0, live: true, everyMs: 1, ms: 86400000 }, { send: '20' }] };",
+    );
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    ctl.0.lock().unwrap().pos = (5_000, 6_000);
+    let (tx, rx) = channel();
+    tx.send(Cmd::Pause).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    assert!(log.has("<Run|MPos:5.000,6.000"), "status shown while waiting");
+    let sent = sent_hex(&ctl);
+    // The pause went out during the live wait, before the last part of the job
+    let pause = sent.iter().position(|h| h == "13").expect("pause sent");
+    let last = sent.iter().rposition(|h| h == "20").unwrap();
+    assert!(pause < last, "{sent:?}");
 }

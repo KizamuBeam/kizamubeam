@@ -768,13 +768,25 @@ export type DriverCommand =
 /**
  * One operation of a job program, run by the app in order; Stop works between any two and inside every wait.
  * send: write; read: read up to n bytes and drop them; expect: read until the bytes arrive (fail on a reject or
- * after ms); poll: write and read until reply[at] & mask == value; delayMs: wait.
+ * after ms); poll: write and read until reply[at] & mask == value (or != with not); delayMs: wait.
  */
 export type DriverOp =
   | { send: string }
   | { read: number; ms?: number }
   | { expect: string; ms: number; reject?: string[]; error?: string }
-  | { poll: DriverStep & { replyBytes: number }; at: number; mask?: number; value: number; everyMs?: number; ms: number; error?: string };
+  | {
+      poll: DriverStep & { replyBytes: number };
+      at: number;
+      mask?: number;
+      value: number;
+      /** Wait until the bits differ from value instead */
+      not?: boolean;
+      /** Each reply is also decoded as status and shown, pause and resume work while waiting, ms up to 24 h */
+      live?: boolean;
+      everyMs?: number;
+      ms: number;
+      error?: string;
+    };
 export type DriverOpDelay = { delayMs: number };
 export type DriverProgram = { program: (DriverOp | DriverOpDelay)[] };
 

@@ -10,6 +10,11 @@
 //!                                                            read until the bytes arrive; fail on a rejected answer or after ms
 //! { "poll": { "send": "hex", "replyBytes": 8, "replyMs": 200 }, "at": 6, "mask": 32, "value": 32,
 //!   "everyMs": 5, "ms": 60000, "error": "…" }                ask until reply[at] & mask == value
+//!   "not": true                                              … until it differs instead
+//!   "live": true                                             each reply is also a status reply (decoded and
+//!                                                            shown), pause and resume work while waiting, and
+//!                                                            ms may be up to 24 h: waiting for one part of a
+//!                                                            job to finish before the next is uploaded
 //! { "delayMs": 100 }                                         pause between writes
 //! ```
 
@@ -23,6 +28,8 @@ pub const MAX_OPS: usize = 1_000_000;
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 /// Longest wait of one operation (a controller that checks the received file may take a minute)
 pub const MAX_WAIT: Duration = Duration::from_secs(600);
+/// Longest wait of a live poll (one part of a job running on the controller)
+pub const MAX_LIVE_WAIT: Duration = Duration::from_secs(24 * 3600);
 /// Largest reply one operation may read
 const MAX_READ: usize = 64 * 1024;
 
@@ -31,7 +38,7 @@ pub enum Op {
     Send(Vec<u8>),
     Read { bytes: usize, wait: Duration },
     Expect { want: Vec<u8>, reject: Vec<Vec<u8>>, wait: Duration, error: Option<String> },
-    Poll { send: Vec<u8>, reply_bytes: usize, reply_wait: Duration, at: usize, mask: u8, value: u8, every: Duration, wait: Duration, error: Option<String> },
+    Poll { send: Vec<u8>, reply_bytes: usize, reply_wait: Duration, at: usize, mask: u8, value: u8, not: bool, live: bool, every: Duration, wait: Duration, error: Option<String> },
     Delay(Duration),
 }
 
@@ -96,7 +103,13 @@ fn op(o: &Value) -> Result<Op, String> {
         return Ok(Op::Expect { want: hex(o.get("expect"), "expect", 1)?, reject, wait: ms(o, "ms", None)?, error: error_text(o)? });
     }
     if let Some(p) = o.get("poll") {
-        only(o, &["poll", "at", "mask", "value", "everyMs", "ms", "error"])?;
+        only(o, &["poll", "at", "mask", "value", "not", "live", "everyMs", "ms", "error"])?;
+        let flag = |k: &str| match o.get(k) {
+            None | Some(Value::Null) => Ok(false),
+            Some(Value::Bool(b)) => Ok(*b),
+            Some(_) => Err(format!("{k}: true or false expected")),
+        };
+        let (not, live) = (flag("not")?, flag("live")?);
         if !p.is_object() {
             return Err("poll: { send, replyBytes, replyMs } expected".into());
         }
@@ -113,8 +126,10 @@ fn op(o: &Value) -> Result<Op, String> {
             at,
             mask: int(o, "mask", 255, Some(255))? as u8,
             value: int(o, "value", 255, None)? as u8,
+            not,
+            live,
             every: ms(o, "everyMs", Some(10))?.min(Duration::from_secs(10)),
-            wait: ms(o, "ms", None)?,
+            wait: if live { Duration::from_millis(int(o, "ms", MAX_LIVE_WAIT.as_millis() as u64, None)?) } else { ms(o, "ms", None)? },
             error: error_text(o)?,
         });
     }

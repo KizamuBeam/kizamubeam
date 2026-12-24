@@ -460,9 +460,10 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       else if (o.expect !== undefined) ok = keys(o, ['expect', 'reject', 'ms', 'error']) && isHex(o.expect, 1) && int(o.ms, W) && (o.reject === undefined || (Array.isArray(o.reject) && o.reject.length <= 16 && o.reject.every((r) => isHex(r, 1)))) && (o.error === undefined || typeof o.error === 'string');
       else if (o.poll !== undefined) {
         const p = o.poll as Record<string, unknown>;
-        ok = keys(o, ['poll', 'at', 'mask', 'value', 'everyMs', 'ms', 'error']) && !!p && typeof p === 'object' && keys(p, ['send', 'replyBytes', 'replyMs']) && isHex(p.send, 1) && int(p.replyBytes, 65536) && (p.replyBytes as number) > 0 && opt(p.replyMs, W) && int(o.at, 65536) && (o.at as number) < (p.replyBytes as number) && opt(o.mask, 255) && int(o.value, 255) && opt(o.everyMs, W) && int(o.ms, W) && (o.error === undefined || typeof o.error === 'string');
+        const flag = (v: unknown) => v === undefined || v === null || typeof v === 'boolean';
+        ok = keys(o, ['poll', 'at', 'mask', 'value', 'not', 'live', 'everyMs', 'ms', 'error']) && !!p && typeof p === 'object' && keys(p, ['send', 'replyBytes', 'replyMs']) && isHex(p.send, 1) && int(p.replyBytes, 65536) && (p.replyBytes as number) > 0 && opt(p.replyMs, W) && int(o.at, 65536) && (o.at as number) < (p.replyBytes as number) && opt(o.mask, 255) && int(o.value, 255) && flag(o.not) && flag(o.live) && opt(o.everyMs, W) && int(o.ms, o.live === true ? 86_400_000 : W) && (o.error === undefined || typeof o.error === 'string');
       } else if (o.delayMs !== undefined) ok = keys(o, ['delayMs']) && int(o.delayMs, W);
-      if (!ok) return `program[${i}]: expected one of { send }, { read, ms? }, { expect, ms, reject?, error? }, { poll: { send, replyBytes, replyMs? }, at, mask?, value, everyMs?, ms, error? }, { delayMs }`;
+      if (!ok) return `program[${i}]: expected one of { send }, { read, ms? }, { expect, ms, reject?, error? }, { poll: { send, replyBytes, replyMs? }, at, mask?, value, not?, live?, everyMs?, ms, error? }, { delayMs }`;
     }
     if (!bytes) return 'program: writes nothing';
     return bytes > 64 * 1024 * 1024 ? 'program: more than 64 MiB' : null;

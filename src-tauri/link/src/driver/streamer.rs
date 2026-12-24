@@ -677,18 +677,39 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         }
                     }
                 }
-                Op::Poll { send, reply_bytes, reply_wait, at, mask, value, every, wait, error } => {
+                Op::Poll { send, reply_bytes, reply_wait, at, mask, value, not, live, every, wait, error } => {
                     let deadline = Instant::now() + *wait;
                     loop {
+                        if *live {
+                            // Between two parts of a job nothing is half written: pause and resume may go out
+                            if let Some(e) = self.interrupted(rx, true) {
+                                return Err(e);
+                            }
+                        }
                         self.port.send(send).map_err(End::Failed)?;
                         let r = self.port.recv(*reply_bytes, *reply_wait).map_err(End::Failed)?;
-                        if r.get(*at).is_some_and(|b| b & mask == *value) {
+                        if *live {
+                            let rx_hex = to_hex(&r);
+                            match self.rt.call("decode", &json!({ "cmd": "status", "rx": rx_hex, "rxs": [rx_hex] })) {
+                                Ok(d) => self.apply(&d),
+                                Err(e) => return Err(End::Failed(Self::driver_err(e))),
+                            }
+                            self.emit_status();
+                        }
+                        if r.get(*at).is_some_and(|b| (b & mask == *value) != *not) {
                             break;
+                        }
+                        if self.state == "Alarm" {
+                            return Err(End::Failed("Steuerung meldet Alarm".into()));
                         }
                         if Instant::now() >= deadline {
                             return Err(End::Failed(error.clone().unwrap_or_else(|| "Steuerung wird nicht bereit".into())));
                         }
-                        self.pause_for(*every, rx)?;
+                        if *live {
+                            std::thread::sleep(*every);
+                        } else {
+                            self.pause_for(*every, rx)?;
+                        }
                     }
                 }
             }
