@@ -52,6 +52,20 @@ pub trait DriverTransport: Send {
     fn send(&mut self, data: &[u8]) -> Result<(), String>;
     /// Reads what arrives within `wait`; returns early once `want` bytes are there (`want` 0: wait the whole time)
     fn recv(&mut self, want: usize, wait: Duration) -> Result<Vec<u8>, String>;
+    /// Writes on another endpoint of the device (USB `transport.usb.endpoints`); `None` is `send`
+    fn send_on(&mut self, ep: Option<u8>, data: &[u8]) -> Result<(), String> {
+        match ep {
+            None => self.send(data),
+            Some(e) => Err(format!("Endpunkt {e:02x} gibt es nur über USB")),
+        }
+    }
+    /// Reads from another endpoint of the device; `None` is `recv`
+    fn recv_on(&mut self, ep: Option<u8>, want: usize, wait: Duration) -> Result<Vec<u8>, String> {
+        match ep {
+            None => self.recv(want, wait),
+            Some(e) => Err(format!("Endpunkt {e:02x} gibt es nur über USB")),
+        }
+    }
 }
 
 /// Serial port or TCP stream; the caller sets a short read timeout on it (e.g. 20 ms)
@@ -127,16 +141,29 @@ pub struct DriverConfig {
 /// One write of an encoded command and how to read its reply
 struct Step {
     send: Vec<u8>,
+    /// Endpoint to write on (USB), None: the transport's own
+    ep: Option<u8>,
     reply_bytes: usize,
     reply_wait: Duration,
+    reply_ep: Option<u8>,
+    /// Pause after the step, before the next one (e.g. a chip that needs time per command)
+    delay: Duration,
 }
+
+/// Longest pause after one step
+const MAX_STEP_DELAY: Duration = Duration::from_secs(2);
 
 /// A command the driver encoded: one step (`send`) or several (`steps`), e.g. three memory reads for a status
 struct Encoded {
     steps: Vec<Step>,
     multi: bool,
     session: Option<Value>,
+    /// A program instead of steps (jog, move, home, pause, resume, jobEnd), e.g. packets the controller confirms
+    program: Option<Vec<Op>>,
 }
+
+/// Live commands that may answer with a `program` (frame has its own path)
+const PROGRAM_COMMANDS: [&str; 6] = ["jog", "move", "home", "pause", "resume", "jobEnd"];
 
 /// Most steps one command may have
 const MAX_STEPS: usize = 16;
@@ -297,12 +324,24 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
             let send = hex_field(v, "send").map_err(Self::driver_err_str)?;
             let reply_bytes = v.get("replyBytes").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             let reply_ms = v.get("replyMs").and_then(|v| v.as_u64());
+            let delay = v.get("delayMs").and_then(|v| v.as_u64()).map(Duration::from_millis).unwrap_or_default();
             Ok(Step {
                 send,
+                ep: program::endpoint(v, "ep", false).map_err(Self::driver_err_str)?,
                 reply_bytes: reply_bytes.min(MAX_REPLY_BYTES),
                 reply_wait: reply_ms.map(Duration::from_millis).unwrap_or(REPLY_WAIT).min(MAX_REPLY_WAIT),
+                reply_ep: program::endpoint(v, "replyEp", true).map_err(Self::driver_err_str)?,
+                delay: delay.min(MAX_STEP_DELAY),
             })
         };
+        if out.get("program").is_some() {
+            let name = cmd.get("cmd").and_then(|c| c.as_str()).unwrap_or("");
+            if !PROGRAM_COMMANDS.contains(&name) {
+                return Err(Self::driver_err_str(format!("program is not allowed in the answer to {name}")));
+            }
+            let ops = program::parse(&out).map_err(Self::driver_err_str)?;
+            return Ok(Some(Encoded { steps: Vec::new(), multi: true, session: None, program: ops }));
+        }
         let max = match cmd.get("cmd").and_then(|c| c.as_str()) {
             Some("connect" | "jobEnd") => MAX_CONNECT_STEPS,
             _ => MAX_STEPS,
@@ -312,7 +351,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
             Some(_) => return Err(Self::driver_err_str(format!("steps: 1 … {max} entries expected"))),
             None => (vec![step(&out)?], false),
         };
-        Ok(Some(Encoded { steps, multi, session: out.get("session").cloned() }))
+        Ok(Some(Encoded { steps, multi, session: out.get("session").cloned(), program: None }))
     }
 
     fn driver_err_str(e: String) -> String {
@@ -324,6 +363,16 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     fn command(&mut self, cmd: Value) -> Result<Option<Value>, String> {
         let Some(enc) = self.encode(&cmd)? else { return Ok(None) };
         let name = cmd.get("cmd").and_then(|c| c.as_str());
+        if let Some(ops) = &enc.program {
+            // Runs to its end: Stop arrives through the command queue and is acted on afterwards (live commands are
+            // short; a job's own program is the one that checks for Stop)
+            let (_keep, none) = std::sync::mpsc::channel();
+            return match self.run_program(ops, &none, false) {
+                Ok(()) => Ok(Some(Value::Null)),
+                Err(End::Failed(e)) => Err(e),
+                Err(End::Stopped | End::Closed) => Err("abgebrochen".into()),
+            };
+        }
         if let Some(v) = &enc.session {
             if name != Some("connect") {
                 return Err(Self::driver_err_str("session only in the answer to connect".into()));
@@ -343,14 +392,17 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         let mut any_reply = false;
         for st in &enc.steps {
             if !st.send.is_empty() {
-                self.port.send(&st.send)?;
+                self.port.send_on(st.ep, &st.send)?;
             }
             // A single-step status always reads (the driver may leave replyBytes out); steps say what they want
             if st.reply_bytes > 0 || (!enc.multi && name == Some("status")) {
                 any_reply = true;
-                rxs.push(to_hex(&self.port.recv(st.reply_bytes, st.reply_wait)?));
+                rxs.push(to_hex(&self.port.recv_on(st.reply_ep, st.reply_bytes, st.reply_wait)?));
             } else {
                 rxs.push(String::new());
+            }
+            if !st.delay.is_zero() {
+                std::thread::sleep(st.delay);
             }
         }
         if !any_reply {
@@ -636,25 +688,25 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         let total = ops.iter().filter(|o| o.sends()).count();
         let mut sent = 0;
         let mut shown = 0;
+        // The last packet a packet operation wrote, for a late refusal
+        let mut last_packet: Option<(Vec<u8>, Option<u8>)> = None;
         for op in ops {
             if let Some(e) = self.interrupted(rx, false) {
                 return Err(e);
             }
+            if op.sends() {
+                sent += 1;
+            }
             match op {
-                Op::Send(b) => {
-                    self.port.send(b).map_err(End::Failed)?;
-                    sent += 1;
-                    // At most ~200 progress events per job
-                    if report && (sent == total || sent * 200 / total.max(1) > shown) {
-                        shown = sent * 200 / total.max(1);
-                        self.events.progress(sent, sent, total, 0);
-                    }
+                Op::Send(b, ep) => self.port.send_on(*ep, b).map_err(End::Failed)?,
+                Op::Packet { data, ep, req, at, ready, resend, fail, retries, every, wait, error } => {
+                    self.send_packet(data, *ep, req, *at, (ready, resend, fail), *retries, *every, *wait, error.as_deref(), &mut last_packet, rx)?;
                 }
-                Op::Read { bytes, wait } => {
-                    self.port.recv(*bytes, *wait).map_err(End::Failed)?;
+                Op::Read { bytes, wait, ep } => {
+                    self.port.recv_on(*ep, *bytes, *wait).map_err(End::Failed)?;
                 }
                 Op::Delay(d) => self.pause_for(*d, rx)?,
-                Op::Expect { want, reject, wait, error } => {
+                Op::Expect { want, reject, wait, error, ep } => {
                     let deadline = Instant::now() + *wait;
                     let mut got: Vec<u8> = Vec::new();
                     loop {
@@ -662,7 +714,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                             return Err(e);
                         }
                         let left = deadline.saturating_duration_since(Instant::now());
-                        got.extend(self.port.recv(1, left.min(WAIT_SLICE)).map_err(End::Failed)?);
+                        got.extend(self.port.recv_on(*ep, 1, left.min(WAIT_SLICE)).map_err(End::Failed)?);
                         if program::contains(&got, want) {
                             break;
                         }
@@ -677,7 +729,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         }
                     }
                 }
-                Op::Poll { send, reply_bytes, reply_wait, until, not, live, every, wait, error } => {
+                Op::Poll { req, until, not, fail, live, every, wait, error } => {
                     let deadline = Instant::now() + *wait;
                     loop {
                         if *live {
@@ -686,8 +738,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                                 return Err(e);
                             }
                         }
-                        self.port.send(send).map_err(End::Failed)?;
-                        let r = self.port.recv(*reply_bytes, *reply_wait).map_err(End::Failed)?;
+                        let r = self.ask(req).map_err(End::Failed)?;
                         // A live poll, or one that waits for a state, is a status request: decoded and shown
                         let mut decoded: Option<String> = None;
                         if *live || matches!(until, Until::State(_)) {
@@ -712,6 +763,11 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         if decoded.as_deref() == Some("Alarm") {
                             return Err(End::Failed("Steuerung meldet Alarm".into()));
                         }
+                        if let (Until::Byte { at, .. }, false) = (until, fail.is_empty()) {
+                            if let Some(c) = r.get(*at).filter(|c| fail.contains(c)) {
+                                return Err(End::Failed(error.clone().unwrap_or_else(|| format!("Steuerung meldet Fehler (Status {c})"))));
+                            }
+                        }
                         if Instant::now() >= deadline {
                             return Err(End::Failed(error.clone().unwrap_or_else(|| "Steuerung wird nicht bereit".into())));
                         }
@@ -723,8 +779,84 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                     }
                 }
             }
+            // At most ~200 progress events per job
+            if report && op.sends() && (sent == total || sent * 200 / total.max(1) > shown) {
+                shown = sent * 200 / total.max(1);
+                self.events.progress(sent, sent, total, 0);
+            }
         }
         Ok(())
+    }
+
+    /// One status request of a poll or packet operation: write it, read the reply
+    fn ask(&mut self, req: &program::Request) -> Result<Vec<u8>, String> {
+        self.port.send_on(req.ep, &req.send)?;
+        self.port.recv_on(req.reply_ep, req.reply_bytes, req.reply_wait)
+    }
+
+    /// Asks until reply[at] is one of `want`, a fail code, or the time is up; returns the code
+    #[allow(clippy::too_many_arguments)]
+    fn await_code(&mut self, req: &program::Request, at: usize, want: &[&[u8]], fail: &[u8], every: Duration, wait: Duration, error: Option<&str>, rx: &Receiver<Cmd>) -> Result<u8, End> {
+        let deadline = Instant::now() + wait;
+        loop {
+            let r = self.ask(req).map_err(End::Failed)?;
+            if let Some(&c) = r.get(at) {
+                if want.iter().any(|w| w.contains(&c)) {
+                    return Ok(c);
+                }
+                if fail.contains(&c) {
+                    return Err(End::Failed(error.map(String::from).unwrap_or_else(|| format!("Steuerung meldet Fehler (Status {c})"))));
+                }
+            }
+            if Instant::now() >= deadline {
+                return Err(End::Failed(error.map(String::from).unwrap_or_else(|| "Steuerung wird nicht bereit".into())));
+            }
+            self.pause_for(every, rx)?;
+        }
+    }
+
+    /// A packet the controller confirms through its status (see `program`): wait for ready, write, wait for the
+    /// confirmation; a resend code writes it again, up to `retries` times. A resend code before the write refers to
+    /// the previous packet, which is written again first.
+    #[allow(clippy::too_many_arguments)]
+    fn send_packet(
+        &mut self,
+        data: &[u8],
+        ep: Option<u8>,
+        req: &program::Request,
+        at: usize,
+        (ready, resend, fail): (&[u8], &[u8], &[u8]),
+        retries: u32,
+        every: Duration,
+        wait: Duration,
+        error: Option<&str>,
+        last: &mut Option<(Vec<u8>, Option<u8>)>,
+        rx: &Receiver<Cmd>,
+    ) -> Result<(), End> {
+        let mut fails = 0u32;
+        let refused = |fails: u32| End::Failed(format!("Steuerung lehnt das Paket {fails}× ab (Prüfsumme)"));
+        let mut late = self.await_code(req, at, &[ready, resend], fail, every, wait, error, rx)?;
+        while resend.contains(&late) {
+            let Some((prev, prev_ep)) = last.clone() else { break };
+            fails += 1;
+            if fails > retries {
+                return Err(refused(fails));
+            }
+            self.port.send_on(prev_ep, &prev).map_err(End::Failed)?;
+            late = self.await_code(req, at, &[ready, resend], fail, every, wait, error, rx)?;
+        }
+        loop {
+            self.port.send_on(ep, data).map_err(End::Failed)?;
+            let c = self.await_code(req, at, &[ready, resend], fail, every, wait, error, rx)?;
+            if !resend.contains(&c) {
+                *last = Some((data.to_vec(), ep));
+                return Ok(());
+            }
+            fails += 1;
+            if fails > retries {
+                return Err(refused(fails));
+            }
+        }
     }
 
     /// Sleeps, checking for Stop every few milliseconds
@@ -899,23 +1031,25 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         if let Value::Object(m) = &mut input {
             m.insert("device".into(), self.cfg.device.clone());
         }
-        let upload = match self.rt.call("encodeJob", &input) {
-            Ok(out) => match program::parse(&out) {
-                Ok(Some(ops)) => Upload::Program(ops),
-                Ok(None) => match job_parts(&out, self.manifest.framing.chunk_bytes) {
-                    Ok(p) => Upload::Parts(p),
-                    Err(e) => {
-                        self.events.done(false, &Self::driver_err_str(e));
-                        return true;
-                    }
-                },
+        let out = match self.rt.call("encodeJob", &input) {
+            Ok(out) => out,
+            Err(e) => {
+                self.events.done(false, &Self::driver_err(e));
+                return true;
+            }
+        };
+        let estimate = job_estimate(&out);
+        let upload = match program::parse(&out) {
+            Ok(Some(ops)) => Upload::Program(ops),
+            Ok(None) => match job_parts(&out, self.manifest.framing.chunk_bytes) {
+                Ok(p) => Upload::Parts(p),
                 Err(e) => {
                     self.events.done(false, &Self::driver_err_str(e));
                     return true;
                 }
             },
             Err(e) => {
-                self.events.done(false, &Self::driver_err(e));
+                self.events.done(false, &Self::driver_err_str(e));
                 return true;
             }
         };
@@ -928,8 +1062,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         if let Err(e) = sent {
             return self.end(e);
         }
-        // The controller runs the job on its own; wait for it like the Ruida streamer does
-        let limit = Duration::from_secs(24 * 3600);
+        // The controller runs the job on its own; wait for it like the Ruida streamer does. A controller without
+        // status can't say when it is done: the driver's estimate stands in (none: done once written)
+        let limit = if self.manifest.can(Capability::Status) { Duration::from_secs(24 * 3600) } else { estimate };
         match self.wait_idle(rx, limit, None) {
             Ok(()) => self.finish(true),
             Err(e) => self.end(e),
@@ -972,6 +1107,15 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     }
 }
 
+/// Longest a job of a controller without status is waited for after the upload (the driver's `estimatedMs`)
+const MAX_ESTIMATE: Duration = Duration::from_secs(24 * 3600);
+
+/// The driver's estimate of how long the job runs after it was written (`estimatedMs`), for controllers that
+/// report no status
+fn job_estimate(out: &Value) -> Duration {
+    out.get("estimatedMs").and_then(|v| v.as_f64()).filter(|v| v.is_finite() && *v > 0.0).map(|v| Duration::from_millis(v as u64).min(MAX_ESTIMATE)).unwrap_or_default()
+}
+
 /// What a job writes: chunks or packets, or a program that talks with the controller
 enum Upload {
     Parts(Vec<Vec<u8>>),
@@ -988,12 +1132,15 @@ fn command_ops(out: &Value) -> Result<Vec<Op>, String> {
         let send = hex_field(v, "send")?;
         let mut ops = Vec::new();
         if !send.is_empty() {
-            ops.push(Op::Send(send));
+            ops.push(Op::Send(send, program::endpoint(v, "ep", false)?));
         }
         let n = v.get("replyBytes").and_then(|n| n.as_u64()).unwrap_or(0) as usize;
         if n > 0 {
             let ms = v.get("replyMs").and_then(|m| m.as_u64()).map(Duration::from_millis).unwrap_or(REPLY_WAIT);
-            ops.push(Op::Read { bytes: n.min(MAX_REPLY_BYTES), wait: ms.min(MAX_REPLY_WAIT) });
+            ops.push(Op::Read { bytes: n.min(MAX_REPLY_BYTES), wait: ms.min(MAX_REPLY_WAIT), ep: program::endpoint(v, "replyEp", true)? });
+        }
+        if let Some(d) = v.get("delayMs").and_then(|d| d.as_u64()) {
+            ops.push(Op::Delay(Duration::from_millis(d).min(MAX_STEP_DELAY)));
         }
         Ok(ops)
     };

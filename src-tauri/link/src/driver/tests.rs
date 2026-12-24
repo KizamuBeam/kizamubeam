@@ -195,6 +195,33 @@ fn manifest_usb_needs_ids_and_bulk_endpoints() {
     assert!(m(r#""usb","serial""#, r#","baud":115200,"usb":{"ids":[{"vid":"9588","pid":"9899"}],"interface":1,"out":"01","in":"81","readBytes":64}"#).is_ok());
 }
 
+#[test]
+fn manifest_usb_extras_are_checked() {
+    let m = |usb: &str| DriverManifest::from_json(&format!(r#"{{"api":1,"transport":{{"kinds":["usb"],"usb":{{"ids":[{{"vid":"1a86","pid":"5512"}}],"out":"02","in":"82"{usb}}}}},"capabilities":["status"],"stopSequence":"18"}}"#));
+    let man = m(r#","endpoints":["06","88"],"clearHalt":true,"init":[{"request":"b1","value":258}],"announce":{"out":"01","in":"81","ok":"01"}"#).unwrap();
+    let u = man.transport.usb.as_ref().unwrap();
+    assert_eq!(u.extra_endpoints(), vec![0x06, 0x88]);
+    assert!(u.clear_halt);
+    assert_eq!((u.init[0].request_byte(), u.init[0].value, u.init[0].index), (0xb1, 0x0102, 0));
+    let a = u.announce.as_ref().unwrap();
+    assert_eq!((a.out_endpoint(), a.in_endpoint(), a.ok_byte(), a.retries), (0x01, 0x81, 0x01, 10));
+    assert_eq!(a.length(0x123), Some(vec![0x01, 0x23]));
+    assert_eq!(a.length(0x10000), None, "two bytes hold at most 65535");
+    for bad in [
+        r#","endpoints":["00"]"#,
+        r#","endpoints":["02"]"#,
+        r#","endpoints":["06","06"]"#,
+        r#","endpoints":["01","02","03","04","05","06","07","08","09"]"#,
+        r#","init":[{"request":"b1b2"}]"#,
+        r#","init":[{"request":"b1","type":64}]"#,
+        r#","announce":{"out":"81","in":"01","ok":"01"}"#,
+        r#","announce":{"out":"01","in":"81","ok":"01","bytes":3}"#,
+        r#","announce":{"out":"02","in":"81","ok":"01"}"#,
+    ] {
+        assert!(m(bad).is_err(), "{bad}");
+    }
+}
+
 // ---------- streamer ----------
 
 #[derive(Default)]
@@ -739,9 +766,18 @@ fn program_ops_are_parsed_and_checked() {
     .unwrap()
     .unwrap();
     assert_eq!(ops.len(), 5);
-    assert_eq!(ops[0], program::Op::Send(vec![0xa5]));
-    assert!(matches!(&ops[3], program::Op::Poll { until: program::Until::Byte { mask: 255, at: 0, .. }, reply_bytes: 9, .. }));
+    assert_eq!(ops[0], program::Op::Send(vec![0xa5], None));
+    assert!(matches!(&ops[3], program::Op::Poll { until: program::Until::Byte { mask: 255, at: 0, .. }, req: program::Request { reply_bytes: 9, .. }, .. }));
     assert_eq!(program::parse(&json!({ "data": "00" })).unwrap(), None);
+    let ops = program::parse(&json!({ "program": [
+        { "send": "0102", "ep": "06" }, { "read": 12, "ep": "88" },
+        { "packet": "a6", "ep": "02", "poll": { "send": "a0", "replyBytes": 6, "replyEp": "82" }, "at": 1, "ready": [206, 236], "resend": [207], "fail": [239], "ms": 1000 },
+    ] }))
+    .unwrap()
+    .unwrap();
+    assert_eq!(ops[0], program::Op::Send(vec![1, 2], Some(0x06)));
+    assert!(matches!(&ops[1], program::Op::Read { bytes: 12, ep: Some(0x88), .. }));
+    assert!(matches!(&ops[2], program::Op::Packet { at: 1, retries: 3, ep: Some(0x02), req: program::Request { reply_ep: Some(0x82), .. }, .. }));
     for bad in [
         json!({ "program": [] }),
         json!({ "program": [{ "read": 1 }] }),
@@ -755,6 +791,14 @@ fn program_ops_are_parsed_and_checked() {
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "state": "Idle", "at": 0, "value": 0, "ms": 10 }] }),
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "ms": 3600000 }] }),
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "not": 1, "ms": 10 }] }),
+        json!({ "program": [{ "send": "00", "ep": "86" }] }),
+        json!({ "program": [{ "send": "00" }, { "read": 1, "ep": "06" }] }),
+        json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 6, "ready": [206], "ms": 10 }] }),
+        json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "ready": [], "ms": 10 }] }),
+        json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "ready": [206], "resend": [206], "ms": 10 }] }),
+        json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "ready": [300], "ms": 10 }] }),
+        json!({ "program": [{ "poll": { "send": "a0", "replyBytes": 6 }, "state": "Idle", "fail": [237], "ms": 10 }] }),
+        json!({ "program": [{ "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "value": 205, "fail": 237, "ms": 10 }] }),
     ] {
         assert!(program::parse(&bad).is_err(), "{bad}");
     }
@@ -929,3 +973,238 @@ fn poll_can_wait_for_the_decoded_state() {
     assert_eq!(sent_hex(&ctl).iter().filter(|h| *h == "b1").count() >= 3, true);
 }
 
+
+// ---------- endpoints, packets with status confirmation, controllers without status ----------
+
+/// A board that confirms packets through its status (like a K40's CH341): `a0` asks, the reply's byte 1 is 206
+/// (ready), 207 (bad checksum: the packet before is refused) or 238 (busy, for `busy_left` asks). Packets that
+/// start with `ee` arrive damaged `bad_left` times. Writes on endpoint 06 are recorded apart.
+#[derive(Default)]
+struct PacketBoard {
+    sent: Vec<Vec<u8>>,
+    on_ep: Vec<(u8, Vec<u8>)>,
+    status: u8,
+    busy_left: usize,
+    bad_left: usize,
+    /// Once this many packets were written, the next ask reports a bad checksum (a late refusal)
+    late_after: Option<usize>,
+    reply: Vec<u8>,
+}
+
+#[derive(Clone, Default)]
+struct FakeBoard(Arc<Mutex<PacketBoard>>);
+
+impl DriverTransport for FakeBoard {
+    fn send(&mut self, data: &[u8]) -> Result<(), String> {
+        let mut b = self.0.lock().unwrap();
+        if data == [0xa0] {
+            let late = b.late_after == Some(b.sent.len()) && b.status == 206;
+            if late {
+                b.late_after = None;
+            }
+            let st = if late {
+                207
+            } else if b.busy_left > 0 {
+                b.busy_left -= 1;
+                238
+            } else if b.status == 0 {
+                206
+            } else {
+                b.status
+            };
+            b.reply = vec![0xff, st, 0, 0, 0, 0];
+            return Ok(());
+        }
+        b.sent.push(data.to_vec());
+        if data.first() == Some(&0xee) && b.bad_left > 0 {
+            b.bad_left -= 1;
+            b.status = 207;
+        } else {
+            b.status = 206;
+        }
+        Ok(())
+    }
+
+    fn recv(&mut self, want: usize, _wait: Duration) -> Result<Vec<u8>, String> {
+        let mut b = self.0.lock().unwrap();
+        let n = if want == 0 { b.reply.len() } else { want.min(b.reply.len()) };
+        Ok(b.reply.drain(..n).collect())
+    }
+
+    fn send_on(&mut self, ep: Option<u8>, data: &[u8]) -> Result<(), String> {
+        match ep {
+            None => self.send(data),
+            Some(0x06) => {
+                let mut b = self.0.lock().unwrap();
+                b.on_ep.push((0x06, data.to_vec()));
+                b.reply = vec![0x88, data[0]];
+                Ok(())
+            }
+            Some(e) => Err(format!("no endpoint {e:02x}")),
+        }
+    }
+
+    fn recv_on(&mut self, ep: Option<u8>, want: usize, wait: Duration) -> Result<Vec<u8>, String> {
+        match ep {
+            None | Some(0x88) => self.recv(want, wait),
+            Some(e) => Err(format!("no endpoint {e:02x}")),
+        }
+    }
+}
+
+const PACKET_DRIVER: &str = r#"
+const poll = { send: 'a0', replyBytes: 6 };
+const pk = (h) => ({ packet: h, poll, at: 1, ready: [206, 236], resend: [207], fail: [239], retries: 2, everyMs: 1, ms: 300 });
+globalThis.plugin = {
+  encodeCommand(c) {
+    if (c.cmd === 'connect') return { steps: [{ send: '0b', ep: '06', replyBytes: 2, replyEp: '88', delayMs: 1 }] };
+    if (c.cmd === 'status') return { send: 'a0', replyBytes: 6 };
+    if (c.cmd === 'move') return { program: [pk('ee' + Math.round(c.x).toString(16).padStart(2, '0'))] };
+    if (c.cmd === 'home') return { program: [{ send: '12' }, { expect: '99', ms: 50, error: 'no home' }] };
+    return null;
+  },
+  decode(d) {
+    if (d.cmd === 'connect') return { ok: d.rx === '880b' };
+    if (d.cmd === 'status') return { state: d.rx.substr(2, 2) === 'ce' ? 'Idle' : 'Run' };
+    return {};
+  },
+  encodeJob(j) {
+    return { program: j.moves.x.map((x, i) => pk((i === 1 ? 'ee' : '11') + Math.round(x).toString(16).padStart(2, '0'))) };
+  },
+};
+"#;
+
+fn board_streamer(board: &FakeBoard) -> (DriverStreamer<FakeBoard, Log>, Log) {
+    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"pollMs":50,"stopSequence":"00ff","capabilities":["status","job","move","home"]}"#).unwrap();
+    let log = Log::default();
+    let s = DriverStreamer::connect(js(PACKET_DRIVER), m, board.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
+    (s, log)
+}
+
+#[test]
+fn steps_may_name_other_endpoints() {
+    let board = FakeBoard::default();
+    let (_s, _log) = board_streamer(&board);
+    assert_eq!(board.0.lock().unwrap().on_ep, vec![(0x06, vec![0x0b])]);
+}
+
+#[test]
+fn packets_wait_for_ready_and_are_written_again_after_a_bad_checksum() {
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().busy_left = 3;
+    board.0.lock().unwrap().bad_left = 1;
+    let (mut s, log) = board_streamer(&board);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5), (30.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    let sent: Vec<String> = board.0.lock().unwrap().sent.iter().map(|b| to_hex(b)).collect();
+    // The damaged packet went out twice, the others once, in order
+    assert_eq!(sent, ["110a", "ee14", "ee14", "111e"]);
+}
+
+#[test]
+fn packets_refused_too_often_end_the_job_with_stop() {
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().bad_left = 10;
+    let (mut s, log) = board_streamer(&board);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5), (30.0, 10.0, 0.5)])), &rx);
+    assert!(log.last().starts_with("done false Steuerung lehnt das Paket"), "{}", log.last());
+    let sent: Vec<String> = board.0.lock().unwrap().sent.iter().map(|b| to_hex(b)).collect();
+    assert_eq!(sent.iter().filter(|h| *h == "ee14").count(), 3, "first write and two retries");
+    assert_eq!(sent.last().unwrap(), "00ff");
+    assert!(!sent.contains(&"111e".to_string()));
+}
+
+#[test]
+fn a_fail_code_ends_the_job() {
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().status = 239;
+    let (mut s, log) = board_streamer(&board);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0)])), &rx);
+    assert_eq!(log.last(), "done false Steuerung meldet Fehler (Status 239)");
+}
+
+#[test]
+fn a_poll_ends_at_a_fail_code_instead_of_waiting_on() {
+    // The board answers 207 after a write starting with ee
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().bad_left = 2;
+    let src = PACKET_DRIVER.replace(
+        "return { program: j.moves.x.map",
+        "if (j.name === 'p') return { program: [{ send: 'ee' }, { poll, at: 1, value: 205, fail: j.fail, everyMs: 1, ms: 300 }] };\n    return { program: j.moves.x.map",
+    );
+    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"pollMs":50,"stopSequence":"00ff","capabilities":["status","job"]}"#).unwrap();
+    let log = Log::default();
+    let mut s = DriverStreamer::connect(js(&src), m, board.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
+    let (_tx, rx) = channel();
+    let mut j: serde_json::Value = serde_json::from_str(&job(&[(10.0, 10.0, 0.0)])).unwrap();
+    j["name"] = json!("p");
+    j["fail"] = json!([237, 207]);
+    let start = Instant::now();
+    s.handle_cmd(Cmd::DriverJob(j.to_string()), &rx);
+    assert_eq!(log.last(), "done false Steuerung meldet Fehler (Status 207)");
+    assert!(start.elapsed() < Duration::from_millis(250));
+    // Without fail codes the poll waits until its time is up
+    j["fail"] = json!([]);
+    s.handle_cmd(Cmd::DriverJob(j.to_string()), &rx);
+    assert_eq!(log.last(), "done false Steuerung wird nicht bereit");
+}
+
+#[test]
+fn a_late_refusal_writes_the_previous_packet_again() {
+    // The board confirms the first packet, then reports a bad checksum for it at the next ready check
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().late_after = Some(1);
+    let (mut s, log) = board_streamer(&board);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (30.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    let sent: Vec<String> = board.0.lock().unwrap().sent.iter().map(|b| to_hex(b)).collect();
+    assert_eq!(sent, ["110a", "110a", "ee1e"]);
+}
+
+#[test]
+fn a_job_without_status_waits_for_the_drivers_estimate() {
+    let src = JS_DRIVER.replace("return { data: hex(out) };", "return { data: hex(out), estimatedMs: 300 };");
+    let (mut s, _ctl, log) = streamer_caps(&src, r#""job""#);
+    let (_tx, rx) = channel();
+    let start = Instant::now();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    assert!(start.elapsed() >= Duration::from_millis(300));
+    // Without an estimate the job is done once written
+    let (mut s, _ctl, log) = streamer_caps(JS_DRIVER, r#""job""#);
+    let start = Instant::now();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    assert!(start.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn live_commands_may_answer_with_a_program() {
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().bad_left = 1;
+    let (mut s, log) = board_streamer(&board);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("G0 X20 Y10".into()), &rx);
+    assert_eq!(log.last(), "ok");
+    let sent: Vec<String> = board.0.lock().unwrap().sent.iter().map(|b| to_hex(b)).collect();
+    assert_eq!(sent, ["ee14", "ee14"], "a damaged move packet is written again");
+    // A failed program reaches the console as an error
+    s.handle_cmd(Cmd::Line("$H".into()), &rx);
+    assert_eq!(log.last(), "error: no home");
+}
+
+#[test]
+fn status_may_not_answer_with_a_program() {
+    let src = JS_DRIVER.replace("case 'status': return { send: 'b1', replyBytes: 9 };", "case 'status': return { program: [{ send: 'b1' }] };");
+    let (mut s, _ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Realtime(b'?'), &rx);
+    for _ in 0..3 {
+        let _ = s.poll();
+    }
+    assert!(log.has("program is not allowed in the answer to status"), "{:?}", log.0.lock().unwrap());
+}

@@ -1,5 +1,8 @@
 //! USB transport for driver plugins (`transport.kinds` contains `usb`): bulk OUT/IN endpoints of a device
 //! without a serial port, such as BJJCZ galvo boards. Desktop only (feature `usb`, crate nusb, no libusb).
+//! A driver may also list further bulk endpoints (`endpoints`, addressed by `ep` in steps and programs), vendor
+//! control requests the host sends after claiming (`init`, e.g. a CH341's EPP mode) and a length announcement on
+//! interrupt endpoints before every write (`announce`, Newly boards).
 //!
 //! The device is chosen by a string the device dialog stores: `vvvv:pppp`, optionally `vvvv:pppp:serial`;
 //! empty means the first connected device the driver supports.
@@ -67,14 +70,19 @@ pub fn pick(found: &[(u16, u16, Option<String>)], ids: &[(u16, u16)], want: &str
 #[cfg(feature = "usb")]
 mod imp {
     use super::*;
-    use crate::driver::manifest::UsbSpec;
+    use crate::driver::manifest::{UsbAnnounce, UsbSpec};
     use crate::driver::streamer::DriverTransport;
     use std::time::{Duration, Instant};
-    use nusb::transfer::{Buffer, Bulk, In, Out};
+    use nusb::transfer::{Buffer, Bulk, ControlOut, ControlType, In, Interrupt, Out, Recipient};
     use nusb::{Endpoint, Interface, MaybeFuture};
 
     /// How long one bulk write may take before the connection counts as lost
     const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+    /// How long an init control request may take
+    const CONTROL_TIMEOUT: Duration = Duration::from_millis(1500);
+    /// Wait for the go-ahead after a length announcement, and pause before announcing again
+    const ANNOUNCE_WAIT: Duration = Duration::from_millis(500);
+    const ANNOUNCE_RETRY: Duration = Duration::from_millis(100);
 
     /// Connected devices the driver supports (all of `ids`)
     pub fn list(ids: &[(u16, u16)]) -> Result<Vec<UsbDeviceInfo>, String> {
@@ -104,42 +112,18 @@ mod imp {
         format!("{e}.{os}")
     }
 
-    pub struct UsbTransport {
-        out: Endpoint<Bulk, Out>,
-        input: Endpoint<Bulk, In>,
-        /// Size of one read request, a multiple of the IN endpoint's packet size
+    /// An IN endpoint with the bytes of a finished read the caller didn't take yet
+    struct Reader<T: nusb::transfer::BulkOrInterrupt> {
+        ep: Endpoint<T, In>,
+        /// Size of one read request, a multiple of the endpoint's packet size
         read_len: usize,
-        /// Bytes of a finished read that the caller didn't take yet
         spare: Vec<u8>,
-        _iface: Interface,
     }
 
-    impl UsbTransport {
-        /// Opens the device chosen by `want` (see the module docs) and claims the driver's interface
-        pub fn open(spec: &UsbSpec, want: &str) -> Result<Self, String> {
-            let ids = spec.id_pairs();
-            let devs: Vec<_> = nusb::list_devices().wait().map_err(|e| e.to_string())?.collect();
-            let found: Vec<_> = devs.iter().map(|d| (d.vendor_id(), d.product_id(), d.serial_number().map(str::to_string))).collect();
-            let info = &devs[pick(&found, &ids, want)?];
-            let name = device_id(info.vendor_id(), info.product_id(), info.serial_number());
-            let dev = info.open().wait().map_err(|e| format!("USB {name}: {}", open_hint(&e)))?;
-            let iface = dev.detach_and_claim_interface(spec.interface).wait().map_err(|e| format!("USB {name}: {}", open_hint(&e)))?;
-            let out = iface.endpoint::<Bulk, Out>(spec.out_endpoint()).map_err(|e| format!("USB {name}, Endpunkt {:02x}: {e}", spec.out_endpoint()))?;
-            let input = iface.endpoint::<Bulk, In>(spec.in_endpoint()).map_err(|e| format!("USB {name}, Endpunkt {:02x}: {e}", spec.in_endpoint()))?;
-            let mps = input.max_packet_size().max(1);
-            let read_len = spec.read_bytes.div_ceil(mps) * mps;
-            Ok(UsbTransport { out, input, read_len, spare: Vec::new(), _iface: iface })
-        }
-    }
-
-    impl DriverTransport for UsbTransport {
-        fn send(&mut self, data: &[u8]) -> Result<(), String> {
-            let c = self.out.transfer_blocking(Buffer::from(data.to_vec()), WRITE_TIMEOUT);
-            c.status.map_err(|e| format!("USB: {e}"))?;
-            if c.actual_len != data.len() {
-                return Err(format!("USB: nur {} von {} Bytes geschrieben", c.actual_len, data.len()));
-            }
-            Ok(())
+    impl<T: nusb::transfer::BulkOrInterrupt> Reader<T> {
+        fn new(ep: Endpoint<T, In>, want: usize) -> Self {
+            let mps = ep.max_packet_size().max(1);
+            Reader { read_len: want.max(1).div_ceil(mps) * mps, ep, spare: Vec::new() }
         }
 
         fn recv(&mut self, want: usize, wait: Duration) -> Result<Vec<u8>, String> {
@@ -151,11 +135,11 @@ mod imp {
                     break;
                 }
                 // One read stays submitted between calls, so a reply that comes late isn't lost
-                if self.input.pending() == 0 {
-                    let buf = self.input.allocate(self.read_len);
-                    self.input.submit(buf);
+                if self.ep.pending() == 0 {
+                    let buf = self.ep.allocate(self.read_len);
+                    self.ep.submit(buf);
                 }
-                let Some(c) = self.input.wait_next_complete(left) else { break };
+                let Some(c) = self.ep.wait_next_complete(left) else { break };
                 if let Err(e) = c.status {
                     return Err(format!("USB: {e}"));
                 }
@@ -168,10 +152,141 @@ mod imp {
         }
     }
 
+    impl<T: nusb::transfer::BulkOrInterrupt> Drop for Reader<T> {
+        fn drop(&mut self) {
+            self.ep.cancel_all();
+        }
+    }
+
+    fn write<T: nusb::transfer::BulkOrInterrupt>(ep: &mut Endpoint<T, Out>, data: &[u8]) -> Result<(), String> {
+        let c = ep.transfer_blocking(Buffer::from(data.to_vec()), WRITE_TIMEOUT);
+        c.status.map_err(|e| format!("USB: {e}"))?;
+        if c.actual_len != data.len() {
+            return Err(format!("USB: nur {} von {} Bytes geschrieben", c.actual_len, data.len()));
+        }
+        Ok(())
+    }
+
+    /// Interrupt endpoints of a length announcement (`transport.usb.announce`)
+    struct Announce {
+        spec: UsbAnnounce,
+        out: Endpoint<Interrupt, Out>,
+        input: Reader<Interrupt>,
+    }
+
+    pub struct UsbTransport {
+        out: Endpoint<Bulk, Out>,
+        input: Reader<Bulk>,
+        /// Further endpoints the driver listed, by address
+        outs: Vec<(u8, Endpoint<Bulk, Out>)>,
+        ins: Vec<(u8, Reader<Bulk>)>,
+        announce: Option<Announce>,
+        _iface: Interface,
+    }
+
+    impl UsbTransport {
+        /// Opens the device chosen by `want` (see the module docs), claims the driver's interface and sends its
+        /// init requests
+        pub fn open(spec: &UsbSpec, want: &str) -> Result<Self, String> {
+            let ids = spec.id_pairs();
+            let devs: Vec<_> = nusb::list_devices().wait().map_err(|e| e.to_string())?.collect();
+            let found: Vec<_> = devs.iter().map(|d| (d.vendor_id(), d.product_id(), d.serial_number().map(str::to_string))).collect();
+            let info = &devs[pick(&found, &ids, want)?];
+            let name = device_id(info.vendor_id(), info.product_id(), info.serial_number());
+            let dev = info.open().wait().map_err(|e| format!("USB {name}: {}", open_hint(&e)))?;
+            let iface = dev.detach_and_claim_interface(spec.interface).wait().map_err(|e| format!("USB {name}: {}", open_hint(&e)))?;
+            let ep_err = |a: u8, e: nusb::Error| format!("USB {name}, Endpunkt {a:02x}: {e}");
+            let clear = spec.clear_halt;
+            macro_rules! open_ep {
+                ($kind:ty, $dir:ty, $addr:expr) => {{
+                    let a: u8 = $addr;
+                    let mut ep = iface.endpoint::<$kind, $dir>(a).map_err(|e| ep_err(a, e))?;
+                    if clear {
+                        ep.clear_halt().wait().map_err(|e| ep_err(a, e))?;
+                    }
+                    ep
+                }};
+            }
+            let out = open_ep!(Bulk, Out, spec.out_endpoint());
+            let input = Reader::new(open_ep!(Bulk, In, spec.in_endpoint()), spec.read_bytes);
+            let (mut outs, mut ins) = (Vec::new(), Vec::new());
+            for a in spec.extra_endpoints() {
+                if a & 0x80 == 0 {
+                    outs.push((a, open_ep!(Bulk, Out, a)));
+                } else {
+                    ins.push((a, Reader::new(open_ep!(Bulk, In, a), spec.read_bytes)));
+                }
+            }
+            let announce = match &spec.announce {
+                Some(a) => Some(Announce { out: open_ep!(Interrupt, Out, a.out_endpoint()), input: Reader::new(open_ep!(Interrupt, In, a.in_endpoint()), 1), spec: a.clone() }),
+                None => None,
+            };
+            for c in &spec.init {
+                let req = ControlOut { control_type: ControlType::Vendor, recipient: Recipient::Device, request: c.request_byte(), value: c.value, index: c.index, data: &c.data_bytes() };
+                iface.control_out(req, CONTROL_TIMEOUT).wait().map_err(|e| format!("USB {name}, Steueranfrage {:02x}: {e}", c.request_byte()))?;
+            }
+            Ok(UsbTransport { out, input, outs, ins, announce, _iface: iface })
+        }
+
+        /// Announces a write of `len` bytes and waits for the device's go-ahead
+        fn announce(&mut self, len: usize) -> Result<(), String> {
+            let Some(a) = &mut self.announce else { return Ok(()) };
+            let Some(head) = a.spec.length(len) else { return Err(format!("USB: {len} Bytes sind zu viel für eine Ankündigung")) };
+            for i in 0..=a.spec.retries {
+                if i > 0 {
+                    std::thread::sleep(ANNOUNCE_RETRY);
+                }
+                write(&mut a.out, &head)?;
+                if a.input.recv(1, ANNOUNCE_WAIT)?.first() == Some(&a.spec.ok_byte()) {
+                    return Ok(());
+                }
+            }
+            Err("USB: das Gerät nimmt die Daten nicht an (keine Freigabe)".into())
+        }
+    }
+
+    impl DriverTransport for UsbTransport {
+        fn send(&mut self, data: &[u8]) -> Result<(), String> {
+            self.announce(data.len())?;
+            write(&mut self.out, data)
+        }
+
+        fn recv(&mut self, want: usize, wait: Duration) -> Result<Vec<u8>, String> {
+            self.input.recv(want, wait)
+        }
+
+        fn send_on(&mut self, ep: Option<u8>, data: &[u8]) -> Result<(), String> {
+            match ep {
+                None => self.send(data),
+                Some(a) if a == self.out.endpoint_address() => self.send(data),
+                Some(a) => match self.outs.iter_mut().find(|(x, _)| *x == a) {
+                    Some((_, e)) => write(e, data),
+                    None => Err(format!("USB: Endpunkt {a:02x} steht nicht in transport.usb.endpoints")),
+                },
+            }
+        }
+
+        fn recv_on(&mut self, ep: Option<u8>, want: usize, wait: Duration) -> Result<Vec<u8>, String> {
+            match ep {
+                None => self.recv(want, wait),
+                Some(a) if a == self.input.ep.endpoint_address() => self.recv(want, wait),
+                Some(a) => match self.ins.iter_mut().find(|(x, _)| *x == a) {
+                    Some((_, r)) => r.recv(want, wait),
+                    None => Err(format!("USB: Endpunkt {a:02x} steht nicht in transport.usb.endpoints")),
+                },
+            }
+        }
+    }
+
     impl Drop for UsbTransport {
         fn drop(&mut self) {
-            self.input.cancel_all();
             self.out.cancel_all();
+            for (_, e) in &mut self.outs {
+                e.cancel_all();
+            }
+            if let Some(a) = &mut self.announce {
+                a.out.cancel_all();
+            }
         }
     }
 }

@@ -19,7 +19,18 @@
 //!                                                            ms may be up to 24 h: waiting for one part of a
 //!                                                            job to finish before the next is uploaded
 //! { "delayMs": 100 }                                         pause between writes
+//! { "packet": "hex", "poll": { … }, "at": 1, "ready": [206, 236], "resend": [207], "fail": [239],
+//!   "retries": 3, "everyMs": 5, "ms": 30000, "error": "…" }
+//!                                                            write a packet the controller confirms through its
+//!                                                            status: ask until reply[at] is a ready (or resend)
+//!                                                            code, write, ask again; a resend code writes the
+//!                                                            same packet again (bad checksum), a fail code ends
+//!                                                            the job. A resend code before the write is a late
+//!                                                            refusal of the previous packet, written again first.
 //! ```
+//!
+//! On USB, `send`, `read`, `expect`, `packet` and the poll's request may name another endpoint of the device with
+//! `"ep": "06"` (it must be listed in `transport.usb.endpoints`), and the poll's reply with `"replyEp": "88"`.
 
 use super::manifest::parse_hex;
 use serde_json::Value;
@@ -38,11 +49,23 @@ const MAX_READ: usize = 64 * 1024;
 
 #[derive(Debug, PartialEq)]
 pub enum Op {
-    Send(Vec<u8>),
-    Read { bytes: usize, wait: Duration },
-    Expect { want: Vec<u8>, reject: Vec<Vec<u8>>, wait: Duration, error: Option<String> },
-    Poll { send: Vec<u8>, reply_bytes: usize, reply_wait: Duration, until: Until, not: bool, live: bool, every: Duration, wait: Duration, error: Option<String> },
+    /// Bytes, and the endpoint to write them on (None: the transport's own)
+    Send(Vec<u8>, Option<u8>),
+    Read { bytes: usize, wait: Duration, ep: Option<u8> },
+    Expect { want: Vec<u8>, reject: Vec<Vec<u8>>, wait: Duration, error: Option<String>, ep: Option<u8> },
+    Poll { req: Request, until: Until, not: bool, fail: Vec<u8>, live: bool, every: Duration, wait: Duration, error: Option<String> },
+    Packet { data: Vec<u8>, ep: Option<u8>, req: Request, at: usize, ready: Vec<u8>, resend: Vec<u8>, fail: Vec<u8>, retries: u32, every: Duration, wait: Duration, error: Option<String> },
     Delay(Duration),
+}
+
+/// A status request inside a poll or packet operation: what to write and how to read the reply
+#[derive(Debug, PartialEq)]
+pub struct Request {
+    pub send: Vec<u8>,
+    pub ep: Option<u8>,
+    pub reply_bytes: usize,
+    pub reply_wait: Duration,
+    pub reply_ep: Option<u8>,
 }
 
 /// What a poll waits for
@@ -56,7 +79,48 @@ pub enum Until {
 
 impl Op {
     pub fn sends(&self) -> bool {
-        matches!(self, Op::Send(_))
+        matches!(self, Op::Send(..) | Op::Packet { .. })
+    }
+}
+
+/// An endpoint address from `"ep"` / `"replyEp"`: OUT (01 … 0f) or IN (81 … 8f); None when the key is missing
+pub fn endpoint(o: &Value, key: &str, input: bool) -> Result<Option<u8>, String> {
+    match o.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => match v.as_str().and_then(parse_hex).as_deref() {
+            Some([b]) if (b & 0x80 != 0) == input && b & 0x70 == 0 && b & 0x0f != 0 => Ok(Some(*b)),
+            _ => Err(format!("{key}: {} endpoint address in hex expected", if input { "IN (81 … 8f)" } else { "OUT (01 … 0f)" })),
+        },
+    }
+}
+
+/// The request of a poll or packet: `{ send, replyBytes, replyMs, ep, replyEp }`
+fn request(p: &Value) -> Result<Request, String> {
+    if !p.is_object() {
+        return Err("poll: { send, replyBytes, replyMs } expected".into());
+    }
+    only(p, &["send", "replyBytes", "replyMs", "ep", "replyEp"])?;
+    let reply_bytes = int(p, "replyBytes", MAX_READ as u64, None)? as usize;
+    if reply_bytes == 0 {
+        return Err("poll: replyBytes must be at least 1".into());
+    }
+    Ok(Request {
+        send: hex(p.get("send"), "poll.send", 1)?,
+        ep: endpoint(p, "ep", false)?,
+        reply_bytes,
+        reply_wait: ms(p, "replyMs", Some(500))?.min(Duration::from_secs(10)),
+        reply_ep: endpoint(p, "replyEp", true)?,
+    })
+}
+
+/// Up to 16 status codes (0 … 255)
+fn codes(o: &Value, key: &str, required: bool) -> Result<Vec<u8>, String> {
+    match o.get(key) {
+        None | Some(Value::Null) if !required => Ok(Vec::new()),
+        Some(Value::Array(l)) if l.len() <= 16 && (!required || !l.is_empty()) => {
+            l.iter().map(|v| v.as_u64().filter(|&n| n <= 255).map(|n| n as u8).ok_or_else(|| format!("{key}: numbers 0 … 255 expected"))).collect()
+        }
+        _ => Err(format!("{key}: list of up to 16 numbers 0 … 255 expected")),
     }
 }
 
@@ -98,38 +162,57 @@ fn op(o: &Value) -> Result<Op, String> {
         return Err("object expected".into());
     }
     if o.get("send").is_some() {
-        only(o, &["send"])?;
-        return Ok(Op::Send(hex(o.get("send"), "send", 1)?));
+        only(o, &["send", "ep"])?;
+        return Ok(Op::Send(hex(o.get("send"), "send", 1)?, endpoint(o, "ep", false)?));
     }
     if o.get("read").is_some() {
-        only(o, &["read", "ms"])?;
-        return Ok(Op::Read { bytes: int(o, "read", MAX_READ as u64, None)? as usize, wait: ms(o, "ms", Some(500))? });
+        only(o, &["read", "ms", "ep"])?;
+        return Ok(Op::Read { bytes: int(o, "read", MAX_READ as u64, None)? as usize, wait: ms(o, "ms", Some(500))?, ep: endpoint(o, "ep", true)? });
+    }
+    if o.get("packet").is_some() {
+        only(o, &["packet", "ep", "poll", "at", "ready", "resend", "fail", "retries", "everyMs", "ms", "error"])?;
+        let req = request(o.get("poll").unwrap_or(&Value::Null))?;
+        let at = int(o, "at", MAX_READ as u64, None)? as usize;
+        if at >= req.reply_bytes {
+            return Err("packet: at must lie inside replyBytes".into());
+        }
+        let (ready, resend, fail) = (codes(o, "ready", true)?, codes(o, "resend", false)?, codes(o, "fail", false)?);
+        if resend.iter().chain(&fail).any(|c| ready.contains(c)) || resend.iter().any(|c| fail.contains(c)) {
+            return Err("packet: ready, resend and fail codes must differ".into());
+        }
+        return Ok(Op::Packet {
+            data: hex(o.get("packet"), "packet", 1)?,
+            ep: endpoint(o, "ep", false)?,
+            req,
+            at,
+            ready,
+            resend,
+            fail,
+            retries: int(o, "retries", 10, Some(3))? as u32,
+            every: ms(o, "everyMs", Some(5))?.min(Duration::from_secs(10)),
+            wait: ms(o, "ms", None)?,
+            error: error_text(o)?,
+        });
     }
     if o.get("expect").is_some() {
-        only(o, &["expect", "reject", "ms", "error"])?;
+        only(o, &["expect", "reject", "ms", "error", "ep"])?;
         let reject = match o.get("reject") {
             None | Some(Value::Null) => Vec::new(),
             Some(Value::Array(l)) if l.len() <= 16 => l.iter().map(|r| hex(Some(r), "reject", 1)).collect::<Result<_, _>>()?,
             Some(_) => return Err("reject: up to 16 hex strings expected".into()),
         };
-        return Ok(Op::Expect { want: hex(o.get("expect"), "expect", 1)?, reject, wait: ms(o, "ms", None)?, error: error_text(o)? });
+        return Ok(Op::Expect { want: hex(o.get("expect"), "expect", 1)?, reject, wait: ms(o, "ms", None)?, error: error_text(o)?, ep: endpoint(o, "ep", true)? });
     }
     if let Some(p) = o.get("poll") {
-        only(o, &["poll", "at", "mask", "value", "state", "not", "live", "everyMs", "ms", "error"])?;
+        only(o, &["poll", "at", "mask", "value", "state", "not", "fail", "live", "everyMs", "ms", "error"])?;
         let flag = |k: &str| match o.get(k) {
             None | Some(Value::Null) => Ok(false),
             Some(Value::Bool(b)) => Ok(*b),
             Some(_) => Err(format!("{k}: true or false expected")),
         };
         let (not, live) = (flag("not")?, flag("live")?);
-        if !p.is_object() {
-            return Err("poll: { send, replyBytes, replyMs } expected".into());
-        }
-        only(p, &["send", "replyBytes", "replyMs"])?;
-        let reply_bytes = int(p, "replyBytes", MAX_READ as u64, None)? as usize;
-        if reply_bytes == 0 {
-            return Err("poll: replyBytes must be at least 1".into());
-        }
+        let req = request(p)?;
+        let reply_bytes = req.reply_bytes;
         let until = match o.get("state") {
             Some(Value::String(st)) if matches!(st.as_str(), "Idle" | "Run" | "Hold" | "Alarm" | "Home") => {
                 if ["at", "mask", "value"].iter().any(|k| o.get(*k).is_some()) {
@@ -146,12 +229,16 @@ fn op(o: &Value) -> Result<Op, String> {
                 Until::Byte { at, mask: int(o, "mask", 255, Some(255))? as u8, value: int(o, "value", 255, None)? as u8 }
             }
         };
+        // Codes at `at` (unmasked) that end the job with an error at once instead of waiting on
+        let fail = codes(o, "fail", false)?;
+        if !fail.is_empty() && matches!(until, Until::State(_)) {
+            return Err("poll: fail goes with at/value, not with state".into());
+        }
         return Ok(Op::Poll {
-            send: hex(p.get("send"), "poll.send", 1)?,
-            reply_bytes,
-            reply_wait: ms(p, "replyMs", Some(500))?.min(Duration::from_secs(10)),
+            req,
             until,
             not,
+            fail,
             live,
             every: ms(o, "everyMs", Some(10))?.min(Duration::from_secs(10)),
             wait: if live { Duration::from_millis(int(o, "ms", MAX_LIVE_WAIT.as_millis() as u64, None)?) } else { ms(o, "ms", None)? },
@@ -162,7 +249,7 @@ fn op(o: &Value) -> Result<Op, String> {
         only(o, &["delayMs"])?;
         return Ok(Op::Delay(ms(o, "delayMs", None)?.min(Duration::from_secs(60))));
     }
-    Err("one of send, read, expect, poll, delayMs expected".into())
+    Err("one of send, read, expect, poll, packet, delayMs expected".into())
 }
 
 /// Reads `program` from a driver's answer; `Ok(None)` when it has none
@@ -172,7 +259,13 @@ pub fn parse(out: &Value) -> Result<Option<Vec<Op>>, String> {
         return Err(format!("program: 1 … {MAX_OPS} operations expected"));
     };
     let ops = list.iter().enumerate().map(|(i, o)| op(o).map_err(|e| format!("program[{i}]: {e}"))).collect::<Result<Vec<_>, _>>()?;
-    let bytes: usize = ops.iter().map(|o| if let Op::Send(b) = o { b.len() } else { 0 }).sum();
+    let bytes: usize = ops
+        .iter()
+        .map(|o| match o {
+            Op::Send(b, _) | Op::Packet { data: b, .. } => b.len(),
+            _ => 0,
+        })
+        .sum();
     if bytes == 0 {
         return Err("program: writes nothing".into());
     }
