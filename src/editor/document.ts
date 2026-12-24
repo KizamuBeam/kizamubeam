@@ -1,4 +1,5 @@
 // Editor: Dokument, Rückgängig/Wiederholen, Autosave und Seiten.
+import { cleanFxShape } from '../liveEffects';
 import {
   allObjs, bumpIds, cloneObjs, Doc, defaultImageLayer, defaultLayer, imageOutput, ImageOutput, normalizeLayer, loadDoc, pageName, ImageLayer, Layer, leaves, newDoc, Obj,
   Shape,
@@ -97,7 +98,10 @@ const STORAGE_KEY = 'kizamubeam.autosave';
 
 /** Parameter parametrischer Bauteile aus älteren Generator-Versionen anpassen (Geometrie bleibt) */
 const migrateGens = (objs: Obj[]) => {
-  for (const [leaf] of leaves(objs)) if (leaf.shape.kind === 'gen') loadGen(leaf.shape);
+  for (const [leaf] of leaves(objs)) {
+    if (leaf.shape.kind === 'gen') loadGen(leaf.shape);
+    else if (leaf.shape.kind === 'fx') cleanFxShape(leaf);
+  }
 };
 
 export class EditorDocument {

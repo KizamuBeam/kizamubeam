@@ -37,6 +37,20 @@ Gut zu wissen:
 
 **Werkzeuge → Verformen …** biegt die Auswahl über ihren Rahmen: Bogen, Bogen oben, Bogen unten, Wölbung, Fahne oder Fluchtpunkt-Perspektive, von −100 bis 100 %, wahlweise um 90° gedreht. Formen, Texte und Bilder werden gemeinsam verformt. Formen und Texte werden zu Bézierpfaden, Bilder werden in ihrer Originalauflösung neu berechnet.
 
+## Live-Effekte {#live-effects}
+
+**Werkzeuge → Live-Effekte …** (Fenster **Effekte**) gibt einer Form, einem Text oder einer Gruppe Effekte, die das Objekt selbst nie verändern. Sie wirken in der Reihenfolge der Liste; Werte ändern, ausschalten, nach oben oder unten schieben und löschen geht jederzeit. Auf der Arbeitsfläche steht und gelasert wird das Ergebnis.
+
+- **Offset**: um einen Abstand in mm wachsen (positiv) oder schrumpfen (negativ), mit runden, spitzen oder eckigen Ecken.
+- **Ecken**: jede Ecke runden, nach innen runden oder fasen.
+- **Verformen**: Bogen, Bogen oben, Bogen unten, Wölben, Flagge oder Perspektive, wie Werkzeuge → Verformen.
+- **Vereinfachen**: Punkte entfernen, die nahe an einer Geraden liegen. **Glätten**: den Umriss in glatte Kurven umwandeln, wahlweise mit Ecken.
+- **Radiale Wiederholung**: Kopien rund um einen Mittelpunkt unter der Form, wie Blütenblätter; **Verschweißen** vereint überlappende Kopien zu einem Umriss.
+- **Hülle**: ein Gitter aus Griffen über der Form; einen Griff im kleinen Gitter im Fenster ziehen, um diesen Teil zu biegen.
+- **Überblenden**: zwei Formen wählen und Überblenden wählen: Die erste geht Schritt für Schritt in die zweite über.
+
+**Anwenden** macht aus dem Ergebnis einen gewöhnlichen Pfad. **Quelle bearbeiten** gibt das ursprüngliche Objekt zum Bearbeiten zurück (z. B. um den Text zu ändern); die Effekte warten, und **Effekte wieder anwenden** legt sie wieder an. **Effekte entfernen** holt das ursprüngliche Objekt ohne Effekte zurück. Beim Skalieren eines Effekt-Objekts bleiben Abstände in mm. Bilder können keine Effekte bekommen.
+
 ## Pfadwerkzeuge
 
 Unter **Werkzeuge → Pfad**:

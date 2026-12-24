@@ -132,6 +132,12 @@ export function describe(ed: Editor, o: Obj, parent: Mat, detail: boolean): Reco
     case 'gen':
       Object.assign(out, { generator: s.gen, label: genLabel(s), params: s.params }, s.part ? { part: s.part } : {}, s.bind ? { bind: s.bind } : {});
       break;
+    case 'fx':
+      Object.assign(out, {
+        effects: s.fx.map((e) => (e.type === 'blend' ? { type: e.type, steps: e.steps, endSubpaths: e.end.length, ...(e.off ? { off: true } : {}) } : e)),
+        source: describe(ed, s.src, mul(m, s.src.m), false),
+      });
+      break;
     case 'image':
       Object.assign(out, { file: s.name ?? null, pixels: `${s.pxW}×${s.pxH}` });
       break;

@@ -37,6 +37,20 @@ Da sapere:
 
 **Strumenti → Deforma …** piega la selezione sul suo riquadro: arco, arco superiore, arco inferiore, rigonfiamento, bandiera o prospettiva con punto di fuga, da −100 a 100 %, eventualmente ruotata di 90°. Forme, testi e immagini vengono deformati insieme. Forme e testi diventano percorsi di Bézier, le immagini vengono ricalcolate alla loro risoluzione originale.
 
+## Effetti dinamici {#live-effects}
+
+**Strumenti → Effetti dinamici …** (finestra **Effetti**) dà a una forma, un testo o un gruppo degli effetti che non modificano mai l’oggetto stesso. Agiscono nell’ordine della lista e in qualsiasi momento puoi cambiarne i valori, disattivarli, spostarli su o giù o eliminarli. Sull’area di lavoro si vede e si incide il risultato.
+
+- **Offset**: allarga (positivo) o restringe (negativo) di una distanza in mm, con angoli arrotondati, vivi o squadrati.
+- **Angoli**: arrotonda, arrotonda verso l’interno o smussa ogni angolo.
+- **Deforma**: arco, arco superiore, arco inferiore, rigonfiamento, bandiera o prospettiva, come Strumenti → Deforma.
+- **Semplifica**: rimuove i punti vicini a una retta. **Leviga**: trasforma il contorno in curve morbide, facoltativamente mantenendo gli angoli.
+- **Ripetizione radiale**: copie ruotate attorno a un centro sotto la forma, come petali; **Salda** unisce le copie sovrapposte in un unico contorno.
+- **Inviluppo**: una griglia di maniglie sopra la forma; trascina una maniglia nella piccola griglia della finestra per piegare quella parte.
+- **Fusione**: seleziona due forme e scegli Fusione: la prima si trasforma passo dopo passo nella seconda.
+
+**Applica** trasforma il risultato in un normale tracciato. **Modifica sorgente** restituisce l’oggetto originale da modificare (ad es. per cambiare il testo); i suoi effetti attendono e **Applica di nuovo gli effetti** li rimette. **Rimuovi effetti** riporta l’oggetto originale senza effetti. Scalando un oggetto con effetti, le distanze restano in mm. Le immagini non possono avere effetti.
+
 ## Strumenti per i percorsi
 
 In **Strumenti → Percorso**:

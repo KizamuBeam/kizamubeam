@@ -39,6 +39,11 @@ Third-party components bundled with the app include:
   James Hurt, Cognition, Inc.). Details and licence texts:
   src/assets/stroke-fonts/LICENSES.md.
 
+The live effects (src/liveEffects.ts) follow the effect set, order semantics and
+starting settings of EtchRay's crates/er-doc/src/effects.rs (Walter Senekal,
+GPL-3.0-or-later, https://github.com/waltersenekal/EtchRay), written anew in
+TypeScript on KizamuBeam's own geometry.
+
 Reading LightBurn device files (src/lbdev.ts) follows BurnCraft's
 crates/bc-io/src/lbdev.rs and lbzip.rs (GPL-3.0-or-later,
 https://github.com/DnG-Crafts/BurnCraft).

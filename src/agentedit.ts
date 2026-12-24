@@ -4,12 +4,14 @@
 import type { Editor } from './editor';
 import { boundsOf, Box, segments, shapeSubs, textLayout } from './geom';
 import { fillJig, findJigs, parseSlotRange, refSlot } from './jigUse';
-import { about, apply, BarcodeShape, cleanEffect, CutSettings, defaultSubLayer, EFFECT_MODS, SubLayer, LinearType, IDENT, NOTE_KEYS, ObjBindKey, leaves, Mat, mul, newId, Obj, QrLevel, rotate, scale, Shape, SubPath, TextShape, translate } from './model';
+import { about, apply, BarcodeShape, cleanEffect, CutSettings, defaultSubLayer, EFFECT_MODS, SubLayer, LinearType, IDENT, NOTE_KEYS, ObjBindKey, leaves, LiveEffect, Mat, mul, newId, Obj, QrLevel, rotate, scale, Shape, SubPath, TextShape, translate } from './model';
 import { barcodeData, qrMatrix } from './barcode';
 import { encodeLinear, LINEAR_TYPES } from './barcode1d';
 import { advanceVarText } from './vartext';
 import { BoolOp, OffsetOptions } from './ops';
 import { WARP_KINDS } from './warp';
+import { cleanLiveEffects, FX_TYPES } from './liveEffects';
+import { isFx } from './editor/fx';
 import { circularMatrices, DEFAULT_GRID, gridMatrices, GridOptions } from './arrays';
 import { DEFAULT_HINGE, HingeKind, HingeOptions, suggestHinge } from './hinges';
 import { DEFAULT_PATTERN_OPTIONS, PatternOptions } from './pattern';
@@ -1480,6 +1482,58 @@ export const EDIT_TOOLS: ToolDef[] = [
         amount: num(a, 'amount', { min: -100, max: 100 }),
         vertical: bool(a, 'vertical', false),
       });
+      return result(ed, before);
+    },
+  },
+  {
+    name: 'live_effects',
+    title: 'Live-Effekte',
+    description:
+      'Nicht-destruktive Effekte (Fenster „Effekte“): Das Quellobjekt bleibt unverändert im Effekt-Objekt (Typ fx), die Effekte wirken der Reihe nach und lassen sich jederzeit ändern, ausschalten, umsortieren oder entfernen. ' +
+      'op "add": Effekt type ans Ende der Liste jedes Objekts in ids (andere Objekte werden zum Effekt-Objekt); effect = Einstellungen. Typen und Felder: offset {d (mm, negativ = nach innen), join round/miter/square}, corners {r (mm), mode round/inverse/chamfer}, warp {kind ' + WARP_KINDS.join('/') + ', amount -100…100, vertical}, simplify {tol (mm)}, smooth {tol (mm), corners (Ecken behalten)}, radial {copies, radius (mm, Mittelpunkt so weit unter der Mitte), weld}, envelope {cols, rows, moves: [[dx, dy] … als Anteil von Breite/Höhe, zeilenweise von oben, (cols+1)·(rows+1) Griffe]}, blend {steps}: genau zwei ids, das erste wird Anfang, das zweite Ende (und verschwindet als eigenes Objekt). ' +
+      'op "set": Einstellungen des Effekts index (0 = erster) ändern (effect, auch off: true zum Ausschalten). op "remove": Effekt index löschen. op "move": Effekt index an Stelle to schieben. ' +
+      'op "apply": Effekte endgültig anwenden (wird zum Pfad). op "release": Effekte entfernen, das Quellobjekt kommt zurück.',
+    tier: Tier.Edit,
+    inputSchema: obj({
+      ids: IDS, op: { type: 'string', enum: ['add', 'set', 'remove', 'move', 'apply', 'release'] },
+      type: { type: 'string', enum: [...FX_TYPES] }, index: { type: 'integer', minimum: 0 }, to: { type: 'integer', minimum: 0 }, effect: { type: 'object' },
+    }, ['ids', 'op']),
+    run: async (ed, a) => {
+      const before = snapshotIds(ed);
+      const objs = topObjs(ed, ids(a));
+      const op = oneOf(a, 'op', ['add', 'set', 'remove', 'move', 'apply', 'release'] as const);
+      const patch = a.effect && typeof a.effect === 'object' ? (a.effect as Record<string, unknown>) : {};
+      const merged = (e: LiveEffect) => cleanLiveEffects([{ ...e, ...patch, type: e.type }])[0];
+      ed.setSel(objs);
+      if (op === 'add') {
+        const type = oneOf(a, 'type', FX_TYPES);
+        const err = ed.addLiveEffect(type);
+        if (err) throw new ToolError(err);
+        for (const o of ed.sel) if (isFx(o)) {
+          const list = o.shape.fx;
+          list[list.length - 1] = merged(list[list.length - 1]);
+          await ed.recomputeFx(o);
+        }
+      } else if (op === 'apply') ed.applyFx(objs);
+      else if (op === 'release') ed.releaseFx(objs, false);
+      else {
+        const index = num(a, 'index', { int: true, min: 0 });
+        const fx = objs.filter(isFx);
+        if (!fx.length) throw new ToolError('Keine Effekt-Objekte in ids');
+        for (const o of fx) if (index >= o.shape.fx.length) throw new ToolError(`Objekt ${o.id} hat keinen Effekt ${index}`);
+        ed.snapshot(t('Live-Effekte ändern'));
+        for (const o of fx) {
+          ed.editLiveEffects(o, '', (list) => {
+            if (op === 'set') list[index] = merged(list[index]);
+            else if (op === 'remove') list.splice(index, 1);
+            else {
+              const to = Math.min(list.length - 1, num(a, 'to', { int: true, min: 0 }));
+              list.splice(to, 0, ...list.splice(index, 1));
+            }
+          }, false);
+          await ed.recomputeFx(o);
+        }
+      }
       return result(ed, before);
     },
   },

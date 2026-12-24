@@ -63,6 +63,7 @@ export function shapeSubs(s: Shape): SubPath[] {
   switch (s.kind) {
     case 'path':
     case 'gen':
+    case 'fx':
       return s.subs;
     case 'barcode':
       return barcodeOutline(s).subs;

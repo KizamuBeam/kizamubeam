@@ -87,6 +87,7 @@
     "test:boolean": "node scripts/run-ts.mjs scripts/boolean-test.ts",
     "test:pattern": "node scripts/run-ts.mjs scripts/pattern-test.ts",
     "test:warp": "node scripts/run-ts.mjs scripts/warp-test.ts",
+    "test:live-effects": "node scripts/run-ts.mjs scripts/live-effects-test.ts",
     "test:check": "node scripts/run-ts.mjs scripts/check-test.ts",
     "test:slots": "node scripts/run-ts.mjs scripts/slots-test.ts",
     "test:setup": "node scripts/run-ts.mjs scripts/setup-test.ts",
