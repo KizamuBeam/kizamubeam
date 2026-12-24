@@ -40,6 +40,7 @@ export async function parsePreviewProject(
     let n = 0;
     const r = await convertLbrn(text, {
       bedH: bed.h,
+      bedW: bed.w,
       assetId: async (url) => {
         const id = `preview-${n++}`;
         assets.set(id, url);
