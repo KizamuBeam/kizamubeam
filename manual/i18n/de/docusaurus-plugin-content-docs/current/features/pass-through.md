@@ -29,7 +29,7 @@ Linien und Füllungen werden genau an den Abschnittsgrenzen geteilt: Jedes Linie
 
 Von Hand schiebt man selten genau. Mit eingeschalteten **Passerkreuzen** lasert KizamuBeam zwei kleine Kreuze neben dem Design, kurz vor der hinteren Kante jedes Abschnitts. Dafür einen Linien-Layer mit wenig Leistung wählen, damit sie das Material nur markieren.
 
-Vor dem nächsten Abschnitt zeigt der Dialog, wo die Kreuze nach dem Weiterschieben liegen sollten. Für jedes Kreuz den schwachen Laserpunkt einschalten, den Kopf mit den Pfeilknöpfen auf die Mitte des Kreuzes fahren und **Übernehmen** drücken. KizamuBeam gleicht dann Versatz und Drehung des nächsten Abschnitts aus. Mit nur einem eingemessenen Kreuz wird nur der Versatz ausgeglichen.
+Vor dem nächsten Abschnitt zeigt der Dialog, wo die Kreuze nach dem Weiterschieben liegen sollten. Für jedes Kreuz den schwachen Laserpunkt einschalten, den Kopf mit den Pfeilknöpfen auf die Mitte des Kreuzes fahren und **Übernehmen** drücken. Mit kalibrierter Kamera geht es auch mit **Kamera**: die Mitte des Kreuzes im vergrößerten Bild anklicken. KizamuBeam gleicht dann Versatz und Drehung des nächsten Abschnitts aus. Mit nur einem eingemessenen Kreuz wird nur der Versatz ausgeglichen.
 
 Die Kreuze brauchen etwas Platz auf dem Bett vor dem Anfang des Designs (dort liegen sie nach dem Weiterschieben) und neben dem Design quer zur Vorschubrichtung. Ist neben dem Design kein Platz, warnt der Dialog, dass die Kreuze im Motiv landen.
 

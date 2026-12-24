@@ -29,7 +29,7 @@ Linee e riempimenti vengono divisi esattamente ai confini delle sezioni: ogni tr
 
 A mano raramente si spinge con precisione. Con le **croci di registro** attive, KizamuBeam incide due piccole croci accanto al disegno, poco prima del bordo posteriore di ogni sezione. Scegli per loro un livello a linee con poca potenza, così segnano soltanto il materiale.
 
-Prima della sezione successiva la finestra mostra dove dovrebbero trovarsi le croci dopo l'avanzamento. Per ogni croce accendi il punto laser a bassa potenza, porta la testa al centro della croce con i pulsanti di spostamento e premi **Applica**. KizamuBeam corregge poi spostamento e rotazione della sezione successiva. Con una sola croce misurata corregge solo lo spostamento.
+Prima della sezione successiva la finestra mostra dove dovrebbero trovarsi le croci dopo l'avanzamento. Per ogni croce accendi il punto laser a bassa potenza, porta la testa al centro della croce con i pulsanti di spostamento e premi **Applica**. Con una fotocamera calibrata puoi invece premere **Fotocamera** e fare clic sul centro della croce nell'immagine ingrandita. KizamuBeam corregge poi spostamento e rotazione della sezione successiva. Con una sola croce misurata corregge solo lo spostamento.
 
 Le croci richiedono un po' di spazio sul piano prima dell'inizio del disegno (dopo l'avanzamento si trovano lì) e accanto al disegno, trasversalmente all'avanzamento. Se accanto al disegno non c'è spazio, la finestra avvisa che le croci cadrebbero nel motivo.
 

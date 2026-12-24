@@ -29,7 +29,7 @@ Lines and fills are split exactly at the section borders: every piece of a line 
 
 Pushing by hand is rarely exact. With **registration crosses** switched on, KizamuBeam lasers two small crosses beside the design, a little before the trailing edge of each section. Choose a line layer with low power for them, so they only mark the material.
 
-Before the next section, the dialog shows where the crosses should be after the push. For each cross, switch on the low-power laser dot, move the head onto the centre of the cross with the jog buttons and press **Apply**. KizamuBeam then corrects the offset and the rotation of the next section. With only one measured cross it corrects the offset only.
+Before the next section, the dialog shows where the crosses should be after the push. For each cross, switch on the low-power laser dot, move the head onto the centre of the cross with the jog buttons and press **Apply**. With a calibrated camera you can instead press **Camera** and click the centre of the cross in the enlarged image. KizamuBeam then corrects the offset and the rotation of the next section. With only one measured cross it corrects the offset only.
 
 The crosses need some room on the bed before the start of the design (after the push they lie there) and beside the design across the feed direction. If there is no room beside the design, the dialog warns that the crosses would land in the motif.
 

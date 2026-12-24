@@ -6666,5 +6666,9 @@
   "Den Anfang des Designs dorthin legen, wo das Material auf der Arbeitsfläche beginnt. Linien und Füllungen werden genau an den Abschnittsgrenzen geteilt, nichts wird doppelt gelasert.": "Place the start of the design where the material begins on the work area. Lines and fills are split exactly at the section borders, nothing is lasered twice.",
   "2. Lasern": "2. Laser",
   "Durchschub": "Pass-through",
-  "Durchschubmodus: lange Werkstücke in Abschnitten lasern und dazwischen weiterschieben": "Pass-through mode: laser long workpieces in sections and push them on in between"
+  "Durchschubmodus: lange Werkstücke in Abschnitten lasern und dazwischen weiterschieben": "Pass-through mode: laser long workpieces in sections and push them on in between",
+  "Dann die Mitte jedes Passerkreuzes mit dem Laserpunkt anfahren und übernehmen oder im Kamerabild anklicken. KizamuBeam gleicht Versatz und Drehung des nächsten Abschnitts aus.": "Then move the laser dot to the centre of each registration cross and apply it, or click it in the camera image. KizamuBeam compensates for offset and rotation of the next section.",
+  "Kreuz im Kamerabild anklicken": "Click the cross in the camera image",
+  "Mitte des Kreuzes anklicken": "Click the centre of the cross",
+  "Passerkreuz {n}: Mitte anklicken": "Registration cross {n}: click the centre"
 }

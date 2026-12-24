@@ -3,6 +3,7 @@
 // 3. before each further section: push the material on, measure the crosses with the laser dot, run corrected.
 import { Editor } from './editor';
 import { check } from './arrayDialogs';
+import { cameraViews } from './cameraui';
 import { confirmAsync } from './confirmDialog';
 import { h } from './dom';
 import { Job, jogLines, moveLines, pointerGCode, rotaryOn } from './gcode';
@@ -253,6 +254,54 @@ export function openPassThroughDialog(ed: Editor) {
     const w = machine.status.wpos;
     return machine.connected && w ? machineToDesign(w[0], w[1], bed.h) : null;
   };
+  // ----- camera: crop around the cross, a click sets its centre -----
+  const views = cameraViews(ed);
+  const camBox = h('div', { class: 'pc-cam', hidden: true });
+  const camCv = h('canvas', { class: 'pc-cam-canvas', width: 320, height: 320, title: t('Mitte des Kreuzes anklicken') }) as HTMLCanvasElement;
+  const camTitle = h('div', { class: 'muted' });
+  camBox.append(camTitle, camCv, h('div', { class: 'conn-row' },
+    h('button', { class: 'btn small', onclick: () => views[0]?.refresh() && camShow() }, t('Neues Kamerabild')),
+    h('button', { class: 'btn small', onclick: () => ((camFor = -1), (camBox.hidden = true)) }, t('Schließen')),
+  ));
+  /** Index of the cross shown in the camera crop (-1 = none) */
+  let camFor = -1;
+  const CAM_MM = 30;
+  let camC: Pt = { x: 0, y: 0 };
+  const camShow = () => {
+    const e = expected()[camFor];
+    const img = views[0]?.image;
+    if (!e || !img) return;
+    camC = measured.get(camFor) ?? e;
+    camTitle.textContent = t('Passerkreuz {n}: Mitte anklicken', { n: camFor + 1 });
+    const ctx = camCv.getContext('2d')!;
+    const kx = img.width / bed.w,
+      ky = img.height / bed.h;
+    ctx.fillStyle = '#222';
+    ctx.fillRect(0, 0, camCv.width, camCv.height);
+    ctx.drawImage(img, (camC.x - CAM_MM / 2) * kx, (camC.y - CAM_MM / 2) * ky, CAM_MM * kx, CAM_MM * ky, 0, 0, camCv.width, camCv.height);
+    const m = measured.get(camFor);
+    if (m) {
+      const px = ((m.x - camC.x + CAM_MM / 2) / CAM_MM) * camCv.width,
+        py = ((m.y - camC.y + CAM_MM / 2) / CAM_MM) * camCv.height;
+      ctx.strokeStyle = '#ff7a00';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px - 10, py);
+      ctx.lineTo(px + 10, py);
+      ctx.moveTo(px, py - 10);
+      ctx.lineTo(px, py + 10);
+      ctx.stroke();
+    }
+    camBox.hidden = false;
+  };
+  camCv.addEventListener('click', (ev) => {
+    if (camFor < 0) return;
+    const r = camCv.getBoundingClientRect();
+    measured.set(camFor, { x: camC.x - CAM_MM / 2 + ((ev.clientX - r.left) / r.width) * CAM_MM, y: camC.y - CAM_MM / 2 + ((ev.clientY - r.top) / r.height) * CAM_MM });
+    renderAlign();
+    camShow();
+  });
+
   const alignBox = h('div', { class: 'pt-align' });
   const markTable = h('div', { class: 'pc-table' });
   const fitTxt = h('p', { class: 'pc-result' });
@@ -301,7 +350,9 @@ export function openPassThroughDialog(ed: Editor) {
       alignBox.append(h('p', { class: 'note' }, t('Ohne Passerkreuze hängt die Genauigkeit allein vom Weiterschieben ab (Anschlag oder Maßband).')));
       return;
     }
-    alignBox.append(h('p', { class: 'note' }, t('Dann die Mitte jedes Passerkreuzes mit dem Laserpunkt anfahren und übernehmen. KizamuBeam gleicht Versatz und Drehung des nächsten Abschnitts aus.')));
+    alignBox.append(h('p', { class: 'note' }, views.length
+      ? t('Dann die Mitte jedes Passerkreuzes mit dem Laserpunkt anfahren und übernehmen oder im Kamerabild anklicken. KizamuBeam gleicht Versatz und Drehung des nächsten Abschnitts aus.')
+      : t('Dann die Mitte jedes Passerkreuzes mit dem Laserpunkt anfahren und übernehmen. KizamuBeam gleicht Versatz und Drehung des nächsten Abschnitts aus.')));
     markTable.textContent = '';
     markTable.append(h('span', { class: 'pc-h' }, t('Kreuz')), h('span', { class: 'pc-h' }, t('Erwartet (X / Y)')), h('span', { class: 'pc-h' }, t('Gemessen (X / Y)')), h('span'));
     ex.forEach((e, i) => {
@@ -320,12 +371,14 @@ export function openPassThroughDialog(ed: Editor) {
             measured.set(i, p);
             renderAlign();
           } }, t('Übernehmen')),
+          views.length ? h('button', { class: 'btn small', title: t('Kreuz im Kamerabild anklicken'), onclick: () => ((camFor = i), camShow()) }, t('Kamera')) : null,
           m ? h('button', { class: 'btn small', title: t('Messung verwerfen'), onclick: () => (measured.delete(i), renderAlign()) }, '×') : null,
         ),
       );
     });
     updateFit();
-    alignBox.append(moveRow, markTable, fitTxt);
+    alignBox.append(moveRow, markTable, camBox, fitTxt);
+    if (camFor >= 0 && !camBox.hidden) camShow();
   }
 
   function drawSketch() {
@@ -413,6 +466,8 @@ export function openPassThroughDialog(ed: Editor) {
       if (!(await startPreparedJob(ed, job, name))) return;
       done.add(k);
       cur = k + 1;
+      camFor = -1;
+      camBox.hidden = true;
       measured.clear();
       fit = null;
       if (cur >= plan.n) {
@@ -428,6 +483,8 @@ export function openPassThroughDialog(ed: Editor) {
   }
 
   function reset() {
+    camFor = -1;
+    camBox.hidden = true;
     cur = 0;
     done.clear();
     corr.length = 0;

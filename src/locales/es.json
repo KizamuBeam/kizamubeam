@@ -6666,5 +6666,9 @@
   "Den Anfang des Designs dorthin legen, wo das Material auf der Arbeitsfläche beginnt. Linien und Füllungen werden genau an den Abschnittsgrenzen geteilt, nichts wird doppelt gelasert.": "Coloca el inicio del diseño donde empieza el material en el área de trabajo. Las líneas y rellenos se dividen exactamente en los límites de las secciones, nada se graba dos veces.",
   "2. Lasern": "2. Grabar",
   "Durchschub": "Paso continuo",
-  "Durchschubmodus: lange Werkstücke in Abschnitten lasern und dazwischen weiterschieben": "Modo de paso continuo: grabar piezas largas por secciones y avanzarlas entre medias"
+  "Durchschubmodus: lange Werkstücke in Abschnitten lasern und dazwischen weiterschieben": "Modo de paso continuo: grabar piezas largas por secciones y avanzarlas entre medias",
+  "Dann die Mitte jedes Passerkreuzes mit dem Laserpunkt anfahren und übernehmen oder im Kamerabild anklicken. KizamuBeam gleicht Versatz und Drehung des nächsten Abschnitts aus.": "Después lleva el punto láser al centro de cada cruz de registro y tómalo, o haz clic en ella en la imagen de la cámara. KizamuBeam compensa el desplazamiento y el giro de la sección siguiente.",
+  "Kreuz im Kamerabild anklicken": "Hacer clic en la cruz en la imagen de la cámara",
+  "Mitte des Kreuzes anklicken": "Haz clic en el centro de la cruz",
+  "Passerkreuz {n}: Mitte anklicken": "Cruz de registro {n}: haz clic en el centro"
 }

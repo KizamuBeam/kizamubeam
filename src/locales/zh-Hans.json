@@ -6666,5 +6666,9 @@
   "Den Anfang des Designs dorthin legen, wo das Material auf der Arbeitsfläche beginnt. Linien und Füllungen werden genau an den Abschnittsgrenzen geteilt, nichts wird doppelt gelasert.": "将设计起点放在材料在工作区上的起始处。线条和填充在分段边界处精确分割，不会重复雕刻。",
   "2. Lasern": "2. 雕刻",
   "Durchschub": "穿透",
-  "Durchschubmodus: lange Werkstücke in Abschnitten lasern und dazwischen weiterschieben": "穿透模式：分段雕刻长工件，并在段间推进"
+  "Durchschubmodus: lange Werkstücke in Abschnitten lasern und dazwischen weiterschieben": "穿透模式：分段雕刻长工件，并在段间推进",
+  "Dann die Mitte jedes Passerkreuzes mit dem Laserpunkt anfahren und übernehmen oder im Kamerabild anklicken. KizamuBeam gleicht Versatz und Drehung des nächsten Abschnitts aus.": "然后将激光点移到每个定位十字的中心并应用，或在摄像头图像中点击它。KizamuBeam 会补偿下一段的偏移和旋转。",
+  "Kreuz im Kamerabild anklicken": "在摄像头图像中点击十字",
+  "Mitte des Kreuzes anklicken": "点击十字中心",
+  "Passerkreuz {n}: Mitte anklicken": "定位十字 {n}：点击中心"
 }
