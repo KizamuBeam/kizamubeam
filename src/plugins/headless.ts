@@ -485,9 +485,10 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
         const until = byState
           ? ['Idle', 'Run', 'Hold', 'Alarm', 'Home'].includes(o.state as string) && o.at === undefined && o.mask === undefined && o.value === undefined
           : int(o.at, 65536) && !!p && (o.at as number) < (p.replyBytes as number) && opt(o.mask, 255) && int(o.value, 255);
-        ok = keys(o, ['poll', 'at', 'mask', 'value', 'state', 'not', 'live', 'everyMs', 'ms', 'error']) && request(p) && until && flag(o.not) && flag(o.live) && opt(o.everyMs, W) && int(o.ms, o.live === true ? 86_400_000 : W) && (o.error === undefined || typeof o.error === 'string');
+        const fail = o.fail === undefined || (!byState && Array.isArray(o.fail) && o.fail.length <= 16 && o.fail.every((c) => int(c, 255)));
+        ok = keys(o, ['poll', 'at', 'mask', 'value', 'state', 'not', 'fail', 'live', 'everyMs', 'ms', 'error']) && request(p) && until && fail && flag(o.not) && flag(o.live) && opt(o.everyMs, W) && int(o.ms, o.live === true ? 86_400_000 : W) && (o.error === undefined || typeof o.error === 'string');
       } else if (o.delayMs !== undefined) ok = keys(o, ['delayMs']) && int(o.delayMs, W);
-      if (!ok) return `program[${i}]: expected one of { send, ep? }, { read, ms?, ep? }, { expect, ms, reject?, error?, ep? }, { poll: { send, replyBytes, replyMs?, ep?, replyEp? }, at, mask?, value | state, not?, live?, everyMs?, ms, error? }, { packet, ep?, poll, at, ready, resend?, fail?, retries?, everyMs?, ms, error? }, { delayMs }`;
+      if (!ok) return `program[${i}]: expected one of { send, ep? }, { read, ms?, ep? }, { expect, ms, reject?, error?, ep? }, { poll: { send, replyBytes, replyMs?, ep?, replyEp? }, at, mask?, value | state, not?, fail?, live?, everyMs?, ms, error? }, { packet, ep?, poll, at, ready, resend?, fail?, retries?, everyMs?, ms, error? }, { delayMs }`;
     }
     if (!bytes) return 'program: writes nothing';
     return bytes > 64 * 1024 * 1024 ? 'program: more than 64 MiB' : null;
@@ -498,9 +499,10 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       const device = { name: 'Check', bedW: 400, bedH: 300, baud: drv.transport.baud ?? 115200, laser: null, settings, transport: via };
       const cmds: [string, Record<string, unknown>][] = [['connect', { cmd: 'connect', device }]];
       if (caps.has('status')) cmds.push(['status', { cmd: 'status' }]);
+      // Home first, as a user would: some boards report no position and count it from home
+      if (caps.has('home')) cmds.push(['home', { cmd: 'home' }]);
       if (caps.has('jog')) cmds.push(['jog', { cmd: 'jog', dx: 1, dy: -1, feed: 3000 }]);
       if (caps.has('move')) cmds.push(['move', { cmd: 'move', x: 10, y: 10, feed: 3000 }]);
-      if (caps.has('home')) cmds.push(['home', { cmd: 'home' }]);
       if (caps.has('pause')) cmds.push(['pause', { cmd: 'pause' }], ['resume', { cmd: 'resume' }]);
       if (caps.has('frame')) cmds.push(['frame', { cmd: 'frame', path: [[10, 10], [50, 10], [50, 30], [10, 30], [10, 10]], feed: 6000, device }]);
       for (const [name, cmd] of cmds) {
@@ -532,6 +534,11 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       };
       for (const via of [...drv.transport.kinds, 'file']) {
         const device = { name: 'Check', bedW: 400, bedH: 300, baud: drv.transport.baud ?? 115200, laser: null, settings, transport: via };
+        // Connected and homed, as before a real job (the checks above ended with a failed jobEnd)
+        if (via !== 'file') {
+          call('encodeCommand', { cmd: 'connect', device }, 2000);
+          if (caps.has('home')) call('encodeCommand', { cmd: 'home' }, 2000);
+        }
         const r = call('encodeJob', { ...job, device }, 10000);
         const out = r.ok ? (r.out as Record<string, unknown> | null) : null;
         if (r.ok && out && out.program !== undefined) {

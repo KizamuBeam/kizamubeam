@@ -797,6 +797,8 @@ fn program_ops_are_parsed_and_checked() {
         json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "ready": [], "ms": 10 }] }),
         json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "ready": [206], "resend": [206], "ms": 10 }] }),
         json!({ "program": [{ "packet": "00", "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "ready": [300], "ms": 10 }] }),
+        json!({ "program": [{ "poll": { "send": "a0", "replyBytes": 6 }, "state": "Idle", "fail": [237], "ms": 10 }] }),
+        json!({ "program": [{ "poll": { "send": "a0", "replyBytes": 6 }, "at": 1, "value": 205, "fail": 237, "ms": 10 }] }),
     ] {
         assert!(program::parse(&bad).is_err(), "{bad}");
     }
@@ -1122,6 +1124,32 @@ fn a_fail_code_ends_the_job() {
     let (_tx, rx) = channel();
     s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0)])), &rx);
     assert_eq!(log.last(), "done false Steuerung meldet Fehler (Status 239)");
+}
+
+#[test]
+fn a_poll_ends_at_a_fail_code_instead_of_waiting_on() {
+    // The board answers 207 after a write starting with ee
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().bad_left = 2;
+    let src = PACKET_DRIVER.replace(
+        "return { program: j.moves.x.map",
+        "if (j.name === 'p') return { program: [{ send: 'ee' }, { poll, at: 1, value: 205, fail: j.fail, everyMs: 1, ms: 300 }] };\n    return { program: j.moves.x.map",
+    );
+    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"pollMs":50,"stopSequence":"00ff","capabilities":["status","job"]}"#).unwrap();
+    let log = Log::default();
+    let mut s = DriverStreamer::connect(js(&src), m, board.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
+    let (_tx, rx) = channel();
+    let mut j: serde_json::Value = serde_json::from_str(&job(&[(10.0, 10.0, 0.0)])).unwrap();
+    j["name"] = json!("p");
+    j["fail"] = json!([237, 207]);
+    let start = Instant::now();
+    s.handle_cmd(Cmd::DriverJob(j.to_string()), &rx);
+    assert_eq!(log.last(), "done false Steuerung meldet Fehler (Status 207)");
+    assert!(start.elapsed() < Duration::from_millis(250));
+    // Without fail codes the poll waits until its time is up
+    j["fail"] = json!([]);
+    s.handle_cmd(Cmd::DriverJob(j.to_string()), &rx);
+    assert_eq!(log.last(), "done false Steuerung wird nicht bereit");
 }
 
 #[test]

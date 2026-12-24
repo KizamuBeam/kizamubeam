@@ -162,7 +162,7 @@ the operations in order, without calling the driver again:
 | `{ send: "hex" }` | write |
 | `{ read: n, ms?: 500 }` | read up to `n` bytes (a command's reply) and drop them |
 | `{ expect: "hex", ms, reject?: ["hex", …], error?: "text" }` | read until the bytes arrive; fail on a `reject` sequence or after `ms` |
-| `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, not?, live?, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value` (`not`: until it differs); fail after `ms` |
+| `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, not?, fail?, live?, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value` (`not`: until it differs); fail after `ms`, or at once when `reply[at]` is one of the `fail` codes |
 | `{ poll: { … }, state: "Idle", not?, live?, everyMs?, ms, error? }` | the same, until the driver's `decode` of the reply (as a `status` reply) reports this state; safer than a byte position when replies can arrive in pieces |
 | `{ packet: "hex", poll: { … }, at, ready: [n, …], resend?: [n, …], fail?: [n, …], retries?: 3, everyMs?: 5, ms, error? }` | a packet the controller confirms through its status (a K40's CH341 board): ask until `reply[at]` is a `ready` or `resend` code, write the packet, ask again; a `resend` code (bad checksum) writes it again up to `retries` times, a `fail` code ends the job. A `resend` code before the write is a late refusal of the previous packet, which is written again first |
 | `{ delayMs: n }` | wait (at most 60 s) |
@@ -291,8 +291,9 @@ It connects over UDP, reads status, moves, frames corner by corner and runs a sm
 6. Job programs (`expect`, `poll`, `read`, `delayMs`), capability `frame`, `jobEnd`, up to 8192 steps at connect: what
    the LaserPecker 2 and BJJCZ galvo drivers in kizamubeam-plugins need.
 7. USB `endpoints`, `init`, `clearHalt` and `announce`, `ep`/`replyEp`/`delayMs` in steps and programs, the
-   `packet` operation and `estimatedMs`: what the K40 M2/M3 Nano, Moshiboard, NewlyDraw and BSL/SeaCAD drivers in
-   kizamubeam-plugins need (ported from EtchRay).
+   `packet` operation, `fail` codes in a `poll`, programs as answers to live commands and `estimatedMs`: what the
+   K40 M2/M3 Nano, Moshiboard, NewlyDraw and BSL/SeaCAD drivers in kizamubeam-plugins need (ported from EtchRay).
+   `plugin:check` homes before jog, move and the sample job, for boards that count the position from home.
 
 Drivers for further controllers come from their authors as plugins, not as stages of #616 (for example TopWisdom,
 see #642).

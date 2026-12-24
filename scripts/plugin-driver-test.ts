@@ -123,6 +123,27 @@ await test('plugin:check runs the declared commands and a sample job', async () 
   assert.ok(broken.errors.some((e) => /encodeJob/.test(e)), broken.errors.join('\n'));
 });
 
+await test('plugin:check homes first, for boards that count the position from home (K40)', async () => {
+  const HOMED = `let homed = false;
+globalThis.plugin = {
+  encodeCommand(c) {
+    if (c.cmd === 'connect') { homed = false; return { send: 'a0', replyBytes: 6 }; }
+    if (c.cmd === 'home') { homed = true; return { send: '4950500a' }; }
+    if (c.cmd === 'status') return { send: 'a0', replyBytes: 6 };
+    if (!homed) throw new Error('Home first');
+    if (c.cmd === 'jobEnd') { if (!c.ok) homed = false; return null; }
+    return { send: '49' };
+  },
+  decode() { return { state: 'Idle' }; },
+  encodeJob(job) {
+    if (job.device.transport !== 'file' && !homed) throw new Error('Home first');
+    return { data: '4955' };
+  },
+};`;
+  const r = await checkPlugin(parse(plugin(HOMED, { driver: section({ capabilities: ['status', 'jog', 'move', 'home', 'job'] }) })));
+  assert.deepEqual(r.errors, []);
+});
+
 await test('plugin:check accepts job programs, frames and jobEnd, like in Rust', async () => {
   const PROG = `globalThis.plugin = {
   encodeCommand(c) {
@@ -137,7 +158,7 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     const body = job.moves.x.length.toString(16).padStart(2, '0') + 'ff';
     if (job.device.transport === 'file') return { data: body };
     return { program: [{ send: '0501' }, { expect: '050101', ms: 3000, reject: ['050100'] },
-      { poll: { send: '07', replyBytes: 8 }, at: 6, mask: 32, value: 32, everyMs: 5, ms: 60000 }, { send: body }, { delayMs: 100 },
+      { poll: { send: '07', replyBytes: 8 }, at: 6, mask: 32, value: 32, fail: [237, 239], everyMs: 5, ms: 60000 }, { send: body }, { delayMs: 100 },
       { poll: { send: 'a1', replyBytes: 4 }, state: 'Idle', live: true, ms: 86400000 },
       { packet: 'a6' + body, ep: '02', poll: { send: 'a0', replyBytes: 6, replyEp: '82' }, at: 1, ready: [206, 236], resend: [207], fail: [239], ms: 30000 },
       { send: '0102', ep: '06' }, { read: 12, ep: '88' }] };
@@ -154,6 +175,8 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     [swap("{ read: 8 }", "{ read: 8, x: 1 }"), /frame: program\[1\]/],
     [swap("{ delayMs: 100 }", "{ delayMs: -1 }"), /encodeJob: program\[4\]/],
     [swap("at: 6,", "at: 8,"), /encodeJob: program\[2\]/],
+    [swap("fail: [237, 239], everyMs: 5", "fail: [300], everyMs: 5"), /encodeJob: program\[2\]/],
+    [swap("state: 'Idle', live", "state: 'Idle', fail: [1], live"), /encodeJob: program\[5\]/],
     [swap("state: 'Idle',", "state: 'Busy',"), /encodeJob: program\[5\]/],
     [swap("state: 'Idle',", "state: 'Idle', at: 0, value: 0,"), /encodeJob: program\[5\]/],
     [swap("live: true, ms: 86400000", "ms: 86400000"), /encodeJob: program\[5\]/],

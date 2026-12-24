@@ -53,7 +53,7 @@ pub enum Op {
     Send(Vec<u8>, Option<u8>),
     Read { bytes: usize, wait: Duration, ep: Option<u8> },
     Expect { want: Vec<u8>, reject: Vec<Vec<u8>>, wait: Duration, error: Option<String>, ep: Option<u8> },
-    Poll { req: Request, until: Until, not: bool, live: bool, every: Duration, wait: Duration, error: Option<String> },
+    Poll { req: Request, until: Until, not: bool, fail: Vec<u8>, live: bool, every: Duration, wait: Duration, error: Option<String> },
     Packet { data: Vec<u8>, ep: Option<u8>, req: Request, at: usize, ready: Vec<u8>, resend: Vec<u8>, fail: Vec<u8>, retries: u32, every: Duration, wait: Duration, error: Option<String> },
     Delay(Duration),
 }
@@ -204,7 +204,7 @@ fn op(o: &Value) -> Result<Op, String> {
         return Ok(Op::Expect { want: hex(o.get("expect"), "expect", 1)?, reject, wait: ms(o, "ms", None)?, error: error_text(o)?, ep: endpoint(o, "ep", true)? });
     }
     if let Some(p) = o.get("poll") {
-        only(o, &["poll", "at", "mask", "value", "state", "not", "live", "everyMs", "ms", "error"])?;
+        only(o, &["poll", "at", "mask", "value", "state", "not", "fail", "live", "everyMs", "ms", "error"])?;
         let flag = |k: &str| match o.get(k) {
             None | Some(Value::Null) => Ok(false),
             Some(Value::Bool(b)) => Ok(*b),
@@ -229,10 +229,16 @@ fn op(o: &Value) -> Result<Op, String> {
                 Until::Byte { at, mask: int(o, "mask", 255, Some(255))? as u8, value: int(o, "value", 255, None)? as u8 }
             }
         };
+        // Codes at `at` (unmasked) that end the job with an error at once instead of waiting on
+        let fail = codes(o, "fail", false)?;
+        if !fail.is_empty() && matches!(until, Until::State(_)) {
+            return Err("poll: fail goes with at/value, not with state".into());
+        }
         return Ok(Op::Poll {
             req,
             until,
             not,
+            fail,
             live,
             every: ms(o, "everyMs", Some(10))?.min(Duration::from_secs(10)),
             wait: if live { Duration::from_millis(int(o, "ms", MAX_LIVE_WAIT.as_millis() as u64, None)?) } else { ms(o, "ms", None)? },

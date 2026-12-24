@@ -729,7 +729,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         }
                     }
                 }
-                Op::Poll { req, until, not, live, every, wait, error } => {
+                Op::Poll { req, until, not, fail, live, every, wait, error } => {
                     let deadline = Instant::now() + *wait;
                     loop {
                         if *live {
@@ -762,6 +762,11 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         }
                         if decoded.as_deref() == Some("Alarm") {
                             return Err(End::Failed("Steuerung meldet Alarm".into()));
+                        }
+                        if let (Until::Byte { at, .. }, false) = (until, fail.is_empty()) {
+                            if let Some(c) = r.get(*at).filter(|c| fail.contains(c)) {
+                                return Err(End::Failed(error.clone().unwrap_or_else(|| format!("Steuerung meldet Fehler (Status {c})"))));
+                            }
                         }
                         if Instant::now() >= deadline {
                             return Err(End::Failed(error.clone().unwrap_or_else(|| "Steuerung wird nicht bereit".into())));
