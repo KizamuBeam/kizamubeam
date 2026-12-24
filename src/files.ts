@@ -20,6 +20,7 @@ import { dirOf, resolveStartDir } from './fileDirs';
 import { t, tn } from './i18n';
 import { keepProjectPath, tabNameFromPath, type ProjectTab } from './editor/tabs';
 import { installNativeFileDrop, installDomFileDrop, dispatchNativeFiles } from './nativeFileDrop';
+import { openStartupFiles } from './startupFiles';
 
 const isTauri = () => '__TAURI_INTERNALS__' in window;
 
@@ -217,6 +218,23 @@ export async function applyProjectText(ed: Editor, text: string, name: string, f
   applyDocJobSettings(ed);
   // Fehlende Schriften von Google Fonts nachladen (mit Rückfrage)
   void import('./fontManager').then((m) => m.checkProjectFonts(ed));
+}
+
+/** Open the files the app was started with (desktop only), see startupFiles.ts */
+export async function openFilesFromStart(ed: Editor) {
+  if (!isTauri()) return;
+  const { invoke } = await import('@tauri-apps/api/core');
+  await openStartupFiles({
+    take: () => invoke<string[]>('startup_files'),
+    isProject: isProjectName,
+    openProject: async (path) => {
+      const f = await invoke<{ path: string; text: string }>('project_read_file', { path, full: true });
+      await applyProjectText(ed, f.text, f.path, f.path);
+      noteOpenedDir(f.path);
+    },
+    importFile: async (path) => importBytes(ed, path.split(/[\\/]/).pop() ?? path, new Uint8Array(await invoke<ArrayBuffer>('read_file', { path }))),
+    error: (_path, e) => alert(t('Datei konnte nicht geöffnet werden: {message}', { message: e instanceof Error ? e.message : String(e) })),
+  });
 }
 
 /** Projektdatei in einem neuen Tab öffnen (oder im aktiven, wenn er leer ist); LightBurn-Projekte werden übersetzt */

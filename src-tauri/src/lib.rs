@@ -10,6 +10,7 @@ mod packs;
 mod plugin_net;
 mod remote;
 mod spell;
+mod startup;
 mod sync;
 mod templates;
 mod updater;
@@ -728,6 +729,7 @@ pub fn run() {
         .manage(remote::Remote::default())
         .manage(discover::Discovery::default())
         .manage(updater::Pending::default())
+        .manage(startup::StartupFiles::from_env())
         .manage(std::sync::Arc::new(native::Native::default()))
         .setup(|app| {
             use tauri::Manager;
@@ -767,6 +769,7 @@ pub fn run() {
             project_read_file,
             project_roots,
             project_places,
+            startup::startup_files,
             pick_file,
             pick_files,
             read_file,

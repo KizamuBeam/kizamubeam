@@ -1,6 +1,7 @@
 // Start der Oberfläche (aus main.ts, nachdem der Abgleich der Einstellungen gelaufen ist)
 import { Editor } from './editor';
 import { buildUI } from './ui';
+import { openFilesFromStart } from './files';
 import { ensurePacks } from './packs';
 import { initDialogDrag } from './dialogDrag';
 import { t } from './i18n';
@@ -47,5 +48,7 @@ void ensurePacks();
 buildUI(editor);
 initDialogDrag(() => t('Schließen'), () => t('Größe ändern (Doppelklick: Standardgröße)'));
 editor.setTool('select');
+// Files from "Open with" or a double click, once the interface is ready to show them
+void openFilesFromStart(editor);
 // Für Tests und Fehlersuche in der Konsole erreichbar
 (window as unknown as { editor: Editor }).editor = editor;
