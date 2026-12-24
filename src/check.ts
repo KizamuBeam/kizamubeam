@@ -13,7 +13,8 @@ import { segments } from './curves';
 import { copySub, extract } from './pathtools';
 import { t, tn } from './i18n';
 import { geomText } from './checkText';
-import { isFallbackFont } from './fonts';
+import { emboldenOffset, isFallbackFont } from './fonts';
+import { isStrokeFont } from './strokeFonts';
 import { type CachedMisspelling, checkTextCached } from './spell';
 import { boxesOf, containsStrict } from './polyTopology';
 import { checkFits, FitFinding } from './fitcheck';
@@ -276,6 +277,35 @@ export function checkFallbackFonts(
     });
 }
 
+/** Single-line fonts are open strokes: on a fill layer nothing would be lasered (unless embolden widens them) */
+export function checkStrokeTextOnFill(inp: CheckInput, out: CheckIssue[]) {
+  const parked = parkedObjs(inp.objs, inp.bed, inp.layer);
+  for (const top of inp.objs) {
+    if (parked.has(top)) continue;
+    for (const [o, m] of outputLeaves([top])) {
+      const s = o.shape;
+      if (s.kind !== 'text' || !isStrokeFont(s.font)) continue;
+      const L = inp.layer(o.layer);
+      if (!L.output || L.mode !== 'fill') continue;
+      try {
+        if (emboldenOffset(s.embolden, s.size)) continue;
+      } catch {
+        continue;
+      }
+      const b = boundsOf([o], mul(m, inv(o.m)));
+      out.push({
+        key: `stroke-fill:${o.id}`,
+        kind: 'font',
+        level: 'warn',
+        msg: t('Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.', { font: s.font }),
+        objs: [top],
+        lines: b ? [boxLine(b)] : [],
+        pts: [],
+      });
+    }
+  }
+}
+
 const ORDER: Record<CheckLevel, number> = { error: 0, warn: 1, info: 2 };
 
 /**
@@ -397,6 +427,7 @@ export function checkDesign(inp: CheckInput): CheckIssue[] {
   checkImport(inp, out);
   checkLooseEngravings(inp, out);
   checkFallbackFonts(inp, out);
+  checkStrokeTextOnFill(inp, out);
   checkSpelling(inp, out);
   checkCutOrder(inp, cs, out);
   const fits: FitFinding[] = [];

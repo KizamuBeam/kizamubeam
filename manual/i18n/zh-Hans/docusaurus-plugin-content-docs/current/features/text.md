@@ -38,6 +38,19 @@ description: 使用任意字体书写文本，让文本沿路径排列，使用�
 
 新文本的默认字体和字号在 **编辑 → 设置 → 外观 → 文字工具** 中设置。
 
+## 单线字体 {#single-line-fonts}
+
+普通字体是轮廓：在线条图层上，激光沿每个字母的边缘走一圈，填充图层则将其填满。**单线字体**则把每一笔画绘制为一条开放的线，因此每一笔只加工一次。它们适用于线条图层的精细雕刻、划线以及笔和拖刀。
+
+KizamuBeam 内置十二种单线字体，在每个字体选择的 **单线字体** 下（浏览器版也可用，无需安装）：Relief SingleLine、Hershey Sans、Hershey Serif、Hershey Script、Hershey Gothic English、EMS Readability、EMS Nixish、EMS Tech、EMS Allure、EMS Felix、EMS Elfin 和 EMS Osmotron。它们包含 Latin-1 字符，包括变音字母、ß 和 €。
+
+- 请将文本放在 **线条** 图层上。在填充图层上不会加工任何内容；设计检查会提示。
+- **粗体** 在字体族有较粗字重时选用它（Hershey Sans、Serif 和 Script）；**斜体** 选用斜体（Hershey Serif、EMS Readability、EMS Nixish），否则将字母倾斜。
+- **轮廓加粗** 将线条变为闭合轮廓，宽度为加粗值的两倍，端点为圆形，例如用于填充。
+- **焊接** 不起作用，PDF 导出将这些文本写为路径。
+
+这些字体可以自由使用，包括用于出售的激光作品（SIL Open Font License；Hershey 字体使用其自己的自由许可证）。**文件 → 字体 …** 列出了它们的许可证。
+
 ## 沿路径排列文本 {#text-on-a-path}
 
 选中一个文本和一个形状，然后选择 **工具 → 文字功能 → 文字沿路径排列**（或文字工具栏中的 **沿路径**）。文本会沿直线、曲线、矩形、椭圆或多边形排列。在文字工具栏中可以设置沿曲线的偏移、与曲线的距离以及文本位于哪一侧。

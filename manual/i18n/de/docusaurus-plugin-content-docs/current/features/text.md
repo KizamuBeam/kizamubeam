@@ -38,6 +38,19 @@ In der Browserversion können Chromium-basierte Browser nach einmaliger Erlaubni
 
 Standardschrift und -größe für neue Texte stellst du unter **Bearbeiten → Einstellungen → Darstellung → Textwerkzeug** ein.
 
+## Einlinienschriften
+
+Normale Schriften sind Umrisse: Auf einem Linien-Layer fährt der Laser den Rand jedes Buchstabens ab, ein Füll-Layer füllt ihn aus. **Einlinienschriften** zeichnen jeden Strich als eine offene Linie, jeder Strich wird also nur einmal gelasert. Sie sind gemacht für feine Gravuren mit einem Linien-Layer, zum Ritzen und für Stifte und Schleppmesser.
+
+KizamuBeam liefert zwölf davon mit, in jeder Schriftauswahl unter **Einlinienschriften** (auch in der Browser-Version, ohne etwas zu installieren): Relief SingleLine, Hershey Sans, Hershey Serif, Hershey Script, Hershey Gothic English, EMS Readability, EMS Nixish, EMS Tech, EMS Allure, EMS Felix, EMS Elfin und EMS Osmotron. Sie enthalten die Latin-1-Zeichen samt Umlauten, ß und €.
+
+- Lege den Text auf einen **Linien**-Layer. Auf einem Füll-Layer würde nichts gelasert; die Konstruktionsprüfung warnt davor.
+- **Fett** nimmt den kräftigeren Schnitt, wo die Familie einen hat (Hershey Sans, Serif und Script); **Kursiv** nimmt den kursiven Schnitt (Hershey Serif, EMS Readability, EMS Nixish) oder neigt die Buchstaben.
+- Die **Konturverstärkung** macht aus den Linien geschlossene Umrisse mit der doppelten Verstärkung als Breite und runden Enden, etwa zum Füllen.
+- **Verschweißen** wirkt nicht, und der PDF-Export schreibt diese Texte als Pfade.
+
+Die Schriften dürfen frei verwendet werden, auch für verkaufte Laserarbeiten (SIL Open Font License; die Hershey-Schriften mit einer eigenen freien Lizenz). **Datei → Schriften …** zeigt ihre Lizenzen.
+
 ## Text auf einem Pfad
 
 Wähle einen Text und eine Form aus und dann **Werkzeuge → Textfunktionen → Text auf Pfad** (oder **Auf Pfad** in der Textleiste). Der Text folgt der Linie, Kurve, dem Rechteck, der Ellipse oder dem Polygon. In der Textleiste stellst du den Versatz entlang der Kurve, den Abstand zur Kurve und die Seite ein, auf der der Text steht.

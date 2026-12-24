@@ -38,6 +38,19 @@ Nella versione browser, i browser basati su Chromium possono usare i font instal
 
 Font e dimensione predefiniti per i nuovi testi si impostano in **Modifica → Impostazioni → Aspetto → Strumento testo**.
 
+## Font a linea singola
+
+I font normali sono contorni: su un livello linea il laser percorre il bordo di ogni lettera, un livello di riempimento la riempie. I **font a linea singola** disegnano invece ogni tratto come una linea aperta, quindi ogni tratto viene inciso una sola volta. Sono pensati per incisioni fini con un livello linea, per la marcatura e per penne e coltelli trascinati.
+
+KizamuBeam ne include dodici, in ogni elenco dei font sotto **Font a linea singola** (anche nella versione browser, senza installare nulla): Relief SingleLine, Hershey Sans, Hershey Serif, Hershey Script, Hershey Gothic English, EMS Readability, EMS Nixish, EMS Tech, EMS Allure, EMS Felix, EMS Elfin ed EMS Osmotron. Contengono i caratteri Latin-1, comprese dieresi, ß ed €.
+
+- Metti il testo su un livello **Linea**. Su un livello di riempimento non verrebbe inciso nulla; il controllo del progetto lo segnala.
+- **Grassetto** sceglie il taglio più marcato dove la famiglia ne ha uno (Hershey Sans, Serif e Script); **Corsivo** sceglie il taglio corsivo (Hershey Serif, EMS Readability, EMS Nixish) oppure inclina le lettere.
+- L’**ispessimento del contorno** trasforma le linee in contorni chiusi larghi il doppio dell’ispessimento, con estremità arrotondate, per esempio per riempirli.
+- **Salda** non ha effetto e l’esportazione PDF scrive questi testi come tracciati.
+
+I font si possono usare liberamente, anche per lavori laser venduti (SIL Open Font License; i font Hershey con una propria licenza libera). **File → Font …** mostra le loro licenze.
+
 ## Testo su un percorso
 
 Seleziona un testo e una forma, poi scegli **Strumenti → Funzioni testo → Applica percorso al testo** (o **Sul percorso** nella barra del testo). Il testo segue la linea, la curva, il rettangolo, l’ellisse o il poligono. Nella barra del testo imposti lo scostamento lungo la curva, la distanza dalla curva e il lato su cui sta il testo.

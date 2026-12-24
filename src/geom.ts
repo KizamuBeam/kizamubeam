@@ -330,7 +330,7 @@ export interface TextLayout {
 // Beide Zwischenspeicher merken sich den angezeigten Text: Variabler Text ändert sich ohne touch()
 let layoutCache = new WeakMap<TextShape, TextLayout & { shown: string }>();
 /** Schriftkonturen je Text: dieselbe Geometrie wie bei Umwandeln in Pfad, Offset und Booleschen Operationen */
-let outlineCache = new WeakMap<TextShape, { subs: SubPath[]; path: Path2D; shown: string }>();
+let outlineCache = new WeakMap<TextShape, { subs: SubPath[]; path: Path2D; shown: string; open: boolean }>();
 onFontLoaded(() => {
   layoutCache = new WeakMap();
   outlineCache = new WeakMap();
@@ -342,7 +342,8 @@ const outlineErrors = new WeakMap<TextShape, string>();
 export function textOutlineError(t: TextShape): string | null {
   return outlineErrors.get(t) ?? null;
 }
-export function textOutline(t: TextShape): { subs: SubPath[]; path: Path2D } | null {
+/** open: the text has open strokes (single-line font), which are drawn as lines even on fill layers */
+export function textOutline(t: TextShape): { subs: SubPath[]; path: Path2D; open: boolean } | null {
   const shown = shownText(t);
   let o = outlineCache.get(t);
   if (o && o.shown === shown) return o;
@@ -357,7 +358,7 @@ export function textOutline(t: TextShape): { subs: SubPath[]; path: Path2D } | n
     return null;
   }
   outlineErrors.delete(t);
-  o = { subs, path: subsToPath2D(subs), shown };
+  o = { subs, path: subsToPath2D(subs), shown, open: subs.some((sp) => !sp.closed) };
   outlineCache.set(t, o);
   return o;
 }
@@ -433,7 +434,7 @@ export function drawText(ctx: CanvasRenderingContext2D, t: TextShape, m: Mat, mo
   if (outline) {
     ctx.save();
     ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
-    if (mode === 'fill') ctx.fill(outline.path, 'evenodd');
+    if (mode === 'fill' && !outline.open) ctx.fill(outline.path, 'evenodd');
     else {
       ctx.lineWidth = px / Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
       ctx.stroke(outline.path);

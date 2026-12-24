@@ -6546,5 +6546,10 @@
   "Steuerung lehnt ab: {bytes}": "Il controller rifiuta: {bytes}",
   "Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.": "Driver sperimentale, non ancora provato su una macchina. Il laser è sbloccato per questo dispositivo.",
   "Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.": "Driver sperimentale, non ancora provato su una macchina. Finché non viene sbloccato sono possibili solo connessione, spostamenti e frame.",
-  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "Questo plugin driver è sperimentale e non è ancora stato provato su una macchina. Un driver difettoso può accendere il laser con la potenza sbagliata o nel punto sbagliato."
+  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "Questo plugin driver è sperimentale e non è ancora stato provato su una macchina. Un driver difettoso può accendere il laser con la potenza sbagliata o nel punto sbagliato.",
+  "Einlinienschriften": "Font a linea singola",
+  "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "Per incisioni con una linea per tratto: mettere su un livello linea",
+  "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Il font a linea singola «{font}» su un livello di riempimento non viene inciso: metti il testo su un livello linea.",
+  "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Font a linea singola inclusi ({n}) e le loro licenze",
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Questi font disegnano ogni tratto come una sola linea e si trovano in ogni selezione dei font sotto «Font a linea singola». Si possono usare liberamente, anche per lavori laser venduti."
 }

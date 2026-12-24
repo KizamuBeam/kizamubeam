@@ -11,6 +11,7 @@ import { pluginText } from './plugins/manifest';
 import { findAssets } from './assetLibrary';
 import { ASSET_CATEGORIES, AssetCategory } from './assetFormat';
 import { systemFonts } from './fonts';
+import { strokeFontNames } from './strokeFonts';
 import { isTauri, machine } from './machine';
 import { bedCheck, deviceList, jobInfo } from './laser';
 import { agentLog, Args, describe, findObj, json, layerInfo, log, machineBox, onAgentLog, pageList, r3, Tier, ToolDef, ToolError } from './agentutil';
@@ -175,11 +176,11 @@ const READ_TOOLS: ToolDef[] = [
   {
     name: 'list_fonts',
     title: 'Schriften auflisten',
-    description: 'Auf dem Rechner installierte Schriftfamilien (für Text).',
+    description: 'Auf dem Rechner installierte Schriftfamilien und die mitgelieferten Einlinienschriften (für Text; Einlinienschriften auf einen Linien-Layer legen).',
     tier: Tier.Read,
     inputSchema: { type: 'object', properties: { contains: { type: 'string', description: 'Nur Namen, die diesen Text enthalten' } } },
     run: async (_ed, a) => {
-      const all = (await systemFonts()) ?? [];
+      const all = [...((await systemFonts()) ?? []), ...strokeFontNames()];
       const q = typeof a.contains === 'string' ? a.contains.toLowerCase() : '';
       return json(all.filter((f) => !q || f.toLowerCase().includes(q)));
     },

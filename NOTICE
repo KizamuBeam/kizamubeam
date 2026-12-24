@@ -32,6 +32,13 @@ Third-party components bundled with the app include:
   Source: https://github.com/quickjs-ng/quickjs,
   https://github.com/WebAssembly/wasi-libc
 
+- Single-line engraving fonts in src/assets/stroke-fonts: Relief SingleLine
+  (The Relief SingleLine Project Authors) and the EMS fonts by Sheldon B. Michaels,
+  both under the SIL Open Font License 1.1, and the Hershey fonts (created by
+  Dr. A. V. Hershey at the U. S. National Bureau of Standards; data format by
+  James Hurt, Cognition, Inc.). Details and licence texts:
+  src/assets/stroke-fonts/LICENSES.md.
+
 Reading LightBurn device files (src/lbdev.ts) follows BurnCraft's
 crates/bc-io/src/lbdev.rs and lbzip.rs (GPL-3.0-or-later,
 https://github.com/DnG-Crafts/BurnCraft).

@@ -8,6 +8,7 @@ import { IDENT } from './mat';
 import ClipperLib, { EndType, JoinType } from 'clipper-lib';
 import { shownText } from './vartext';
 import { t } from './i18n';
+import { isStrokeOpentype, loadStrokeFont } from './strokeFonts';
 import roboto400 from '@fontsource/roboto/files/roboto-latin-400-normal.woff?inline';
 import roboto700 from '@fontsource/roboto/files/roboto-latin-700-normal.woff?inline';
 import roboto400i from '@fontsource/roboto/files/roboto-latin-400-italic.woff?inline';
@@ -127,6 +128,13 @@ export function loadFont(family: string, bold: boolean, italic: boolean): Promis
   let p = cache.get(key);
   if (!p) {
     p = (async (): Promise<LoadedFont> => {
+      // Bundled single-line fonts win over installed fonts of the same name: they work the same everywhere
+      try {
+        const stroke = await loadStrokeFont(family, bold, italic);
+        if (stroke) return { font: stroke, fallback: false };
+      } catch {
+        /* asset missing: continue with installed fonts */
+      }
       let buf: ArrayBuffer | null = null;
       if (isTauri()) {
         try {
@@ -287,24 +295,29 @@ export function emboldenOffset(e: TextShape['embolden'], size: number): number {
 function offsetContours(subs: SubPath[], offset: number): SubPath[] {
   const { Clipper, ClipperOffset, ClipType, PolyType, PolyFillType } = ClipperLib;
   const paths = subs.filter((sp) => sp.closed).map((sp) => flattenSub(sp, IDENT)).filter((path) => path.length >= 3);
-  if (!paths.length) {
+  // Open strokes (single-line fonts) grow into a line of width 2 × offset with round ends
+  const open = subs.filter((sp) => !sp.closed).map((sp) => flattenSub(sp, IDENT)).filter((path) => path.length >= 2);
+  if (!paths.length && !open.length) {
     if (offset > 0 && subs.some((sp) => sp.closed)) throw tinyGlyphError();
     return subs;
   }
-  for (const path of paths) for (const { X, Y } of path) {
+  for (const path of [...paths, ...open]) for (const { X, Y } of path) {
     if (Math.max(Math.abs(X), Math.abs(Y)) + offset > EMBOLDEN_COORD_LIMIT) throw emboldenRangeError();
   }
-  const c = new Clipper();
-  c.AddPaths(paths, PolyType.ptSubject, true);
   const area: ClipperLib.Paths = [];
-  c.Execute(ClipType.ctUnion, area, PolyFillType.pftEvenOdd, PolyFillType.pftEvenOdd);
-  if (!area.length) {
+  if (paths.length) {
+    const c = new Clipper();
+    c.AddPaths(paths, PolyType.ptSubject, true);
+    c.Execute(ClipType.ctUnion, area, PolyFillType.pftEvenOdd, PolyFillType.pftEvenOdd);
+  }
+  if (!area.length && !open.length) {
     if (offset > 0) throw tinyGlyphError();
     return subs;
   }
   // Für sehr große Versätze die Anzahl der Bogenstücke begrenzen, ohne den Abstand zu kappen.
   const co = new ClipperOffset(2, Math.max(0.25, offset * (1 - Math.cos(Math.PI / 2048))));
-  co.AddPaths(area, JoinType.jtRound, EndType.etClosedPolygon);
+  if (area.length) co.AddPaths(area, JoinType.jtRound, EndType.etClosedPolygon);
+  if (open.length) co.AddPaths(open, JoinType.jtRound, EndType.etOpenRound);
   const out: ClipperLib.Paths = [];
   co.Execute(out, offset);
   const res = out.filter((p) => p.length >= 3);
@@ -338,7 +351,9 @@ export function textGlyphSubs(t: TextShape, font: opentype.Font): SubPath[][] {
   // Text auf Pfad: jede Glyphe für sich auf die Kurve setzen
   const placed = t.path && t.path.sub.nodes.length > 1 ? placeOnPath(glyphs, t.path, t.align) : glyphs.map((g) => g.subs);
   // Unite overlapping expanded glyphs so even-odd filling does not punch holes at intersections.
-  return t.weld || (offset && placed.length > 1) ? [weldGlyphs(placed)] : placed;
+  // Single-line strokes have no area to weld; only their widened outlines (offset) are united.
+  const weld = isStrokeOpentype(font) ? !!offset : t.weld || (offset && placed.length > 1);
+  return weld ? [weldGlyphs(placed)] : placed;
 }
 
 /** A run of glyphs for real text: m maps run space (em units, y up, baseline at 0) to local text mm */
@@ -353,6 +368,8 @@ export interface GlyphRun {
  * emboldened text (the offset contour is applied before export, real-text runs would render the thin font glyph).
  */
 export function textGlyphRuns(t: TextShape, font: opentype.Font): GlyphRun[] | null {
+  // Single-line glyphs are open strokes: a PDF font cannot hold them, they are exported as paths
+  if (isStrokeOpentype(font)) return null;
   if (t.weld || emboldenOffset(t.embolden, t.size)) return null;
   t = fitText(t, font);
   const size = t.size;

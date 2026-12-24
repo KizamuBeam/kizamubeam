@@ -38,6 +38,19 @@ In the browser version, Chromium-based browsers can use the fonts installed on y
 
 The default font and size for new texts are set under **Edit → Settings → Appearance → Text tool**.
 
+## Single-line fonts
+
+Normal fonts are outlines: on a line layer the laser traces the edge of every letter, and a fill layer fills it in. **Single-line fonts** draw every stroke as one open line instead, so each stroke is lasered once. They are made for fine engraving with a line layer, for scoring, and for pens and drag knives.
+
+KizamuBeam ships twelve of them, in every font list under **Single-line fonts** (also in the browser version, without installing anything): Relief SingleLine, Hershey Sans, Hershey Serif, Hershey Script, Hershey Gothic English, EMS Readability, EMS Nixish, EMS Tech, EMS Allure, EMS Felix, EMS Elfin and EMS Osmotron. They cover the Latin-1 letters including umlauts, ß and €.
+
+- Put the text on a **Line** layer. On a fill layer nothing would be lasered; the design check warns about it.
+- **Bold** picks the heavier cut where the family has one (Hershey Sans, Serif and Script); **Italic** picks the italic cut (Hershey Serif, EMS Readability, EMS Nixish) or slants the letters.
+- **Bold offset** turns the lines into closed outlines of twice the offset in width, with round ends, for example to fill them.
+- **Weld** has no effect, and PDF export writes these texts as paths.
+
+The fonts are free to use, also for laser work you sell (SIL Open Font License; the Hershey fonts with a free licence of their own). **File → Fonts …** lists their licences.
+
 ## Text on a path
 
 Select a text and a shape, then choose **Tools → Text Functions → Apply Path to Text** (or **On Path** in the text toolbar). The text follows the line, curve, rectangle, ellipse or polygon. In the text toolbar you set the offset along the curve, the distance from the curve and which side the text is on.
