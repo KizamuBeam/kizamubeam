@@ -2,7 +2,7 @@
 import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { buildJob, burns, dwellLines, effOrderOf, flattenSub, isManualOrder, leadMarks, checkBed, DEFAULT_ROTARY, Device, estimate, fireLines, frameGCode, gcodeFooter, gcodeInserts, jogLines, jogToLines, META_PREFIX, moveLines as rapidTo, MOVE_CUT, MOVE_ENGRAVE, MOVE_TRAVEL, Moves, newDevice, OrderOpts, prepareGCode, Rotary, rotaryMoves, rotaryTestLines, sameMoves, sharpestCorner, startHere, writeGCode, zJogLines, addTabs, perforate, cutPath, firstLaserMove, moveStartPoint, Poly } from '../src/gcode';
+import { buildJob, burns, dwellLines, effOrderOf, flattenSub, isManualOrder, leadMarks, checkBed, DEFAULT_ROTARY, Device, estimate, fireLines, frameGCode, gcodeFooter, gcodeInserts, jogHoldLines, jogHoldSupported, jogLines, jogToLines, META_PREFIX, moveLines as rapidTo, MOVE_CUT, MOVE_ENGRAVE, MOVE_TRAVEL, Moves, newDevice, OrderOpts, prepareGCode, Rotary, rotaryMoves, rotaryTestLines, sameMoves, sharpestCorner, startHere, writeGCode, zJogLines, addTabs, perforate, cutPath, firstLaserMove, moveStartPoint, Poly } from '../src/gcode';
 import { emptyStatus, parseStatus, WorkOffset } from '../src/machine';
 import { cancelStartPoints, scheduleStartPoints, setStartPointJobFactory } from '../src/startPoints';
 import { makeJob } from '../src/laser';
@@ -890,6 +890,19 @@ await test('Sublayer-Namen ändern die Maschinenausgabe nicht', async () => {
   }, d);
   const est = estimate(plain.moves, d);
   assert.deepEqual(writeGCode(named, d, est).lines, writeGCode(plain, d, est).lines);
+});
+
+await test('Hold-to-Jog only where releasing the button ends the move (jog cancel)', () => {
+  for (const fw of ['grbl', 'grblhal', 'fluidnc'] as const) {
+    assert.equal(jogHoldSupported(newDevice({ fw })), true, fw);
+    assert.deepEqual(jogHoldLines(newDevice({ fw }), 10, 0, 3000), ['$J=G91 G21 X200 F3000'], fw);
+  }
+  // These would run the whole long move after the release, so holding must stay a single step
+  for (const fw of ['ruida', 'plugin', 'marlin', 'smoothie', 'xtool'] as const) {
+    const d = newDevice({ fw });
+    assert.equal(jogHoldSupported(d), false, fw);
+    assert.deepEqual(jogHoldLines(d, 10, 0, 3000), jogLines(d, 10, 0, 3000), fw);
+  }
 });
 
 await test('Laser zur Klickposition: absolutes Verfahren je Firmware', () => {

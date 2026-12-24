@@ -87,7 +87,7 @@ La finestra **Sposta** muove la testa a passi, imposta e cancella l’origine ut
 
 - **Sposta il laser alla selezione** porta la testa agli oggetti selezionati.
 - **Sposta laser al clic**: finché il pulsante è attivo, ogni clic sull’area di lavoro porta lì la testa con il laser spento. Esc termina la modalità.
-- Con GRBL, grblHAL, Marlin e FluidNC, **tenendo premuto** un pulsante di movimento la testa si muove di continuo finché non lo rilasci; un clic muove di un passo.
+- Con GRBL, grblHAL e FluidNC, **tenendo premuto** un pulsante di movimento la testa si muove di continuo finché non lo rilasci; un clic muove di un passo. Con gli altri controller (Marlin, Smoothieware, xTool, Ruida, plugin driver) ogni pressione muove di un passo.
 - Con un asse Z motorizzato, una sezione **Z** muove il fuoco con passo (predefinito 0,1 mm) e velocità propri. Di norma Z deve essere stato azzerato una volta; le impostazioni del dispositivo possono allentare questa regola.
 - Con un puntatore a punto rosso, **Posiziona con** sceglie se sul bersaglio arriva il punto rosso o la testa laser.
 
