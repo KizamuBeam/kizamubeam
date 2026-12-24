@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-24T10:19:17.390Z",
+ "generated": "2026-12-24T12:21:59.372Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -34,7 +34,7 @@
    "codeSize": 40794,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/box-composer",
    "file": "org.kizamubeam.box-composer.kzp",
-   "sha256": "6d72e459aed36385db63ca756477888909826a7af0637f173f1acfc5b40d9b72",
+   "sha256": "9ae8a9b67bb60e2b3d1fbe956a367e4ae9b231ed9adf47f8a1ad7ed139423b89",
    "size": 78556
   },
   {
@@ -69,7 +69,7 @@
    "codeSize": 12582,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
    "file": "org.kizamubeam.core-fills.kzp",
-   "sha256": "d898222522d4762298c7105066c5ffd6723de144ba5382d15ee3cad4e88d405f",
+   "sha256": "dcd00c47691b8a2afa3ed12b9b74b8a0e0484f73dd7f52b1366953bc3c349221",
    "size": 31478
   },
   {
@@ -124,7 +124,7 @@
    "codeSize": 5711,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/game-board",
    "file": "org.kizamubeam.game-board.kzp",
-   "sha256": "3908d7d4447a12affcf77763fd404924d471d4e3ad2777f0dd0b74bfde3a7b48",
+   "sha256": "b97007f42aadcc541809ad1e25f1d4f10736ef2f8c3d47bcb778f46f2bef2d5c",
    "size": 14561
   },
   {
@@ -186,7 +186,7 @@
    "codeSize": 6216,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/jigsaw",
    "file": "org.kizamubeam.jigsaw.kzp",
-   "sha256": "415776da555ff427c3f679faf51a8d41701cc6b280480f0a100e12f6ff659d48",
+   "sha256": "97cdeaaa2ca0da4054f3b622041cfd55468407de1edfc3bdc40bd82a6fc050f2",
    "size": 14131
   },
   {
@@ -246,7 +246,7 @@
    "codeSize": 8547,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruida-driver",
    "file": "org.kizamubeam.ruida-driver.kzp",
-   "sha256": "0e8fbd87543ff65f757d269b7e844159c938f145879176d1198327c3fae8223e",
+   "sha256": "6878766fa86b5fd7c3420317f066ebc9c4d47ed913c9ad3f7f7c178b8799870f",
    "size": 12722
   },
   {
@@ -278,7 +278,7 @@
    "codeSize": 7508,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruler",
    "file": "org.kizamubeam.ruler.kzp",
-   "sha256": "8e811f838e82fd50509d3addb2f2454ce0265717a428af61067291daa0c7aef4",
+   "sha256": "68df61795f7e351e25eda23e810716aa6cc12c28e69f8e028a5f63537cb05214",
    "size": 21359
   },
   {
@@ -312,7 +312,7 @@
    "codeSize": 3417,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/stencil-bridges",
    "file": "org.kizamubeam.stencil-bridges.kzp",
-   "sha256": "370a0726878696616a5eb5a650b27d87655861b33629f8ddca8522ed216faa45",
+   "sha256": "cac5c232400891b52c12bcb69611748cbde08374bbadc4d8593ac9613dc3bb87",
    "size": 13051
   },
   {
@@ -354,7 +354,7 @@
    ],
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/street-map",
    "file": "org.kizamubeam.street-map.kzp",
-   "sha256": "5508e4ae0f824ae8df85cd9845311999bab01113f3d3d58c93f4ff502795142b",
+   "sha256": "2b6f2047b9734c1741fb3f62977bd7c0a8a2b567f9eab6d2274722c3e0652eb3",
    "size": 28641
   }
  ]
