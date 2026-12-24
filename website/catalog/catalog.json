@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-24T12:57:50.793Z",
+ "generated": "2026-12-24T15:42:28.516Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -151,11 +151,11 @@
     "wasm"
    ],
    "pluginApi": 1,
-   "codeSize": 151025,
+   "codeSize": 151608,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/hole-plate",
    "file": "org.kizamubeam.hole-plate.kzp",
-   "sha256": "4327306e9011b248fd8f17029b169676a229efdf06e969f8cc797bfe5e85e36c",
-   "size": 206947
+   "sha256": "8be01f8bb2faeb872bfd1ea020f16bb1b16d1239390c537ed16dc4ad11bf3e8c",
+   "size": 207723
   },
   {
    "id": "org.kizamubeam.jigsaw",
