@@ -1,6 +1,6 @@
 {
   "name": "kizamubeam",
-  "version": "2.9.35",
+  "version": "2.9.36",
   "author": "Hanjo Winter (https://github.com/negurvulkan)",
   "description": "Freie Laser-Software, angelehnt an die Bedienung von LightBurn (Prototyp)",
   "scripts": {
@@ -87,6 +87,7 @@
     "test:boolean": "node scripts/run-ts.mjs scripts/boolean-test.ts",
     "test:pattern": "node scripts/run-ts.mjs scripts/pattern-test.ts",
     "test:warp": "node scripts/run-ts.mjs scripts/warp-test.ts",
+    "test:live-effects": "node scripts/run-ts.mjs scripts/live-effects-test.ts",
     "test:check": "node scripts/run-ts.mjs scripts/check-test.ts",
     "test:slots": "node scripts/run-ts.mjs scripts/slots-test.ts",
     "test:setup": "node scripts/run-ts.mjs scripts/setup-test.ts",
@@ -98,6 +99,7 @@
     "test:notes": "node scripts/run-ts.mjs scripts/notes-test.ts",
     "test:guides": "node scripts/run-ts.mjs scripts/guides-test.ts",
     "test:fonts": "node scripts/run-ts.mjs scripts/fonts-test.ts",
+    "test:stroke-fonts": "node scripts/run-ts.mjs scripts/stroke-fonts-test.ts",
     "test:testphoto": "node scripts/run-ts.mjs scripts/testphoto-test.ts",
     "test:workpieces": "node scripts/run-ts.mjs scripts/workpieces-test.ts",
     "test:bgremove": "node scripts/run-ts.mjs scripts/bgremove-test.ts",

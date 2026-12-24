@@ -1,6 +1,7 @@
 // Schriftliste von Google Fonts lesen, durchsuchen und für ein Projekt fehlende Schriften finden.
 // Ohne DOM, damit die Tests in Node laufen (npm run test:fonts). Laden und Speichern: src-tauri/src/fonts.rs,
 // Fenster: src/fontManager.ts.
+import { strokeFontNames } from './strokeFonts';
 import { allObjs, Doc, Obj } from './model';
 
 export type FontCategory = 'sans' | 'serif' | 'display' | 'handwriting' | 'mono' | 'other';
@@ -133,7 +134,8 @@ export function fontsInDoc(doc: Doc): string[] {
 
 /** Schriften aus used, die nicht unter installed sind (Groß-/Kleinschreibung egal) */
 export function missingFonts(used: string[], installed: string[]): string[] {
-  const have = new Set(installed.map(norm));
+  // Bundled single-line fonts are always available
+  const have = new Set([...installed, ...strokeFontNames()].map(norm));
   return used.filter((f) => !have.has(norm(f)));
 }
 

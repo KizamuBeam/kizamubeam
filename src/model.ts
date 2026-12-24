@@ -152,7 +152,44 @@ export type Shape =
   | ImageShape
   | BarcodeShape
   | GenShape
+  | FxShape
   | { kind: 'group'; children: Obj[] };
+
+/** Warp kinds of the live effect „Verformen“ (same as the warp dialog, src/warp.ts) */
+export type FxWarpKind = 'arc' | 'arcUpper' | 'arcLower' | 'bulge' | 'flag' | 'perspective';
+
+/**
+ * One live effect (non-destructive, applied in order to the source outline, see src/liveEffects.ts).
+ * off: switched off in the effects window, kept in the list. Lengths in mm of the effect object's own frame,
+ * which only carries rotation and position (scaling is moved into the source, see bakeFxScale).
+ */
+export type LiveEffect = { off?: boolean } & (
+  | { type: 'offset'; d: number; join: 'round' | 'miter' | 'square' }
+  | { type: 'corners'; r: number; mode: CornerMode }
+  | { type: 'warp'; kind: FxWarpKind; amount: number; vertical: boolean }
+  | { type: 'simplify'; tol: number }
+  | { type: 'smooth'; tol: number; corners: boolean }
+  /** Copies turned round a centre radius mm below the middle of the outline; weld joins overlapping copies */
+  | { type: 'radial'; copies: number; radius: number; weld: boolean }
+  /** Grid of cols × rows cells over the outline's bounds; moves: shift of each of the (cols+1)·(rows+1)
+   * handles, row by row from the top, as fractions of the bounds' width and height */
+  | { type: 'envelope'; cols: number; rows: number; moves: [number, number][] }
+  /** The outline morphing into end (in the effect object's frame) in steps in-between outlines, both ends kept */
+  | { type: 'blend'; steps: number; end: SubPath[] }
+);
+export type LiveEffectType = LiveEffect['type'];
+
+/**
+ * Effect object („Live-Effekte“): the source object stays unchanged inside, the effects are applied in order.
+ * subs is the last computed result: it is drawn, lasered and exported, and stays usable when the effects
+ * can't be recomputed (e.g. in an older program version). src.m is relative to the effect object.
+ */
+export interface FxShape {
+  kind: 'fx';
+  src: Obj;
+  fx: LiveEffect[];
+  subs: SubPath[];
+}
 
 /**
  * Parametrisches Bauteil aus einem Generator (z. B. Zahnrad). Die Parameter bleiben erhalten, ein Doppelklick
@@ -349,6 +386,8 @@ export interface TextShape {
   rtl?: boolean;
   /** Buchstaben schweißen: überlappende Glyphen zu einer Kontur verschmelzen */
   weld?: boolean;
+  /** Centre line: draw each glyph as its skeleton (open single strokes) instead of its outline */
+  centerline?: boolean;
   /** Text auf Pfad: die Grundlinie folgt dieser Kurve */
   path?: TextPath;
   /** Variabler Text: Platzhalter wie %# (Seriennummer), %Y (Jahr) oder %0 (CSV-Spalte) werden ersetzt */
@@ -467,6 +506,8 @@ export interface Obj {
   showIf?: string;
   /** Hinweis aus dem Import (übersprungene Elemente der Quelldatei), für „Konstruktion prüfen“ */
   importNote?: string;
+  /** Live effects waiting while their source is edited („Quelle bearbeiten“); „Effekte wieder anwenden“ wraps the object again */
+  heldFx?: LiveEffect[];
   /** Passermarke Nummer 1, 2, … für Print and Cut (printcut.ts): wird gezeichnet, gedruckt und exportiert, aber nie gelasert */
   reg?: number;
 }

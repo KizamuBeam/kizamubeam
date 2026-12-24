@@ -1,7 +1,7 @@
 {
   "lang": "pt",
   "locale": "pt_BR",
-  "version": "2.9.35",
+  "version": "2.9.36",
   "meta": {
     "title": "KizamuBeam – Software gratuito de gravação e corte a laser",
     "description": "Software a laser gratuito e de código aberto para macOS, Windows e Linux. Desenhe, grave fotos, gere caixas e engrenagens e envie trabalhos direto para lasers FluidNC, GRBL, grblHAL, Marlin e Smoothieware.",
@@ -61,6 +61,7 @@
         "Operações booleanas, offset, edição de nós em vários objetos ao mesmo tempo, aparar e magnetismo a nós, pontos médios e interseções",
         "Simplifique e suavize caminhos com prévia ao vivo, menus de contexto que oferecem o que combina com o objeto e isolamento da seleção para trabalhar sem distração",
         "Texto em caminho, letras soldadas e contornos verdadeiros das fontes do sistema",
+        "Doze fontes de gravação de linha única incluídas (Hershey, EMS, Relief SingleLine): cada traço é gravado uma vez como linha",
         "Gerenciador de fontes: busque todas as Google Fonts com prévia e instale com um clique, adicione seus próprios arquivos TTF/OTF, favoritos – fontes faltando no projeto são baixadas para você",
         "Distorça texto, formas e imagens em arco, ondulação, bandeira ou perspectiva, como curvas de Bézier limpas",
         "Matrizes em grade e circulares com prévia ao vivo, projetos com várias páginas e um histórico pelo qual você pode voltar",

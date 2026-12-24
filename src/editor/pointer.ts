@@ -1065,6 +1065,7 @@ export class EditorPointer {
       case 'scale':
       case 'rotate':
         if (this.sel.every((o, i) => o.m === d.orig[i])) this.dropSnapshot();
+        else if (d.type === 'scale') this.bakeFxScale(this.sel);
         this.hint = '';
         if (this.filletRebakeFailed) {
           this.filletRebakeFailed = false;
@@ -1239,6 +1240,9 @@ export class EditorPointer {
         this.setSel([o]);
         if (isSketchObj(o)) void this.editSketch(o);
         else this.onGenEdit?.(o);
+      } else if (o && o.shape.kind === 'fx') {
+        this.setSel([o]);
+        this.onFxEdit?.(o);
       } else if (o && o.shape.kind === 'group' && isMarkGroup(o)) {
         // Teil mit gravierter Nummer (z. B. Schichtmodell): Parameter des Teils öffnen
         this.setSel([o]);

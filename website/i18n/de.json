@@ -1,7 +1,7 @@
 {
   "lang": "de",
   "locale": "de_DE",
-  "version": "2.9.35",
+  "version": "2.9.36",
   "meta": {
     "title": "KizamuBeam – freie Lasersoftware zum Gravieren und Schneiden",
     "description": "Kostenlose Open-Source-Lasersoftware für macOS, Windows und Linux. Entwerfen, Bilder gravieren, Boxen und Zahnräder erzeugen und direkt an FluidNC-, GRBL-, grblHAL-, Marlin- und Smoothieware-Laser senden.",
@@ -61,6 +61,7 @@
         "Boolesche Operationen, Versatz, Knotenbearbeitung auch über mehrere Objekte hinweg, Trimmen und Fangen an Knoten, Mitten und Schnittpunkten",
         "Pfade vereinfachen und glätten mit Live-Vorschau, Kontextmenüs mit den passenden Befehlen und Auswahl isolieren, um ungestört daran zu arbeiten",
         "Text auf Pfad, verschweißte Buchstaben und echte Schrift-Outlines deiner Systemschriften",
+        "Zwölf Einlinienschriften fürs Gravieren eingebaut (Hershey, EMS, Relief SingleLine): jeder Strich wird einmal als Linie gelasert",
         "Font-Manager: alle Google Fonts mit Vorschau durchsuchen und per Klick laden, eigene TTF/OTF-Dateien, Favoriten – fehlende Schriften eines Projekts werden nachgeladen",
         "Verformen: Text, Formen und Bilder als Bogen, Wölbung, Flagge oder in Perspektive, als saubere Bézierkurven",
         "Raster- und Kreis-Arrays mit Live-Vorschau, mehrseitige Projekte und ein Verlauf zum Zurückspringen",

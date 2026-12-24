@@ -1,7 +1,7 @@
 {
   "lang": "it",
   "locale": "it_IT",
-  "version": "2.9.35",
+  "version": "2.9.36",
   "meta": {
     "title": "KizamuBeam – software laser gratuito per incidere e tagliare",
     "description": "Software laser gratuito e open source per macOS, Windows e Linux. Progetta, incidi foto, genera scatole e ingranaggi e invia i lavori direttamente a laser con FluidNC, GRBL, grblHAL, Marlin e Smoothieware.",
@@ -61,6 +61,7 @@
         "Operazioni booleane, offset, modifica dei nodi su più oggetti contemporaneamente, taglio e aggancio a nodi, punti medi e intersezioni",
         "Semplifica e leviga i percorsi con anteprima dal vivo, menu contestuali che offrono ciò che serve per l’oggetto e isolamento di una selezione per lavorarci senza disturbi",
         "Testo su percorso, lettere saldate e contorni reali dai font di sistema",
+        "Dodici font da incisione a linea singola inclusi (Hershey, EMS, Relief SingleLine): ogni tratto viene inciso una volta come linea",
         "Gestione font: cerca tra tutti i Google Fonts con anteprima e installali con un clic, aggiungi i tuoi file TTF/OTF, preferiti – i font mancanti in un progetto vengono scaricati per te",
         "Deforma testi, forme e immagini ad arco, rigonfiamento, bandiera o prospettiva, come curve di Bézier pulite",
         "Array a griglia e circolari con anteprima dal vivo, progetti su più pagine e una cronologia in cui tornare indietro",

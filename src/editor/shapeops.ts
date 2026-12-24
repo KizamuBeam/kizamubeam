@@ -34,7 +34,7 @@ export class EditorShapeOps {
 
   /** Formen und Texte der Auswahl in Pfade umwandeln (Texte über die Schriftkonturen). */
   async convertSelToPath(this: Editor) {
-    const objs = this.sel.filter((o) => ['rect', 'ellipse', 'polygon', 'text', 'barcode', 'gen', 'group'].includes(o.shape.kind));
+    const objs = this.sel.filter((o) => ['rect', 'ellipse', 'polygon', 'text', 'barcode', 'gen', 'fx', 'group'].includes(o.shape.kind));
     if (!objs.length) return;
     const fallbacks = new Set<string>();
     const outlines = new Map<Obj, SubPath[]>();

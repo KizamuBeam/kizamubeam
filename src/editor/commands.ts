@@ -296,6 +296,7 @@ export class EditorCommands {
     const ty = next.y !== undefined ? next.y - A.y : 0;
     D = mul(translate(tx, ty), D);
     this.transformSel(D, t('Position/Größe'));
+    this.bakeFxScale(this.sel);
     // Kantensätze kreisförmig halten (Radius absolut, wie bei Rechtecken)
     let rebakeOk = true, rebaked = false;
     for (const o of this.sel) {

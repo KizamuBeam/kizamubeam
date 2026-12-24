@@ -6,6 +6,7 @@ import { evaluate, formatNumber, namesIn } from '../params';
 import { convertEmboldenUnit, emboldenOffset, hasFontManager, isFallbackFont, localFontStatus, onFontListChanged, refreshFonts, requestLocalFonts, systemFonts } from '../fonts';
 import { openFontManager } from '../fontManager';
 import { createFontPicker } from '../fontPicker';
+import { isStrokeFont } from '../strokeFonts';
 import { f2, h, iconBtn, numInput, sep, setIcon, setVal } from '../dom';
 import { openBackgroundDialog } from '../bgDialog';
 import { openQrDialog, openVarTextDialog } from '../qrDialog';
@@ -650,6 +651,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     });
     const bWeld = h('button', { class: 'toggle', title: t('Buchstaben schweißen: überlappende Zeichen zu einer Kontur verschmelzen') }, t('Schweißen'));
     bWeld.addEventListener('click', () => ed.updateTexts({ weld: !bWeld.classList.contains('on') }));
+    const bCenter = h('button', { class: 'toggle', title: t('Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)') }, t('Mittellinie|Text'));
+    bCenter.addEventListener('click', () => ed.updateTexts({ centerline: !bCenter.classList.contains('on') }));
     const bOnPath = h('button', { class: 'toggle', title: t('Text folgt der gewählten Form (Text und eine Form auswählen)'), onclick: () => ed.applyPathToText() }, t('Auf Pfad'));
     const fPOff = numInput('small', (v) => ed.updateTextPath({ offset: v }), t('Verschiebung entlang der Kurve (mm)'), undefined, LEN);
     const fPDist = numInput('small', (v) => ed.updateTextPath({ dist: v }), t('Abstand der Grundlinie zur Kurve (mm)'), undefined, LEN);
@@ -692,7 +695,7 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       h('label', {}, t('Abst. H'), fHs), h('label', {}, 'V', fVs), sep(),
       h('label', {}, t('Max. Breite'), fMaxW), h('label', {}, t('Max. Höhe'), fMaxH),
       h('label', {}, t('Konturverstärkung'), fEmbolden), bEmboldenUnit, bShrink, bWrap, sep(),
-      bWeld, bOnPath, pathProps, bVar, vtProps, textError);
+      bWeld, bCenter, bOnPath, pathProps, bVar, vtProps, textError);
     let textSelection = '';
     return { el, dispose() { pickers.delete(fontPicker); fontPicker.close(); }, update() {
       const ts = ed.selTexts(), tx = ts.length ? ts[0].shape as TextShape : ed.textDefaults;
@@ -714,6 +717,7 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
       setVal(fHs, fmtLen(tx.hSpace)); setVal(fVs, fmtLen(tx.vSpace));
       bBold.classList.toggle('on', tx.bold); bItal.classList.toggle('on', tx.italic); bUp.classList.toggle('on', tx.upper); bRtl.classList.toggle('on', !!tx.rtl);
       alignBtns.forEach((b) => b.classList.toggle('on', b.dataset.align === tx.align)); bWeld.classList.toggle('on', !!tx.weld);
+      bCenter.classList.toggle('on', !!tx.centerline); bCenter.hidden = isStrokeFont(tx.font);
       const tvt = ts.length ? (ts[0].shape as TextShape).vt : undefined;
       bVar.classList.toggle('on', !!tvt); bVar.hidden = !ts.length; vtProps.hidden = !tvt;
       if (tvt) setVal(fVtOff, String(tvt.offset));

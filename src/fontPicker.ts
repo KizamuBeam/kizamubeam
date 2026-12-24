@@ -6,12 +6,13 @@
 //
 // Die Vorschau wartet auf die Konturschrift. Ist die Systemschrift nicht lesbar,
 // wird direkt der Roboto-Ersatz gezeigt, ohne Zwischenbild mit der Browserschrift.
-import { h } from './dom';
+import { h, setTrustedSvg } from './dom';
 import type { Editor } from './editor';
 import { t } from './i18n';
 import { fontFavorites } from './fontCatalog';
 import { linkGoogleCss } from './fontManager';
 import { loadFont } from './fonts';
+import { isStrokeFont, strokeFontNames } from './strokeFonts';
 import { scheduleStartPoints } from './startPoints';
 import { textLayout, textOutline } from './geom';
 import type { TextShape } from './model';
@@ -20,6 +21,10 @@ import { closeEditorMenu } from './contextMenu';
 const MANAGE = '\u0000manage';
 /** Zeilen, die diese Familie im eigenen Schnitt zeigen, sobald sie im Dokument verfügbar ist */
 function previewFace(row: HTMLElement, family: string) {
+  if (isStrokeFont(family)) {
+    void strokePreview(row, family);
+    return;
+  }
   const apply = (fam: string) => (row.style.fontFamily = `"${fam}", sans-serif`);
   // Lokal installierte Schrift (Systemschrift): ohne Netz-Request direkt nutzbar.
   try {
@@ -37,6 +42,26 @@ function previewFace(row: HTMLElement, family: string) {
   ])
     .then((faces) => (faces.length ? apply(family) : (linkGoogleCss(family), apply(family))))
     .catch(() => (linkGoogleCss(family), apply(family)));
+}
+
+/** Single-line fonts have no CSS face: draw the name with its strokes */
+async function strokePreview(row: HTMLElement, family: string) {
+  try {
+    const { font } = await loadFont(family, false, false);
+    const size = 16;
+    const path = font.getPath(family, 0, size, size);
+    const b = path.getBoundingBox();
+    const w = Math.max(1, Math.ceil(b.x2 + 1));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${size + 6}" viewBox="0 -1 ${w} ${size + 6}" aria-hidden="true">`
+      + `<path d="${path.toPathData(2)}" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const span = row.querySelector('span');
+    if (!span) return;
+    span.setAttribute('aria-label', family);
+    span.title = family;
+    setTrustedSvg(span, svg);
+  } catch {
+    /* name stays as text */
+  }
 }
 
 export interface FontPicker {
@@ -258,6 +283,13 @@ export function createFontPicker(
       parent.append(h('div', { class: 'fontpick-group', role: 'presentation' }, t('Alle Schriften')));
     }
     list.forEach((f) => parent.append(mk(f)));
+    // Bundled single-line fonts: always there, also in the browser; filtered like the rest
+    const q = (search?.value ?? '').trim().toLowerCase();
+    const strokes = strokeFontNames().filter((f) => !q || f.toLowerCase().includes(q));
+    if (strokes.length) {
+      parent.append(h('div', { class: 'fontpick-group', role: 'presentation', title: t('Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen') }, t('Einlinienschriften')));
+      strokes.forEach((f) => parent.append(mk(f)));
+    }
     parent.append(h('div', { class: 'fontpick-group', role: 'presentation' }, '…'));
     parent.append(mk(MANAGE));
     const man = rows[rows.length - 1];
@@ -372,7 +404,7 @@ export function createFontPicker(
       },
       { root: pop },
     );
-    const lower = new Set(names.map((f) => f.toLowerCase()));
+    const lower = new Set([...names, ...strokeFontNames()].map((f) => f.toLowerCase()));
     missingHeld = committedAtOpen && !lower.has(committedAtOpen.toLowerCase()) ? committedAtOpen : null;
     search = h('input', {
       type: 'search', class: 'font-search', placeholder: t('Schrift suchen …'),

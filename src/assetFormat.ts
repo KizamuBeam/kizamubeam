@@ -2,6 +2,7 @@
 // Objekten wie in einer Projektdatei, den Bilddaten dazu, Name, Art, Stichwörtern und einer kleinen Vorschau.
 // Einträge kommen aus dem Bibliotheks-Ordner (assetLibrary.ts) oder aus Erweiterungen (packs.ts); beide werden
 // hier geprüft und auf erlaubte Felder beschränkt. Getestet mit `npm run test:library`.
+import { cleanLiveEffects } from './liveEffects';
 import { LINEAR_TYPES } from './barcode1d';
 import type { LinearType } from './model';
 import { DEFAULT_ADJUST, Obj, SubPath } from './model';
@@ -55,7 +56,7 @@ export class AssetError extends Error {}
 
 const num = (v: unknown) => typeof v === 'number' && isFinite(v);
 const IMAGE_URL_RE = /^data:image\/(png|jpeg|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$/;
-const KINDS = new Set(['rect', 'ellipse', 'polygon', 'path', 'text', 'image', 'barcode', 'gen', 'group']);
+const KINDS = new Set(['rect', 'ellipse', 'polygon', 'path', 'text', 'image', 'barcode', 'gen', 'fx', 'group']);
 
 function checkSubs(v: unknown, where: string): SubPath[] {
   if (!Array.isArray(v)) throw new AssetError(t('{where}: Pfad fehlt', { where }));
@@ -141,6 +142,11 @@ export function sanitizeObjs(raw: unknown, images: Record<string, string>, where
           s.check = !!s.check;
           if (!num(s.bwr) || (s.bwr as number) < 0) s.bwr = 0;
         }
+        break;
+      case 'fx':
+        checkSubs(s.subs, where);
+        s.src = walk(s.src, depth + 1);
+        s.fx = cleanLiveEffects(s.fx);
         break;
       case 'group': {
         const ch = s.children;

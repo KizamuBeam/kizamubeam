@@ -5,6 +5,7 @@ import { h } from './dom';
 import type { Editor } from './editor';
 import { t, tn } from './i18n';
 import { hasFontManager, refreshFonts, systemFonts } from './fonts';
+import { strokeFontLicenses, strokeFontNames } from './strokeFonts';
 import { confirmAsync } from './confirmDialog';
 import {
   autoInstallFonts, CatalogFont, findFont, FontCategory, fontFavorites, fontsInDoc, missingFonts, parseCatalog, pickVariants, searchFonts,
@@ -334,6 +335,7 @@ export async function openFontManager(ed: Editor) {
     err,
     desktop ? null : h('p', { class: 'note' }, t('Installieren geht nur in der Desktop-App. Hier siehst du die Schriften nur als Vorschau.')),
     h('p', { class: 'note' }, t('Google-Fonts-Schriften stehen unter freien Lizenzen (meist SIL Open Font License) und dürfen auch für verkaufte Laserarbeiten genutzt werden.')),
+    strokeLicenses(),
     h('div', { class: 'dialog-buttons' },
       desktop ? h('button', { class: 'btn', onclick: () => invoke('font_open_folder').catch((e) => (err.textContent = errText(e))) }, t('Ordner zeigen')) : null,
       desktop ? importBtn : null,
@@ -417,4 +419,19 @@ export async function checkProjectFonts(ed: Editor) {
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
+}
+
+/** Note on the bundled single-line fonts with their licence texts (loaded when opened) */
+function strokeLicenses(): HTMLElement {
+  const pre = h('pre', { class: 'note stroke-font-licenses' });
+  const box = h('details', { class: 'note' },
+    h('summary', {}, t('Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen', { n: strokeFontNames().length })),
+    h('p', {}, t('Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.')),
+    pre,
+  ) as HTMLDetailsElement;
+  box.addEventListener('toggle', () => {
+    if (!box.open || pre.textContent) return;
+    void strokeFontLicenses().then((text) => (pre.textContent = text)).catch(() => {});
+  });
+  return box;
 }

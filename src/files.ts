@@ -435,7 +435,8 @@ function objsSvgParts(objs: Obj[], style: LayerStyle, preview: boolean, thumbs: 
       const t = o.shape;
       const ol = textOutline(t);
       if (ol) {
-        parts.push(`<path d="${subsToD(ol.subs, m)}" fill="${fill}" fill-rule="evenodd" stroke="${color}" ${sw}/>`);
+        // Open strokes (single-line font, centre line) are lines, never areas
+        parts.push(`<path d="${subsToD(ol.subs, m)}" fill="${ol.open ? 'none' : fill}" fill-rule="evenodd" stroke="${color}" ${sw}/>`);
         continue;
       }
       const lay = textLayout(t);

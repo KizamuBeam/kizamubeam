@@ -5825,6 +5825,12 @@ input.bound {
   flex: 1;
   min-width: 160px;
 }
+.stroke-font-licenses {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 11px;
+}
 .font-sample-label {
   display: flex;
   align-items: center;
@@ -7229,4 +7235,74 @@ div.jg-warn, div.jg-error { background: color-mix(in srgb, currentColor 9%, tran
 .print-dialog .print-info {
   font-weight: 600;
   margin: 4px 0;
+}
+
+/* Fenster „Effekte“ (Live-Effekte) */
+.win-fx {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fx-row {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.fx-row.off .fx-fields,
+.fx-row.off .fx-name {
+  opacity: 0.5;
+}
+.fx-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fx-name {
+  flex: 1;
+  font-weight: 600;
+}
+.fx-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+}
+.fx-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fx-field input[type='number'] {
+  width: 5.5em;
+}
+.fx-add,
+.fx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fx-env-wrap {
+  flex-basis: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.fx-env {
+  width: 180px;
+  height: 180px;
+  touch-action: none;
+  overflow: visible;
+}
+.fx-env-box {
+  fill: none;
+  stroke: var(--line);
+  stroke-dasharray: 3 2;
+}
+.fx-env-line {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.fx-env-pt {
+  fill: var(--accent);
+  cursor: grab;
 }
