@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 
 const files = ['src/energy.ts', 'src/energyUi.ts'];
 const keys = [...new Set(files.flatMap(file => [...readFileSync(file, 'utf8').matchAll(/\bt\('([^']+)'/g)].map(match => match[1])))];
-assert.match(readFileSync('src/laser.ts', 'utf8'), /newTab\(t\('Energie'\)\)/);
+assert.match(readFileSync('src/laser/deviceDialog.ts', 'utf8'), /newTab\(t\('Energie'\)\)/);
 keys.push('Energie');
 assert.equal(keys.length, 42);
 const english = JSON.parse(readFileSync('src/locales/en.json', 'utf8'));

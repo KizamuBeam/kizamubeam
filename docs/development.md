@@ -111,7 +111,7 @@ UI texts are written in German in the code inside `t('…')` (placeholders in cu
 | `src/agent.ts`, `src/agentedit.ts`, `src/agentmachine.ts`, `src/agentutil.ts`, `src/agentui.ts` | Tools for AI agents (MCP) by level, safety rules of the machine level, settings dialog |
 | `src/remote.ts`, `src/remoteHost.ts`, `src/remoteBundle.ts` | Controlling a laser through another KizamuBeam: pairing, job bundles and taking over device/materials/cameras on the client, host mode, job computation, job list and camera sharing (`sharedCameras`/`sharedCameraJpeg` in `src/cameraui.ts`) on the host. Tests: `npm run test:remote` |
 | `src/machine.ts` | Machine connection from the UI’s side: state, status parsing, plain-language alarms, commands to Rust |
-| `src/laser.ts` | Laser, Move and Console windows, device settings, preview |
+| `src/laser.ts`, `src/laser/` | Laser, Move and Console windows, device settings, preview. Code in `src/laser/`: `state` (selected device, listeners, messages), `job` (start, frame, upload), `panel` (Laser tab, optimize dialog), `move`, `console`, `deviceDialog`, `rotaryDialog`, `devicesDialog`, `preview`; `src/laser.ts` re-exports them. `device` is reassigned only in `state.ts` (ES modules cannot assign an imported binding). |
 | `src/fluidnc.ts`, `src/fluidncDialog.ts` | FluidNC and GRBL family: overrides, files on SD card/flash, configuration with backups, outputs and coolant, network search. Tests: `npm run test:fluidnc` |
 | `src/setup.ts`, `src/setupWizard.ts` | Laser Setup wizard: detect firmware, read and check settings, suggestions, test job. Tests: `npm run test:setup` |
 | `src/dom.ts` | DOM helpers and numeric fields with formulas |

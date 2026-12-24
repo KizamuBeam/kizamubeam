@@ -2,6 +2,7 @@
 // No app bootstrap, native calls, transport, hardware, or network.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 // fileURLToPath, not .pathname: on Windows .pathname gives /E:/… which esbuild cannot resolve
@@ -107,19 +108,34 @@ const mocks = { h, setIcon() {}, t: (s) => s, dec: (s) => s, locale: 'en', loadD
   machine: { connected: false, status: {}, fire: { locked: false }, on: () => () => {}, send: deny('machine.send'), connect: deny('machine.connect') },
   native: new Proxy({}, { get: (_, name) => deny(`native.${String(name)}`) }), saveText: deny('saveText') };
 globalThis.__previewMocks = mocks;
-const laser = readFileSync(source + 'laser.ts', 'utf8');
+// openPreview lives in src/laser/preview.ts; it and the laser modules it uses (job, state) load for real,
+// every other import is replaced by the mocks above (an unmocked call throws).
+const laserDir = source + 'laser/';
+const realLaser = ['laser/preview', 'laser/job', 'laser/state'];
+const realPreview = ['previewLayout', 'previewPlayback', 'previewRender'];
+// Module id relative to src/ without extension, e.g. 'gcode' or 'laser/job'
+const idOf = (dir, spec) => relative(source, resolve(dir, spec)).replace(/\\/g, '/').replace(/\.ts$/, '');
 const imports = new Map();
-// A module can be imported in several statements: collect the names of all of them
-for (const match of laser.matchAll(/import\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)) imports.set(match[2], [...(imports.get(match[2]) ?? []), ...match[1].split(',').map((name) => name.trim()).filter(Boolean)]);
-imports.get('./gcode')?.push('MOVE_TRAVEL', 'MOVE_ENGRAVE', 'MOVE_CUT', 'dwellSeconds', 'moveStartPoint');
-const bundle = await build({ stdin: { contents: laser, resolveDir: source, sourcefile: 'preview-pipeline-entry.ts', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node',
+// A module can be imported in several statements and files: collect the names of all of them
+for (const file of [...realLaser, ...realPreview]) {
+  const text = readFileSync(source + file + '.ts', 'utf8');
+  for (const match of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)) {
+    const id = idOf(dirname(source + file), match[2]);
+    if (realLaser.includes(id) || realPreview.includes(id)) continue;
+    const names = match[1].split(',').map((name) => name.trim().replace(/^type\s+/, '')).filter(Boolean);
+    imports.set(id, [...new Set([...(imports.get(id) ?? []), ...names])]);
+  }
+}
+if (imports.has('gcode')) imports.set('gcode', [...new Set([...imports.get('gcode'), 'MOVE_TRAVEL', 'MOVE_ENGRAVE', 'MOVE_CUT', 'dwellSeconds', 'moveStartPoint'])]);
+const bundle = await build({ stdin: { contents: "export { openPreview } from './preview';", resolveDir: laserDir, sourcefile: 'preview-pipeline-entry.ts', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node',
   plugins: [{ name: 'offline-preview-boundaries', setup(b) {
     b.onResolve({ filter: /.*/ }, (args) => {
-      if (args.path === './previewLayout' || args.path === './previewPlayback' || args.path === './previewRender') return;
-      if (imports.has(args.path)) return { path: args.path, namespace: 'offline' };
-      if (args.path === '../package.json') return { path: args.path, namespace: 'offline' };
-      if (args.path === './setupWizard' || args.path === './fluidncDialog') return { path: args.path, namespace: 'blocked' };
-      throw Error(`Unexpected import: ${args.path}`);
+      const id = idOf(args.resolveDir, args.path);
+      if (realLaser.includes(id) || realPreview.includes(id)) return;
+      if (imports.has(id)) return { path: id, namespace: 'offline' };
+      if (id === '../package.json') return { path: id, namespace: 'offline' };
+      if (id === 'setupWizard' || id === 'fluidncDialog') return { path: id, namespace: 'blocked' };
+      throw Error(`Unexpected import: ${args.path} (${id})`);
     });
     b.onLoad({ filter: /.*/, namespace: 'blocked' }, () => ({ contents: 'throw Error("Forbidden offline dialog import");', loader: 'js' }));
     b.onLoad({ filter: /.*/, namespace: 'offline' }, (args) => ({ contents: args.path === '../package.json' ? 'export const version = "test";' :

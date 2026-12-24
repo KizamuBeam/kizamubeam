@@ -1,4 +1,4 @@
-// Optimierer-Dialog (src/laser.ts openOptimizeDialog): Draft-Prinzip — Abbrechen
+// Optimierer-Dialog (src/laser/panel.ts openOptimizeDialog): Draft-Prinzip — Abbrechen
 // verwirft, Zurücksetzen stellt DEFAULT_DEVICE wieder her, erst Übernehmen schreibt.
 import './core-fixtures-env';
 import assert from 'node:assert/strict';

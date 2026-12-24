@@ -1,4 +1,4 @@
-// Continuous frame (#503): runFrameLoop in src/laser.ts repeats a lap until it is ended, stopped, fails or times out.
+// Continuous frame (#503): runFrameLoop in src/laser/job.ts repeats a lap until it is ended, stopped, fails or times out.
 import './core-fixtures-env';
 import assert from 'node:assert/strict';
 const { DEFAULT_DEVICE, Moves } = await import('../src/gcode');
