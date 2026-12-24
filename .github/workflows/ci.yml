@@ -67,6 +67,9 @@ jobs:
       - name: Effect fill and fill pattern plugins (#639)
         run: npm run test:effect-fill
 
+      - name: Live effects
+        run: npm run test:live-effects
+
       - name: Single-line font tests
         run: npm run test:stroke-fonts
 

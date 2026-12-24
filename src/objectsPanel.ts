@@ -51,13 +51,15 @@ export function objLabel(o: Obj): string {
     }
     case 'gen':
       return genLabel(s);
+    case 'fx':
+      return t('{name} mit Effekten', { name: objLabel(s.src) });
     case 'group':
       return tn('Gruppe ({n} Objekt)', 'Gruppe ({n} Objekte)', s.children.length);
   }
 }
 
 const KIND_ICON: Record<Obj['shape']['kind'], string> = {
-  rect: 'rect', ellipse: 'ellipse', polygon: 'polygon', path: 'path', text: 'text', image: 'image', barcode: 'qr', gen: 'gear', group: 'group',
+  rect: 'rect', ellipse: 'ellipse', polygon: 'polygon', path: 'path', text: 'text', image: 'image', barcode: 'qr', gen: 'gear', fx: 'fx', group: 'group',
 };
 const objIcon = (o: Obj) => {
   const name = o.shape.kind === 'gen' ? (getGenerator(o.shape.gen)?.icon ?? 'gear') : o.shape.kind === 'barcode' && o.shape.type !== 'qr' ? 'barcode' : KIND_ICON[o.shape.kind];

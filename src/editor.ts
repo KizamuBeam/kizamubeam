@@ -45,6 +45,7 @@ import { EditorSeries } from './editor/series';
 import { EditorCheck } from './editor/check';
 import { EditorLibrary } from './editor/library';
 import { EditorWarp } from './editor/warp';
+import { EditorFx } from './editor/fx';
 import { EditorNotes } from './editor/notes';
 import { EditorTabs, ProjectTab } from './editor/tabs';
 import { EditorRelations, RelPick } from './editor/relations';
@@ -401,6 +402,8 @@ export class Editor {
   // Parametrische Bauteile (Generatoren)
   /** Doppelklick auf ein Bauteil: Generator-Dialog mit seinen Parametern öffnen */
   onGenEdit: ((o: Obj) => void) | null = null;
+  /** Doppelklick auf ein Effekt-Objekt: Fenster „Effekte“ zeigen (von der Oberfläche gesetzt) */
+  onFxEdit: ((o: Obj) => void) | null = null;
   /** Rückfrage, bevor eine Aktion Bauteile in Pfade umwandelt (von der Oberfläche gesetzt) */
   onGenGuard: ((objs: Obj[], action: string) => Promise<'convert' | 'edit' | 'cancel'>) | null = null;
   /** Läuft gerade ein Aufruf eines KI-Agenten? Dann gibt es keine Rückfragen, sondern Fehlermeldungen. */
@@ -827,6 +830,7 @@ export interface Editor
     EditorCheck,
     EditorLibrary,
     EditorWarp,
+    EditorFx,
     EditorNotes,
     EditorImages,
     EditorImageHandles,
@@ -868,6 +872,7 @@ const PARTS = [
   EditorCheck,
   EditorLibrary,
   EditorWarp,
+  EditorFx,
   EditorNotes,
   EditorImages,
   EditorImageHandles,

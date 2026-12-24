@@ -76,6 +76,7 @@ import { openJigFillDialog } from './jigFillDialog';
 import { openMultiLayerDialog } from './multilayerDialog';
 import { buildParamsPanel, openShowIfDialog } from './paramsPanel';
 import { buildNotesPanel } from './notesPanel';
+import { buildFxPanel } from './fxPanel';
 import { buildView3dPanel } from './view3d/panel';
 import { buildAppsPanel, openAppsPanel } from './appsPanel';
 import { installSketchPanel } from './sketchPanel';
@@ -166,6 +167,7 @@ export function buildUI(ed: Editor) {
   buildLibraryPanel(ed);
   buildParamsPanel(ed);
   buildNotesPanel(ed);
+  buildFxPanel(ed);
   void saveOnClose(ed);
   buildCheckPanel(ed);
   buildView3dPanel(ed);
@@ -358,6 +360,7 @@ function buildMenu(ed: Editor) {
       [t('Offset …'), 'offset', () => openOffsetDialog(ed)],
       [t('Lokaler Konturversatz …'), 'contouroffset', () => openContourOffsetDialog(ed)],
       [t('Verformen …'), 'warp', () => openWarpDialog(ed)],
+      [t('Live-Effekte …'), 'fx', () => showWindow('fx')],
       { sub: t('Pfad'), items: [
         [t('Pfad schließen'), 'closepath', () => ed.closeSel()],
         [t('Pfade mit Toleranz schließen …'), '', () => openCloseDialog(ed)],
@@ -796,6 +799,7 @@ function buildBars(ed: Editor) {
     { id: 'outline', cat: M, icon: 'outline', label: t('Außenkontur und Inseln ableiten …'), run: () => void openOutlineDialog(ed), enabled: sel1 },
     { id: 'offset', cat: M, icon: 'offset', label: t('Offset'), run: () => openOffsetDialog(ed), enabled: sel1 },
     { id: 'warp', cat: M, icon: 'warp', label: t('Verformen: Formen, Text und Bilder biegen, wölben oder perspektivisch verzerren'), run: () => openWarpDialog(ed), enabled: sel1 },
+    { id: 'fx', cat: M, icon: 'fx', label: t('Live-Effekte: Offset, Ecken, Verformen, Hülle und mehr, jederzeit änderbar'), run: () => showWindow('fx') },
     { id: 'gridarray', cat: M, icon: 'gridArray', label: t('Rasterarray: Auswahl in Spalten und Zeilen kopieren'), run: () => openGridArrayDialog(ed), enabled: sel1 },
     { id: 'circarray', cat: M, icon: 'circArray', label: t('Kreisarray: Auswahl im Kreis um einen Mittelpunkt kopieren'), run: () => openCircularArrayDialog(ed), enabled: sel1 },
     { id: 'nest', cat: M, icon: 'nest', label: t('Verschachteln: Auswahl mit ihren echten Konturen platzsparend auf Bett, Material oder Reststück legen'), run: () => openNestDialog(ed), enabled: sel1 },

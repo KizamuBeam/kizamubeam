@@ -37,6 +37,20 @@ Good to know:
 
 **Tools → Warp …** bends the selection over its frame: arc, arc upper, arc lower, bulge, flag or vanishing-point perspective, from −100 to 100 %, optionally rotated by 90°. Shapes, text and images are warped together. Shapes and text become Bézier paths, images are recalculated at their original resolution.
 
+## Live effects {#live-effects}
+
+**Tools → Live effects …** (window **Effects**) gives a shape, text or group effects that never change the object itself. They work in the order of the list, and you can change their values, switch them off, move them up or down or delete them at any time. The canvas shows and lasers the result.
+
+- **Offset**: grow (positive) or shrink (negative) by a distance in mm, with round, sharp or square corners.
+- **Corners**: round, round inwards or chamfer every corner.
+- **Warp**: arc, arc upper, arc lower, bulge, flag or perspective, like Tools → Warp.
+- **Simplify**: remove points that lie close to a straight line. **Smooth**: turn the outline into smooth curves, optionally keeping corners.
+- **Radial repeat**: copies turned round a centre below the shape, like petals; **Weld** joins overlapping copies into one outline.
+- **Envelope**: a grid of handles over the shape; drag a handle in the small grid in the window to bend that part.
+- **Blend**: select two shapes and choose Blend: the first changes step by step into the second.
+
+**Apply** turns the result into an ordinary path. **Edit source** gives you the original object back to edit (for example to change the text); its effects wait, and **Apply effects again** puts them back. **Remove effects** brings back the original object without effects. Distances stay in mm when you scale an effect object. Images can't take effects.
+
 ## Path tools
 
 Under **Tools → Path**:
