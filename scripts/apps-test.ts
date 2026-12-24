@@ -1,7 +1,7 @@
 // Tests für den Werkzeugkasten (Kacheln, Gruppen, Suche). Aufruf: npm run test:apps
 import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 await import('./builtin-generators');
 const { appGroups, appList, buildToolboxGroups, fold, isNewIn, isValidPluginCategory, pluginCategoryGroups, pushRecent, resolvePluginCategory, searchApps } = await import('../src/apps');
 const { ICONS } = await import('../src/icons');
@@ -19,7 +19,7 @@ function test(name: string, fn: () => void) {
 }
 
 const apps = appList();
-const ui = readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8');
+const ui = [new URL('../src/ui.ts', import.meta.url), ...readdirSync(new URL('../src/ui/', import.meta.url)).filter((f) => f.endsWith('.ts')).sort().map((f) => new URL(`../src/ui/${f}`, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
 // Aktionen der Funktionsleisten mit ihrem Symbol: { id: 'gear', cat: W, icon: 'gear', … } bzw. tool('joint', 'joint', …)
 const actionIcons = new Map<string, string | undefined>();
 for (const m of ui.matchAll(/\{\s*id: '([^']+)', cat: \w+,(?: icon: '([^']+)')?/g)) actionIcons.set(m[1], m[2]);

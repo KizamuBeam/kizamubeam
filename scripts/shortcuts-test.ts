@@ -6,7 +6,7 @@
 // symbol keys (ignored now), and plain keys whose toolbar button is unavailable (they pass on instead of doing nothing).
 import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { EditorKeyboard } from '../src/editor/keyboard';
 
 const FIXTURES = new URL('./shortcuts-fixtures.json', import.meta.url);
@@ -158,7 +158,7 @@ function droppedAlias(ctx: Context, key: string, code: string, mods: string, old
 test0();
 function test0() {
   // The dispatcher runs menu commands with Ctrl/Alt regardless of the toolbar's availability; the fixture relies on it
-  const ui = readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  const ui = [new URL('../src/ui.ts', import.meta.url), ...readdirSync(new URL('../src/ui/', import.meta.url)).filter((f) => f.endsWith('.ts')).sort().map((f) => new URL(`../src/ui/${f}`, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
   for (const id of [...Object.keys(ACTION_CALL), 'new', 'open', 'save', 'paste', 'trace', 'preview', 'offset', 'help'])
     assert.ok(ui.includes(`), '${id}', `), `${id} is in the main menu`);
 }
