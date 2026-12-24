@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">驱动插件 | KizamuBeam Manual</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://kizamubeam.com/docs/zh-Hans/img/og-image.png"><meta data-rh="true" name="twitter:image" content="https://kizamubeam.com/docs/zh-Hans/img/og-image.png"><meta data-rh="true" property="og:url" content="https://kizamubeam.com/docs/zh-Hans/features/driver-plugins"><meta data-rh="true" property="og:locale" content="zh_Hans"><meta data-rh="true" property="og:locale:alternate" content="en"><meta data-rh="true" property="og:locale:alternate" content="de"><meta data-rh="true" property="og:locale:alternate" content="it"><meta data-rh="true" name="docusaurus_locale" content="zh-Hans"><meta data-rh="true" name="docsearch:language" content="zh-Hans"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="驱动插件 | KizamuBeam Manual"><meta data-rh="true" name="description" content="用扩展中的驱动插件连接 KizamuBeam 默认不支持的激光控制器。"><meta data-rh="true" property="og:description" content="用扩展中的驱动插件连接 KizamuBeam 默认不支持的激光控制器。"><link data-rh="true" rel="icon" href="/docs/zh-Hans/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://kizamubeam.com/docs/zh-Hans/features/driver-plugins"><link data-rh="true" rel="alternate" href="https://kizamubeam.com/docs/features/driver-plugins" hreflang="en"><link data-rh="true" rel="alternate" href="https://kizamubeam.com/docs/de/features/driver-plugins" hreflang="de"><link data-rh="true" rel="alternate" href="https://kizamubeam.com/docs/it/features/driver-plugins" hreflang="it"><link data-rh="true" rel="alternate" href="https://kizamubeam.com/docs/zh-Hans/features/driver-plugins" hreflang="zh-Hans"><link data-rh="true" rel="alternate" href="https://kizamubeam.com/docs/features/driver-plugins" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"功能与工具","item":"https://kizamubeam.com/docs/zh-Hans/features/"},{"@type":"ListItem","position":2,"name":"驱动插件","item":"https://kizamubeam.com/docs/zh-Hans/features/driver-plugins"}]}</script><link rel="stylesheet" href="/docs/zh-Hans/assets/css/styles.460faabb.css">
-<script src="/docs/zh-Hans/assets/js/runtime~main.cb8760c8.js" defer="defer"></script>
+<script src="/docs/zh-Hans/assets/js/runtime~main.75013ff9.js" defer="defer"></script>
 <script src="/docs/zh-Hans/assets/js/main.685d993b.js" defer="defer"></script>
 </head>
 <body>
@@ -36,7 +36,7 @@
 <li class="">直连 USB 仅在桌面应用中可用，KizamuBeam Mobile 不支持。</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-laser-lock">激光锁<a href="#the-laser-lock" class="hash-link" aria-label="激光锁的直接链接" title="激光锁的直接链接" translate="no">​</a></h2>
-<p>来自签名目录的驱动可以立即让激光出光；设备对话框会显示 <strong>来自经签名的目录：激光已解锁。</strong></p>
+<p>来自签名目录的驱动可以立即让激光出光；设备对话框会显示 **来自经签名的目录：激光已解锁。**例外：标记为 <strong>实验性</strong> 的驱动尚未在真实机器上测试，即使来自目录，也会像从文件安装的驱动一样以激光关闭状态启动。</p>
 <p>其他任何驱动（例如从文件安装的驱动）都会在<strong>激光关闭</strong>的状态下启动。你可以连接、读取状态、点动、移动、回原点和走边框（走边框始终在激光关闭的状态下运行），但每个带激光功率的任务都会被拒绝。这样你可以在驱动能烧坏任何东西之前，先检查它是否把激光头移到了正确的位置。</p>
 <p>当你信任该驱动时：</p>
 <ol>
@@ -48,7 +48,7 @@
 <p>驱动能做什么取决于控制器和驱动本身。KizamuBeam 只提供驱动声明支持的功能：</p>
 <ul>
 <li class=""><strong>连接</strong> 和带位置的 <strong>状态</strong>（工作区中的激光头）、<strong>点动</strong>、<strong>移动到某个位置</strong>、<strong>回原点</strong>、<strong>暂停</strong> 和 <strong>继续</strong>。</li>
-<li class=""><strong>走边框</strong> 和 <strong>轮廓走边框</strong>，在激光关闭的状态下逐个角点运行。</li>
+<li class=""><strong>走边框</strong> 和 <strong>轮廓走边框</strong>，在激光关闭的状态下逐个角点运行。有些驱动让控制器自己走边框，例如振镜激光的红光指示或 LaserPecker 的预览。</li>
 <li class=""><strong>开始</strong> 任务。KizamuBeam 会先根据工作区域检查任务，然后把它交给驱动，并监视状态直到控制器完成。</li>
 <li class=""><strong>把任务保存为文件</strong>：如果驱动能编码任务，激光窗口中的 <strong>保存</strong> 按钮会显示控制器的文件类型而不是“G 代码”，并写出一个文件，你可以把它复制到控制器的 U 盘中或在其自带软件中加载。</li>
 </ul>
