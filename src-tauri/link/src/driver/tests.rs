@@ -740,7 +740,7 @@ fn program_ops_are_parsed_and_checked() {
     .unwrap();
     assert_eq!(ops.len(), 5);
     assert_eq!(ops[0], program::Op::Send(vec![0xa5]));
-    assert!(matches!(&ops[3], program::Op::Poll { mask: 255, at: 0, reply_bytes: 9, .. }));
+    assert!(matches!(&ops[3], program::Op::Poll { until: program::Until::Byte { mask: 255, at: 0, .. }, reply_bytes: 9, .. }));
     assert_eq!(program::parse(&json!({ "data": "00" })).unwrap(), None);
     for bad in [
         json!({ "program": [] }),
@@ -751,6 +751,8 @@ fn program_ops_are_parsed_and_checked() {
         json!({ "program": [{ "send": "00" }, { "expect": "5a", "ms": 600001 }] }),
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 4, "value": 0, "ms": 10 }] }),
         json!({ "program": [{ "send": "00" }, { "fly": 1 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "state": "Busy", "ms": 10 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "state": "Idle", "at": 0, "value": 0, "ms": 10 }] }),
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "ms": 3600000 }] }),
         json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "not": 1, "ms": 10 }] }),
     ] {
@@ -910,3 +912,20 @@ fn manifest_accepts_experimental() {
     let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"stopSequence":"00","capabilities":["frame"],"experimental":true}"#).unwrap();
     assert!(m.experimental && m.can(Capability::Frame));
 }
+
+#[test]
+fn poll_can_wait_for_the_decoded_state() {
+    // Run first (the job arrived), then Idle; the state comes from the driver's decode, not from a byte position
+    let src = JS_DRIVER.replace(
+        "return { data: hex(out) };",
+        "return { program: [{ send: hex(out) }, { poll: { send: 'b1', replyBytes: 9 }, state: 'Idle', not: true, ms: 500 }, \
+          { poll: { send: 'b1', replyBytes: 9 }, state: 'Idle', everyMs: 1, ms: 500 }, { send: '20' }] };",
+    );
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    assert!(log.has("<Run>") || log.has("<Run|"), "the poll showed the state");
+    assert_eq!(sent_hex(&ctl).iter().filter(|h| *h == "b1").count() >= 3, true);
+}
+

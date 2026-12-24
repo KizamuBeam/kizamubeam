@@ -10,6 +10,9 @@
 //!                                                            read until the bytes arrive; fail on a rejected answer or after ms
 //! { "poll": { "send": "hex", "replyBytes": 8, "replyMs": 200 }, "at": 6, "mask": 32, "value": 32,
 //!   "everyMs": 5, "ms": 60000, "error": "…" }                ask until reply[at] & mask == value
+//! { "poll": { … }, "state": "Idle", "everyMs": 200, "ms": 15000 }
+//!                                                            ask until the driver's `decode` of the reply (as a
+//!                                                            status reply) reports this state
 //!   "not": true                                              … until it differs instead
 //!   "live": true                                             each reply is also a status reply (decoded and
 //!                                                            shown), pause and resume work while waiting, and
@@ -38,8 +41,17 @@ pub enum Op {
     Send(Vec<u8>),
     Read { bytes: usize, wait: Duration },
     Expect { want: Vec<u8>, reject: Vec<Vec<u8>>, wait: Duration, error: Option<String> },
-    Poll { send: Vec<u8>, reply_bytes: usize, reply_wait: Duration, at: usize, mask: u8, value: u8, not: bool, live: bool, every: Duration, wait: Duration, error: Option<String> },
+    Poll { send: Vec<u8>, reply_bytes: usize, reply_wait: Duration, until: Until, not: bool, live: bool, every: Duration, wait: Duration, error: Option<String> },
     Delay(Duration),
+}
+
+/// What a poll waits for
+#[derive(Debug, PartialEq)]
+pub enum Until {
+    /// `reply[at] & mask == value`
+    Byte { at: usize, mask: u8, value: u8 },
+    /// The state the driver decodes from the reply (Idle, Run, Hold, Alarm, Home)
+    State(String),
 }
 
 impl Op {
@@ -103,7 +115,7 @@ fn op(o: &Value) -> Result<Op, String> {
         return Ok(Op::Expect { want: hex(o.get("expect"), "expect", 1)?, reject, wait: ms(o, "ms", None)?, error: error_text(o)? });
     }
     if let Some(p) = o.get("poll") {
-        only(o, &["poll", "at", "mask", "value", "not", "live", "everyMs", "ms", "error"])?;
+        only(o, &["poll", "at", "mask", "value", "state", "not", "live", "everyMs", "ms", "error"])?;
         let flag = |k: &str| match o.get(k) {
             None | Some(Value::Null) => Ok(false),
             Some(Value::Bool(b)) => Ok(*b),
@@ -115,17 +127,30 @@ fn op(o: &Value) -> Result<Op, String> {
         }
         only(p, &["send", "replyBytes", "replyMs"])?;
         let reply_bytes = int(p, "replyBytes", MAX_READ as u64, None)? as usize;
-        let at = int(o, "at", MAX_READ as u64, None)? as usize;
-        if reply_bytes == 0 || at >= reply_bytes {
-            return Err("poll: at must lie inside replyBytes".into());
+        if reply_bytes == 0 {
+            return Err("poll: replyBytes must be at least 1".into());
         }
+        let until = match o.get("state") {
+            Some(Value::String(st)) if matches!(st.as_str(), "Idle" | "Run" | "Hold" | "Alarm" | "Home") => {
+                if ["at", "mask", "value"].iter().any(|k| o.get(*k).is_some()) {
+                    return Err("poll: state or at/value, not both".into());
+                }
+                Until::State(st.clone())
+            }
+            Some(_) => return Err("state: Idle, Run, Hold, Alarm or Home expected".into()),
+            None => {
+                let at = int(o, "at", MAX_READ as u64, None)? as usize;
+                if at >= reply_bytes {
+                    return Err("poll: at must lie inside replyBytes".into());
+                }
+                Until::Byte { at, mask: int(o, "mask", 255, Some(255))? as u8, value: int(o, "value", 255, None)? as u8 }
+            }
+        };
         return Ok(Op::Poll {
             send: hex(p.get("send"), "poll.send", 1)?,
             reply_bytes,
             reply_wait: ms(p, "replyMs", Some(500))?.min(Duration::from_secs(10)),
-            at,
-            mask: int(o, "mask", 255, Some(255))? as u8,
-            value: int(o, "value", 255, None)? as u8,
+            until,
             not,
             live,
             every: ms(o, "everyMs", Some(10))?.min(Duration::from_secs(10)),

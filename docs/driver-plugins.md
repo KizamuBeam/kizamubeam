@@ -159,6 +159,7 @@ the operations in order, without calling the driver again:
 | `{ read: n, ms?: 500 }` | read up to `n` bytes (a command's reply) and drop them |
 | `{ expect: "hex", ms, reject?: ["hex", …], error?: "text" }` | read until the bytes arrive; fail on a `reject` sequence or after `ms` |
 | `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, not?, live?, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value` (`not`: until it differs); fail after `ms` |
+| `{ poll: { … }, state: "Idle", not?, live?, everyMs?, ms, error? }` | the same, until the driver's `decode` of the reply (as a `status` reply) reports this state; safer than a byte position when replies can arrive in pieces |
 | `{ delayMs: n }` | wait (at most 60 s) |
 
 A `live` poll is for waiting on one part of a job before the next is uploaded (a controller that runs one file at a

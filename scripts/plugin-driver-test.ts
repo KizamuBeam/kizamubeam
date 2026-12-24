@@ -125,7 +125,8 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     const body = job.moves.x.length.toString(16).padStart(2, '0') + 'ff';
     if (job.device.transport === 'file') return { data: body };
     return { program: [{ send: '0501' }, { expect: '050101', ms: 3000, reject: ['050100'] },
-      { poll: { send: '07', replyBytes: 8 }, at: 6, mask: 32, value: 32, everyMs: 5, ms: 60000 }, { send: body }, { delayMs: 100 }] };
+      { poll: { send: '07', replyBytes: 8 }, at: 6, mask: 32, value: 32, everyMs: 5, ms: 60000 }, { send: body }, { delayMs: 100 },
+      { poll: { send: 'a1', replyBytes: 4 }, state: 'Idle', live: true, ms: 86400000 }] };
   },
 };`;
   const caps = { capabilities: ['status', 'job', 'frame'] };
@@ -136,6 +137,9 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     [swap("{ read: 8 }", "{ read: 8, x: 1 }"), /frame: program\[1\]/],
     [swap("{ delayMs: 100 }", "{ delayMs: -1 }"), /encodeJob: program\[4\]/],
     [swap("at: 6,", "at: 8,"), /encodeJob: program\[2\]/],
+    [swap("state: 'Idle',", "state: 'Busy',"), /encodeJob: program\[5\]/],
+    [swap("state: 'Idle',", "state: 'Idle', at: 0, value: 0,"), /encodeJob: program\[5\]/],
+    [swap("live: true, ms: 86400000", "ms: 86400000"), /encodeJob: program\[5\]/],
     [swap("{ expect: '050101', ms: 3000, reject: ['050100'] }", "{ expect: '050101' }"), /encodeJob: program\[1\]/],
     [swap("if (job.device.transport === 'file') return { data: body };", ''), /file: encodeJob: a file needs/],
     [swap('length: 300', 'length: 9000'), /connect: steps: 1 … 8192/],

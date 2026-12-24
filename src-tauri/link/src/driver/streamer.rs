@@ -11,7 +11,7 @@
 //! - A driver error during a job sends the stop sequence and ends the job.
 
 use super::manifest::{parse_hex, to_hex, Capability, DriverManifest, Session};
-use super::program::{self, Op};
+use super::program::{self, Op, Until};
 use super::runtime::{DriverError, DriverRuntime};
 use crate::stream::{Cmd, Events};
 use kizamubeam_core::ruida::{parse_feed, parse_jog_or_move};
@@ -677,7 +677,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         }
                     }
                 }
-                Op::Poll { send, reply_bytes, reply_wait, at, mask, value, not, live, every, wait, error } => {
+                Op::Poll { send, reply_bytes, reply_wait, until, not, live, every, wait, error } => {
                     let deadline = Instant::now() + *wait;
                     loop {
                         if *live {
@@ -688,18 +688,28 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                         }
                         self.port.send(send).map_err(End::Failed)?;
                         let r = self.port.recv(*reply_bytes, *reply_wait).map_err(End::Failed)?;
-                        if *live {
+                        // A live poll, or one that waits for a state, is a status request: decoded and shown
+                        let mut decoded: Option<String> = None;
+                        if *live || matches!(until, Until::State(_)) {
                             let rx_hex = to_hex(&r);
                             match self.rt.call("decode", &json!({ "cmd": "status", "rx": rx_hex, "rxs": [rx_hex] })) {
-                                Ok(d) => self.apply(&d),
+                                Ok(d) => {
+                                    decoded = d.get("state").and_then(|s| s.as_str()).filter(|s| is_state(s)).map(String::from);
+                                    self.apply(&d);
+                                }
                                 Err(e) => return Err(End::Failed(Self::driver_err(e))),
                             }
                             self.emit_status();
                         }
-                        if r.get(*at).is_some_and(|b| (b & mask == *value) != *not) {
+                        let hit = match until {
+                            Until::Byte { at, mask, value } => r.get(*at).map(|b| b & mask == *value),
+                            // A reply without a state (garbled, none) is neither
+                            Until::State(st) => decoded.as_ref().map(|d| d == st),
+                        };
+                        if hit.is_some_and(|h| h != *not) {
                             break;
                         }
-                        if self.state == "Alarm" {
+                        if decoded.as_deref() == Some("Alarm") {
                             return Err(End::Failed("Steuerung meldet Alarm".into()));
                         }
                         if Instant::now() >= deadline {

@@ -776,9 +776,12 @@ export type DriverOp =
   | { expect: string; ms: number; reject?: string[]; error?: string }
   | {
       poll: DriverStep & { replyBytes: number };
-      at: number;
+      /** Wait for reply[at] & mask == value … */
+      at?: number;
       mask?: number;
-      value: number;
+      value?: number;
+      /** … or for the state the driver's decode reads from the reply (as a status reply) */
+      state?: 'Idle' | 'Run' | 'Hold' | 'Alarm' | 'Home';
       /** Wait until the bits differ from value instead */
       not?: boolean;
       /** Each reply is also decoded as status and shown, pause and resume work while waiting, ms up to 24 h */
