@@ -41,7 +41,23 @@ Controllers with Wi-Fi or Ethernet, such as FluidNC or Ruida DSP, are reached ov
 - **WebSocket** on port 81 (FluidNC; port 80 is tried if 81 does not answer), or
 - **UDP** on port 50200 (Ruida DSP; keypad port 50207). The controller answers on port 40200 of your computer, so close other laser software such as LightBurn or RDWorks before connecting.
 
-Enter the address of the controller, for example `192.168.1.50` or `fluidnc.local`. **Search …** next to the address field finds FluidNC controllers on your local network.
+Enter the address of the controller, for example `192.168.1.50` or `fluidnc.local`, or let KizamuBeam find it with **Search …** next to the address field.
+
+### Find lasers on the network
+
+**Laser → Device → Devices … → Find lasers on the network …** (also **Search the network …** in step 1 of the Laser Setup wizard, and **Search …** next to the address in Device Settings) looks for controllers on your local network:
+
+- **GRBL, grblHAL and FluidNC over Telnet** (port 23 by default; you can enter more ports, such as `23, 8080-8082`),
+- the **FluidNC web interface** (port 80, also under `fluidnc.local`),
+- **Ruida** controllers over UDP port 50200.
+
+By default the whole network of your computer is searched, using its real netmask (up to 1,022 addresses; in a larger network only your own /24 at first). Choose **IP range** to search other addresses (up to 4,096). Only controllers that really answer are listed, with their firmware, version and, where the controller reports it, the work area (GRBL `$130`/`$131`, Ruida bed size). The search only asks for status and version: it never moves the head or turns the laser on, and a controller that is running a job is only asked for its status.
+
+Click **Add as device** to create a device with controller, address, ports and work area filled in, or **Edit** / **Select** for an address you have already set up. In Device Settings, **Take over** puts the address, ports and controller into the device you are editing.
+
+:::note
+macOS asks for access to the local network the first time. Ruida controllers answer on port 40200 of your computer; if another laser program or an open Ruida connection holds that port, the dialog says so and Ruida controllers may be missing.
+:::
 
 :::tip Unstable Wi-Fi
 With FluidNC, a job can be uploaded to the controller’s SD card or flash and run from there (**Laser → FluidNC**). With Ruida, **Save to controller …** stores a named `.rd` job in the controller’s internal memory. A network dropout then no longer stops the job.

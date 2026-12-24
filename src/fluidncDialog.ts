@@ -4,7 +4,7 @@ import type { Editor } from './editor';
 import { h } from './dom';
 import { openText, saveText } from './files';
 import {
-  deleteCmd, diffConfig, FluidFile, FluidFs, listCmd, parseEsp800, parseFileList, restoreCmds, RESTART_CMD, safeFileName, saveCmd, setCmd,
+  deleteCmd, diffConfig, FluidFile, FluidFs, listCmd, parseFileList, restoreCmds, RESTART_CMD, safeFileName, saveCmd, setCmd,
 } from './fluidnc';
 import { device, laserNotify, suggestStoredName, uploadJob } from './laser';
 import { machine } from './machine';
@@ -313,30 +313,4 @@ export async function openFluidFiles(ed: Editor) {
   }
 
   await load();
-}
-
-// ---------- Suche im Netzwerk ----------
-
-/** FluidNC im Netzwerk suchen; onPick bekommt die gewählte Adresse */
-export function openDiscovery(httpPort: number, onPick: (host: string) => void) {
-  const list = h('div', { class: 'fluid-files' });
-  const note = h('div', { class: 'note' }, t('Suche im Netzwerk … (bis zu 15 Sekunden)'));
-  const dlg = dialog('fluid-discover-dialog',
-    h('h3', {}, t('FluidNC im Netzwerk suchen')),
-    h('div', { class: 'note' }, t('Gesucht wird unter fluidnc.local und an allen Adressen des eigenen Netzes, die auf Port {port} wie FluidNC antworten. macOS fragt beim ersten Mal nach dem Zugriff auf das lokale Netzwerk.', { port: httpPort })),
-    list,
-    note,
-    h('div', { class: 'dialog-buttons' }, h('button', { class: 'btn', onclick: () => dlg.close() }, t('Schließen'))),
-  );
-  machine.discover(httpPort).then((found) => {
-    note.textContent = found.length ? '' : t('Keine FluidNC-Steuerung gefunden. Ist sie eingeschaltet und im selben WLAN?');
-    for (const f of found) {
-      const info = parseEsp800(f.info);
-      list.append(h('div', { class: 'fluid-file' },
-        h('span', { class: 'grow' }, f.host, info?.hostname && info.hostname !== f.host ? h('span', { class: 'note' }, ` (${info.hostname}.local)`) : ''),
-        h('span', { class: 'note' }, info?.version ?? 'FluidNC'),
-        h('button', { class: 'btn small primary', onclick: () => (onPick(f.host), dlg.close()) }, t('Übernehmen')),
-      ));
-    }
-  }).catch((e) => (note.textContent = String(e)));
 }

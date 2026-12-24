@@ -17,6 +17,8 @@ import {
 import { sendFirmwareFix } from './firmwareFix';
 import { t, tBackend } from './i18n';
 import { confirmAsync } from './confirmDialog';
+import { openNetDiscovery } from './laser/netDiscoveryDialog';
+import { candidateName, candidatePatch } from './netDiscovery';
 
 const OFFERED_KEY = 'kizamubeam.setupOffered';
 
@@ -156,7 +158,20 @@ export function openSetupWizard(ed: Editor) {
         render();
       },
     }, t('Neues Gerät anlegen')) as HTMLButtonElement;
-    live.push(() => (devSel.disabled = presetSel.disabled = addBtn.disabled = machine.connected || machine.connecting));
+    const netBtn = h('button', {
+      class: 'btn', title: t('GRBL-, grblHAL-, FluidNC- und Ruida-Steuerungen im lokalen Netzwerk suchen'),
+      onclick: () => openNetDiscovery({
+        pickLabel: (_c, known) => (known ? t('Auswählen') : t('Als Gerät anlegen')),
+        onPick: (c, known) => {
+          if (machine.connected || machine.connecting) return;
+          if (known) selectDevice(ed, known.id);
+          else addDevice(ed, newDevice({ ...candidatePatch(c), name: candidateName(c) }));
+          facts = emptyFacts();
+          render();
+        },
+      }),
+    }, t('Im Netzwerk suchen …')) as HTMLButtonElement;
+    live.push(() => (devSel.disabled = presetSel.disabled = addBtn.disabled = netBtn.disabled = machine.connected || machine.connecting));
 
     const set = (patch: Partial<Device>) => patchDevice(ed, patch);
     const connSel = h('select', { onchange: (e: Event) => (set({ conn: (e.target as HTMLSelectElement).value as Device['conn'] }), render()) },
@@ -222,6 +237,7 @@ export function openSetupWizard(ed: Editor) {
       h('div', { class: 'form setup-form' },
         h('label', {}, t('Gerät')), h('div', { class: 'conn-row' }, devSel),
         h('label', {}, t('oder neu')), h('div', { class: 'conn-row' }, presetSel, addBtn),
+        h('label', {}, t('oder finden')), h('div', { class: 'conn-row' }, netBtn),
         h('span', {}), presetInfo,
         ...rows,
       ),

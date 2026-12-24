@@ -1,4 +1,5 @@
 pub mod agent;
+mod discover;
 mod fluid;
 mod fonts;
 mod library;
@@ -679,6 +680,7 @@ pub fn run() {
         .manage(agent::Agent::default())
         .manage(netcam::NetCams::default())
         .manage(remote::Remote::default())
+        .manage(discover::Discovery::default())
         .manage(updater::Pending::default())
         .manage(std::sync::Arc::new(native::Native::default()))
         .setup(|app| {
@@ -761,7 +763,9 @@ pub fn run() {
             machine::machine_stop,
             machine::machine_set_keep_awake,
             fluid::fluid_upload,
-            fluid::fluid_discover,
+            discover::net_discover,
+            discover::net_discover_cancel,
+            discover::net_local_network,
             agent::agent_info,
             agent::agent_configure,
             agent::agent_new_token,

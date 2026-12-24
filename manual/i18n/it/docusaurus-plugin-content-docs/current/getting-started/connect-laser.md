@@ -41,7 +41,23 @@ I controller con Wi-Fi o Ethernet, come FluidNC o Ruida DSP, si raggiungono in r
 - **WebSocket** sulla porta 81 (FluidNC; se la 81 non risponde viene provata la 80), oppure
 - **UDP** sulla porta 50200 (Ruida DSP; porta tastierino 50207). Il controller risponde sulla porta 40200 del tuo computer, quindi chiudi altri programmi laser come LightBurn o RDWorks prima di collegarti.
 
-Inserisci l’indirizzo del controller, per esempio `192.168.1.50` o `fluidnc.local`. **Cerca …** accanto al campo dell’indirizzo trova i controller FluidNC nella tua rete locale.
+Inserisci l’indirizzo del controller, per esempio `192.168.1.50` o `fluidnc.local`, oppure lascia che KizamuBeam lo trovi con **Cerca …** accanto al campo dell’indirizzo.
+
+### Cercare laser in rete
+
+**Laser → Dispositivo → Dispositivi … → Cerca laser in rete …** (anche **Cerca in rete …** nel primo passo della procedura guidata di configurazione del laser e **Cerca …** accanto all’indirizzo nelle impostazioni del dispositivo) cerca i controller nella tua rete locale:
+
+- **GRBL, grblHAL e FluidNC via Telnet** (porta 23 di default; puoi inserire altre porte, ad esempio `23, 8080-8082`),
+- l’**interfaccia web di FluidNC** (porta 80, anche come `fluidnc.local`),
+- i controller **Ruida** via porta UDP 50200.
+
+Per impostazione predefinita viene cercata l’intera rete del computer, con la sua vera maschera di rete (fino a 1022 indirizzi; in una rete più grande all’inizio solo la tua /24). Con **Intervallo IP** cerchi altri indirizzi (fino a 4096). Vengono elencati solo i controller che rispondono davvero, con firmware, versione e, se il controller la comunica, l’area di lavoro (GRBL `$130`/`$131`, dimensioni del piano Ruida). La ricerca chiede solo stato e versione: non muove mai la testa e non accende il laser, e a un controller che sta eseguendo un lavoro chiede solo lo stato.
+
+**Aggiungi come dispositivo** crea un dispositivo con controller, indirizzo, porte e area di lavoro già compilati; per un indirizzo già configurato ci sono **Modifica** o **Seleziona**. Nelle impostazioni del dispositivo **Acquisisci** inserisce indirizzo, porte e controller nel dispositivo che stai modificando.
+
+:::note
+La prima volta macOS chiede l’accesso alla rete locale. I controller Ruida rispondono sulla porta 40200 del computer; se un altro software laser o una connessione Ruida aperta la occupa, la finestra lo segnala e i controller Ruida potrebbero mancare.
+:::
 
 :::tip Wi-Fi instabile
 Con FluidNC un lavoro può essere caricato sulla scheda SD o sulla memoria flash del controller ed eseguito da lì (**Laser → FluidNC**). Con Ruida, **Salva nel controller …** salva un lavoro `.rd` con nome nella memoria interna del controller. Un’interruzione della rete non ferma più il lavoro.

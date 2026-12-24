@@ -16,6 +16,8 @@ import { laserTypeLabel } from '../packsDialog';
 import { macroSettings } from '../macroUi';
 import { speedUnitLabel } from '../units';
 import { openRotaryDialog } from './rotaryDialog';
+import { openNetDiscovery } from './netDiscoveryDialog';
+import { candidatePatch } from '../netDiscovery';
 import { applyBed, device, deviceChanged, deviceEditBlocked } from './state';
 
 // ---------- Geräteeinstellungen ----------
@@ -414,16 +416,34 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
   rows.push(dtrLab, dtrSel);
   nonRuidaEls.push(dtrLab, dtrSel);
   const hostIn = h('input', { type: 'text', value: d.host, oninput: (e: Event) => (d.host = (e.target as HTMLInputElement).value.trim()) }) as HTMLInputElement;
+  const portEls: { tcp?: HTMLInputElement; http?: HTMLInputElement; ruida?: HTMLInputElement } = {};
+  const discoverNote = h('div', { class: 'note wide' });
+  discoverNote.hidden = true;
   const fluidDiscoverBtn = h('button', {
-    class: 'btn small', title: t('FluidNC-Steuerungen im lokalen Netzwerk suchen'),
-    onclick: () => import('../fluidncDialog').then((m) => m.openDiscovery(d.httpPort || 80, (host) => ((d.host = host), (hostIn.value = host)))),
+    class: 'btn small', title: t('Laser-Steuerungen im lokalen Netzwerk suchen und Adresse, Ports und Steuerung übernehmen'),
+    onclick: () => openNetDiscovery({
+      pickLabel: () => t('Übernehmen'),
+      onPick: (c) => {
+        const p = candidatePatch(c);
+        if (p.fw !== d.fw) ((fwSel.value = p.fw), fwSel.dispatchEvent(new Event('change')));
+        d.host = hostIn.value = p.host!;
+        d.conn = connSel.value = 'tcp';
+        if (p.tcpPort && portEls.tcp) d.tcpPort = Number((portEls.tcp.value = String(p.tcpPort)));
+        if (p.httpPort && portEls.http) d.httpPort = Number((portEls.http.value = String(p.httpPort)));
+        if (p.ruidaPort && portEls.ruida) d.ruidaPort = Number((portEls.ruida.value = String(p.ruidaPort)));
+        if (p.bedW && p.bedH) ((bed.w = p.bedW), (bed.h = p.bedH), (bw.value = String(p.bedW)), (bh.value = String(p.bedH)));
+        discoverNote.hidden = false;
+        discoverNote.textContent = t('Übernommen: {name} unter {host}. Bitte die Einstellungen prüfen und speichern.', { name: c.version, host: c.host });
+      },
+    }),
   }, t('Suchen …'));
-  rows.push(h('label', {}, t('WLAN-Adresse')), h('span', { class: 'conn-row' }, hostIn, fluidDiscoverBtn));
+  rows.push(h('label', {}, t('WLAN-Adresse')), h('span', { class: 'conn-row' }, hostIn, fluidDiscoverBtn), discoverNote);
   {
     const rPortTitle = t('UDP-Zielport der Ruida-Steuerung (Standard 50200)');
     const rPortLab = h('label', { title: rPortTitle }, t('UDP-Datenport'));
     const rPortEl = numInput('', (v) => v > 0 && v <= 65535 && (d.ruidaPort = Math.round(v)), rPortTitle);
     rPortEl.value = String(d.ruidaPort || 50200);
+    portEls.ruida = rPortEl;
     const jPortTitle = t('UDP-Port für Ruida-Tastenbefehle (Standard 50207, 0 = aus)');
     const jPortLab = h('label', { title: jPortTitle }, t('UDP-Tastenport'));
     const jPortEl = numInput('', (v) => v >= 0 && v <= 65535 && (d.ruidaJogPort = Math.round(v)), jPortTitle);
@@ -438,6 +458,8 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     const wsLab = rows[rows.length - 2] as HTMLElement;
     const httpEl = num(t('Web-Port'), () => d.httpPort, (v) => (d.httpPort = Math.round(v)), t('Weboberfläche von FluidNC (meist 80): zum Hochladen auf SD-Karte/Flash und für die Suche'));
     const httpLab = rows[rows.length - 2] as HTMLElement;
+    portEls.tcp = tcpEl;
+    portEls.http = httpEl;
     nonRuidaEls.push(tcpLab, tcpEl, wsLab, wsEl, httpLab, httpEl);
   }
   // Remote KizamuBeam: host address is the network address above
@@ -631,7 +653,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     syncDriver();
     connTcpOpt.textContent = isRuida ? t('Netzwerk (UDP)') : isPlugin ? t('Netzwerk') : t('WLAN (Telnet)');
     connWsOpt.hidden = isRuida || isPlugin;
-    fluidDiscoverBtn.hidden = isRuida || isPlugin;
+    fluidDiscoverBtn.hidden = isPlugin;
     if ((isRuida || isPlugin) && d.conn === 'ws') {
       d.conn = 'tcp';
       connSel.value = 'tcp';
