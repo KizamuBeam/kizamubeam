@@ -19,6 +19,8 @@ import { ruidaParamsForJob, sanitizeRuidaFilename, writeRuida } from './ruida';
 import { normalizeMacroVars, normalizeMacros, type Macro } from './macros';
 import { checkCustomGcode, compileJobGraph, nodeLabel, pauseSupported, stepDeviations, type JobPart, type JobStep, type OpStep, type OrderPreset, type StepOverride } from './jobGraph';
 import { spaceOffsetRings, type OffsetRing } from './offsetSpacing';
+import { dwellSeconds } from './gcode/dwell';
+export { dwellSeconds };
 import { boundsOfRings, clipFillPaths, effectFillSource, effectModulation, modStep, orderFillPaths, powerAlong, type WeightedPath } from './effectFill';
 export { sanitizeRuidaFilename };
 
@@ -3173,12 +3175,6 @@ export interface Estimate {
   dwellIncluded?: boolean;
 }
 
-/** Ausgeführte Pause vor Bewegung i; i === n bezeichnet die Endpause. */
-export function dwellSeconds(mv: Moves, i: number, timing?: Pick<Estimate, 'dwellIncluded'>): number {
-  if (timing?.dwellIncluded === false) return 0;
-  const sec = (i === mv.n ? mv.dwellTrailing?.sec : mv.dwell[i]) ?? 0;
-  return Number.isFinite(sec) && sec > 0 ? sec : 0;
-}
 
 /**
  * Laufzeitschätzung wie im Bahnplaner von GRBL/FluidNC: Übergangsgeschwindigkeit an Ecken

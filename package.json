@@ -31,6 +31,7 @@
     "test:i18n": "node scripts/run-ts.mjs scripts/i18n-plural-test.ts",
     "test:camera": "node scripts/run-ts.mjs scripts/camera-fine-tune-test.ts && node scripts/run-ts.mjs scripts/camera-image-test.ts && node scripts/run-ts.mjs scripts/camera-profile-test.ts && node scripts/camera-preview-test.mjs && node scripts/camera-ui-offline-test.mjs",
     "build:library": "node scripts/run-ts.mjs scripts/build-library.ts",
+    "test:all": "node scripts/test-all.mjs",
     "test:core": "node scripts/core-fixtures.mjs && cd src-tauri && cargo test -p kizamubeam-core",
     "test:gcode": "node scripts/run-ts.mjs scripts/gcode-test.ts",
     "test:job-graph": "node scripts/run-ts.mjs scripts/job-graph-test.ts",

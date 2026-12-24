@@ -3,7 +3,8 @@
 // layer-categories-fixtures.json records, for the code before the categories, hashes of the projects that New, a new
 // tab, closing the last tab and the first launch create, and of the label layer of the generators (markLayer). Without
 // stored categories (and with the built-ins unchanged) they must stay exactly the same (write it again with --write,
-// only on that code). Aufruf: npm run test:layer-categories
+// only on that code). markLayer.layers was renewed once: later layer settings added new default fields (fillOrder,
+// floodFill, maxRings, overscanOn, ramp.inFill, ramp.outerEdge), every value from #488 is unchanged. Aufruf: npm run test:layer-categories
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';

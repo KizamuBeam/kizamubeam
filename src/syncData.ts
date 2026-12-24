@@ -6,7 +6,7 @@ const PRE = 'kizamubeam.';
 
 /** Allgemeine Einstellungen: Aussehen, Sprache, Fangen, Raster, zuletzt benutzte Werte der Dialoge */
 export const SETTINGS_KEYS = [
-  'theme', 'lang', 'snap', 'snapPrev', 'grid', 'boolean', 'updateChannel', 'updateAuto', 'fontFavorites', 'fontAutoInstall', 'imagePresets', 'check',
+  'theme', 'lang', 'snap', 'snapPrev', 'snapTargets', 'grid', 'boolean', 'updateChannel', 'updateAuto', 'fontFavorites', 'fontAutoInstall', 'imagePresets', 'check',
   'nest', 'joints', 'hinges', 'slots', 'qr', 'barcode', 'printcut', 'passthrough', 'jigfill', 'focustest', 'axiscal', 'materialtest', 'warp', 'calib', 'view3d',
   'workpieces', 'overlap-picker', 'rightPan', 'zoomInverted', 'rememberToolOptions', 'toolOptions',
   'selectAfterDraw', 'textDefaults', 'nudgeSteps', 'shortcuts', 'clickTolerance', 'snapTolerance', 'canvasDark', 'handleSize',
@@ -28,7 +28,7 @@ const PACKS_STORE = PRE + 'packs';
  * Sicherungen der FluidNC-Konfiguration, altes Einzelgerät, Abgleich selbst, Dialogpositionen und -größen (hängen am Bildschirm), ausgeschaltete und geprüfte Erweiterungen und ihre Netzwerk-Freigaben (je Rechner). Jeder Schlüssel im Code muss in
  * einer dieser Listen stehen (npm run test:sync prüft das).
  */
-export const LOCAL_KEYS = ['autosave', 'autosaveBig', 'autosaveInterval', 'tabs', 'updateLastCheck', 'setupOffered', 'fluidBackups', 'materialtest.last', 'device', 'sync', 'syncKnown', 'syncFp', 'syncExport', 'dialogPos', 'dialogSize', 'previewSidebarWidth', 'packs.disabled', 'packs.verified', 'pluginNet', 'pluginNetOff', 'firePending', 'fireOverlayInPanel', 'keepAwake', 'spellPromptDismissed', 'defaultOpenDir', 'defaultSaveDir', 'alwaysDefaultDirs', 'openFavorites'].map(
+export const LOCAL_KEYS = ['autosave', 'autosaveBig', 'autosaveInterval', 'tabs', 'updateLastCheck', 'setupOffered', 'fluidBackups', 'materialtest.last', 'device', 'sync', 'syncKnown', 'syncFp', 'syncExport', 'dialogPos', 'dialogSize', 'previewSidebarWidth', 'packs.disabled', 'packs.verified', 'pluginNet', 'pluginNetOff', 'firePending', 'fireOverlayInPanel', 'keepAwake', 'spellPromptDismissed', 'defaultOpenDir', 'defaultSaveDir', 'alwaysDefaultDirs', 'openFavorites', 'openShowHidden', 'openCollapsed'].map(
   (k) => PRE + k,
 );
 export const BROWSER_STORES = [TEMPLATES_STORE, PACKS_STORE];

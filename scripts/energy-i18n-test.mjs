@@ -10,7 +10,7 @@ keys.push('Energie');
 assert.equal(keys.length, 42);
 const english = JSON.parse(readFileSync('src/locales/en.json', 'utf8'));
 for (const key of keys) assert.notEqual(key, english[key], `Feature text must use a German source key: ${key}`);
-const labels = { de: 'Stromtarif (EUR/kWh)', en: 'Electricity tariff (EUR/kWh)', es: 'Tarifa eléctrica (EUR/kWh)', it: 'Tariffa elettrica (EUR/kWh)', 'pt-BR': 'Tarifa de eletricidade (EUR/kWh)' };
+const labels = { de: 'Stromtarif (EUR/kWh)', en: 'Electricity tariff (EUR/kWh)', es: 'Tarifa eléctrica (EUR/kWh)', it: 'Tariffa elettrica (EUR/kWh)', 'pt-BR': 'Tarifa de eletricidade (EUR/kWh)', fr: "Tarif de l’électricité (EUR/kWh)", 'zh-Hans': "电价（EUR/kWh）" };
 let passed = 0;
 let failed = 0;
 for (const [language, label] of Object.entries(labels)) {
@@ -21,14 +21,14 @@ for (const [language, label] of Object.entries(labels)) {
     const { lang, t, LANGUAGES } = await server.ssrLoadModule('/src/i18n.ts');
     const { electricityTariffField } = await server.ssrLoadModule('/src/energyUi.ts');
     assert.equal(lang, language);
-    assert.equal(LANGUAGES.length, 5);
+    assert.equal(LANGUAGES.length, Object.keys(labels).length);
     assert.equal(electricityTariffField().label, label);
     const dictionary = language === 'de' ? null : JSON.parse(readFileSync(`src/locales/${language}.json`, 'utf8'));
     for (const key of keys) {
       if (dictionary) assert.ok(dictionary[key], `${language}: missing feature translation: ${key}`);
       assert.equal(t(key, { n: 2 }), (dictionary?.[key] ?? key).replace('{n}', '2'));
     }
-    assert.equal(t('Zubehör {n}', { n: 2 }), { de: 'Zubehör 2', en: 'Accessory 2', es: 'Accesorio 2', it: 'Accessorio 2', 'pt-BR': 'Acessório 2' }[language]);
+    assert.equal(t('Zubehör {n}', { n: 2 }), { de: 'Zubehör 2', en: 'Accessory 2', es: 'Accesorio 2', it: 'Accessorio 2', 'pt-BR': 'Acessório 2', fr: 'Accessoire 2', 'zh-Hans': '附件 2' }[language]);
     passed++;
     console.log(`ok ${language}: language preference, settings field label, ${keys.length} feature keys and placeholder`);
   } catch (error) {

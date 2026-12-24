@@ -16,6 +16,8 @@ npm run dev            # UI only, in the browser: http://localhost:1420
 npm run tauri build    # installer package
 ```
 
+Tests: `npm run test:all` runs every `test:*` script from `package.json` (four at a time, summary at the end; `npm run test:all -- sketch` runs only those whose name contains `sketch`). CI runs it on every pull request, so a new test script only needs an entry in `package.json`. The Rust tests run in the CI job `rust`: `npm run test:core` and `cargo test -p kizamubeam-link` (in `src-tauri/`).
+
 On Windows, `npm run tauri build` only builds the NSIS installer (`.exe`, see `src-tauri/tauri.windows.conf.json`), because the MSI installer does not accept pre-release versions such as `1.2.0-beta`. This stays the same for stable versions: a second installer could create a second, separate installation, and beta versions would no longer build. On Linux it builds AppImage and .deb; RPM does not accept a hyphen in the version (see `src-tauri/tauri.linux.conf.json`), so the release workflow builds the .rpm only for stable versions such as `2.2.0`.
 
 On Windows the main window also has native drag and drop turned off (`dragDropEnabled: false` in `src-tauri/tauri.windows.conf.json`). With it on, WebView2 blocks HTML5 drag and drop inside the page, so rows in the Objects window, library items, toolbar buttons and tabs could not be dragged (#258). Files dropped from Explorer then arrive through the browser's own `drop` event (`installDomFileDrop` in `src/nativeFileDrop.ts`). The platform file replaces the whole `app.windows` list, so keep its window entry in sync with `tauri.conf.json`.

@@ -109,7 +109,8 @@ const mocks = { h, setIcon() {}, t: (s) => s, dec: (s) => s, locale: 'en', loadD
 globalThis.__previewMocks = mocks;
 const laser = readFileSync(source + 'laser.ts', 'utf8');
 const imports = new Map();
-for (const match of laser.matchAll(/import\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)) imports.set(match[2], match[1].split(',').map((name) => name.trim()).filter(Boolean));
+// A module can be imported in several statements: collect the names of all of them
+for (const match of laser.matchAll(/import\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)) imports.set(match[2], [...(imports.get(match[2]) ?? []), ...match[1].split(',').map((name) => name.trim()).filter(Boolean)]);
 imports.get('./gcode')?.push('MOVE_TRAVEL', 'MOVE_ENGRAVE', 'MOVE_CUT', 'dwellSeconds', 'moveStartPoint');
 const bundle = await build({ stdin: { contents: laser, resolveDir: source, sourcefile: 'preview-pipeline-entry.ts', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node',
   plugins: [{ name: 'offline-preview-boundaries', setup(b) {

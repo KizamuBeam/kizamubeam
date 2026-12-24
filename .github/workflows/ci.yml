@@ -46,87 +46,15 @@ jobs:
       - name: No regex lookbehind (blank window on older macOS WebKit, #652)
         run: npm run check:lookbehind
 
-      - name: Plugin runtime and plugin pack tests (#205)
-        run: npm run test:plugins
+      - name: Translations complete
+        run: npm run i18n:check
 
-      - name: Gear and box built as plugins give the same results (#205)
-        run: npm run test:core-plugins
+      # Every test:* script from package.json (scripts/test-all.mjs); a new test script runs here without editing this file
+      - name: All test scripts
+        run: npm run test:all
 
-      - name: Missing-translation report and issue sync tests
-        run: npm run test:i18n-issues
-
-      - name: G-code regression tests
-        run: npm run test:gcode
-
-      - name: Scanning offset tests (#631)
-        run: npm run test:scan-offset
-
-      - name: Ruida scan layer tests (#631)
-        run: npm run test:ruida-scan
-
-      - name: Effect fill and fill pattern plugins (#639)
-        run: npm run test:effect-fill
-
-      - name: Live effects
-        run: npm run test:live-effects
-
-      - name: Single-line font tests
-        run: npm run test:stroke-fonts
-
-      - name: Macro button tests (#506)
-        run: npm run test:macros
-
-      - name: Continuous frame tests (#503)
-        run: npm run test:frame-repeat
-
-      - name: Pointer-offset tests (return-home regression, discussion on #476)
-        run: npm run test:pointer
-
-      - name: Snap tracking points are cleared per tab/action
-        run: npm run test:snap-tracking
-
-      - name: Contour topology tests
-        run: npm run test:contour-topology
-
-      - name: Path tests
-        run: npm run test:paths
-
-      - name: Vector format tests (DXF, PDF/AI export and import)
-        run: npm run test:vecformats
-
-      - name: Close-tab tests (unsaved changes prompt)
-        run: npm run test:close-tab
-
-      - name: Print tests (1:1 sheets, rulers)
-        run: npm run test:print
-
-      - name: 3D view tests (assemblies, multi-layer plates)
-        run: npm run test:3d
-
-      - name: Multi-layer work dialog tests
-        run: npm run test:multilayer
-
-  slots:
-    name: slots
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Slot and notch placement tests
-        run: npm run test:slot-placement && npm run test:straight-slots && npm run test:contour-slots && npm run test:slot-features && npm run test:slot-worker && npm run test:slots
-
-  driver-plugins:
-    name: driver plugins
+  rust:
+    name: rust
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -139,9 +67,20 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Driver plugin runtime and machine thread tests (#616)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Rust core against the TypeScript fixtures
+        run: npm run test:core
+
+      - name: Machine link, streaming and driver plugin runtime (#616)
         working-directory: src-tauri
-        run: cargo test -p kizamubeam-link driver
+        run: cargo test -p kizamubeam-link
 
       - name: Bundled QuickJS for driver plugins matches a fresh build
         run: src-tauri/link/driver-js/build.sh --check

@@ -168,17 +168,19 @@ export function setSpellPromptDismissed(dismissed: boolean) {
 const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
 const EMAIL_RE = /\b[^\s@]+@[^\s@]+\.[^\s@]+/g;
 // Projektparameter-Platzhalter wie in src/params.ts (doppelte Klammern {{ / }} sind Escape-Zeichen).
-// %{…} is masked here too (VARTEXT_RE masks it anyway); no lookbehind for older WebKit (#652).
+// %{…} is variable text, not a parameter: it is matched here but left unmasked (see maskMatches),
+// so it stays checkable when the text has no variable text. No lookbehind for older WebKit (#652).
 const PARAM_RE = /\{\{|\}\}|%?\{[^{}\n]*\}/g;
 // Variabler Text wie in src/vartext.ts (%#, %4#, %0, %{Name}, %Y usw.)
 const VARTEXT_RE = /%(%|\{[^}]*\}|\d*#|\d+|[A-Za-z])/g;
 const WORD_RE = /\p{L}+(?:['’-]\p{L}+)*/gu;
 const DIGIT_RE = /\d/;
 
-function maskMatches(buf: string[], src: string, re: RegExp) {
+function maskMatches(buf: string[], src: string, re: RegExp, skip?: (match: string) => boolean) {
   re.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(src)) !== null) {
+    if (skip?.(m[0])) continue;
     for (let i = m.index; i < m.index + m[0].length; i++) buf[i] = ' ';
   }
 }
@@ -197,7 +199,7 @@ export function extractWords(text: string, hasVt = false): WordSpan[] {
   void chars;
   maskMatches(units, text, URL_RE);
   maskMatches(units, text, EMAIL_RE);
-  maskMatches(units, text, PARAM_RE);
+  maskMatches(units, text, PARAM_RE, (match) => match.startsWith('%'));
   if (hasVt) maskMatches(units, text, VARTEXT_RE);
   const masked = units.join('');
 
