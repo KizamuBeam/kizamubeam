@@ -8,7 +8,10 @@
 pub mod manifest;
 pub mod runtime;
 pub mod streamer;
+pub mod usb;
 
-pub use manifest::{Capability, DriverManifest, TransportKind};
+pub use manifest::{Capability, DriverManifest, TransportKind, UsbSpec};
 pub use runtime::{DriverError, DriverRuntime, Limits, Runtime};
 pub use streamer::{check_job, job_parts, DriverConfig, DriverStreamer, DriverTransport, IoTransport, UdpTransport};
+#[cfg(feature = "usb")]
+pub use usb::UsbTransport;

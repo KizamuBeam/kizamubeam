@@ -113,6 +113,16 @@ pub async fn machine_ports() -> Vec<PortInfo> {
     out
 }
 
+/// USB devices a driver plugin supports that are connected now (`ids`: vendor and product id, 4 hex digits each)
+#[tauri::command]
+pub async fn usb_devices(ids: Vec<(String, String)>) -> Result<Vec<driver::usb::UsbDeviceInfo>, String> {
+    let ids: Vec<(u16, u16)> = ids
+        .iter()
+        .filter_map(|(v, p)| Some((u16::from_str_radix(v, 16).ok()?, u16::from_str_radix(p, 16).ok()?)))
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || driver::usb::list(&ids)).await.map_err(|e| e.to_string())?
+}
+
 /// A driver plugin as the window hands it over (#616): the `driver` section of its manifest, its code and the
 /// laser lock of this device
 #[derive(Deserialize)]
@@ -166,6 +176,7 @@ pub async fn machine_connect(
     ruida_origin: Option<String>,
     dtr: Option<bool>,
     driver: Option<DriverArgs>,
+    usb_device: Option<String>,
 ) -> Result<(), String> {
     // Ältere Oberflächen schicken keinen Puffer; unter 64 und über 16 KiB ist sicher ein Tippfehler
     let rx_buffer = rx_buffer.unwrap_or(crate::stream::RX_BUFFER).clamp(64, 16384);
@@ -191,6 +202,7 @@ pub async fn machine_connect(
         // The driver learns how it is reached (e.g. Ruida: packets with a checksum only over UDP)
         let via = match kind.as_str() {
             "serial" => "serial",
+            "usb" => "usb",
             "tcp" if offers(driver::TransportKind::Tcp) => "tcp",
             _ => "udp",
         };
@@ -205,6 +217,12 @@ pub async fn machine_connect(
                 }
                 let p = crate::serial_transport::open(port.trim(), baud.max(1200), dtr).map_err(|e| format!("{}: {e}", port.trim()))?;
                 let s = driver::DriverStreamer::connect(rt, manifest, driver::IoTransport(p), events, busy, cfg)?;
+                std::thread::spawn(move || s.run(rx));
+            }
+            "usb" if offers(driver::TransportKind::Usb) => {
+                let spec = manifest.transport.usb.clone().ok_or("transport.usb fehlt")?;
+                let tr = driver::UsbTransport::open(&spec, usb_device.as_deref().unwrap_or(""))?;
+                let s = driver::DriverStreamer::connect(rt, manifest, tr, events, busy, cfg)?;
                 std::thread::spawn(move || s.run(rx));
             }
             // Network: TCP when the driver offers it, otherwise UDP

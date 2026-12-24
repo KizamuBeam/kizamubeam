@@ -7,13 +7,16 @@ license = "GPL-3.0-or-later"
 edition = "2021"
 
 [features]
-default = ["serial"]
+default = ["serial", "usb"]
 # USB serial through the serialport crate. Off on Android, which has no serial device files.
 serial = ["dep:serialport"]
+# USB bulk transport for driver plugins (e.g. galvo boards), through nusb (pure Rust, no libusb). Desktop only.
+usb = ["dep:nusb"]
 
 [dependencies]
 kizamubeam-core = { path = "../core" }
 serialport = { version = "4", default-features = false, optional = true }
+nusb = { version = "0.2", optional = true }
 tungstenite = { version = "0.27", default-features = false, features = ["handshake"] }
 # Driver plugins (issue #616): WebAssembly interpreter without JIT, so it also runs on mobile and headless
 wasmi = "2"

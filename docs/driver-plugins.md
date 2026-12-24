@@ -18,7 +18,9 @@ the built-in Ruida output. Types and helpers for TypeScript drivers: `defineDriv
 
 - **Device dialog:** firmware *Driver plugin*, then the driver (all installed `driver` plugins), the baud rate for
   serial and the network port. Choosing a driver fills in the manifest's `transport.baud` and `transport.port`.
-  Over the network the app uses TCP when the driver offers `tcp`, otherwise UDP. Below them come the driver's own
+  Over the network the app uses TCP when the driver offers `tcp`, otherwise UDP. A driver with the transport `usb`
+  adds the connection *USB (direct, driver plugin)* and a *USB device* field (`Device.usbDevice`, see below); the
+  Laser window lists the connected devices it supports. Below them come the driver's own
   settings (`driver.settings`, e.g. Ruida's origin and magic byte), stored per device in `driverSettings`.
 - **Laser lock:** a driver from the signed catalog may fire. Any other driver runs laser-off (frames, jog, moves,
   status) until the user ticks *Unlock laser* for that device and confirms a warning. The unlock is stored per
@@ -87,7 +89,7 @@ error.
 
 | `cmd` | Fields | Capability |
 | --- | --- | --- |
-| `connect` | `device`: `{ name, bedW, bedH, baud, laser, transport, settings }`; `transport` is `serial`, `tcp` or `udp` (`file` when encoding a job for saving), `settings` the values of `driver.settings` | always asked once on connect; `null` = no handshake |
+| `connect` | `device`: `{ name, bedW, bedH, baud, laser, transport, settings }`; `transport` is `serial`, `tcp`, `udp` or `usb` (`file` when encoding a job for saving), `settings` the values of `driver.settings` | always asked once on connect; `null` = no handshake |
 | `status` | | `status` |
 | `jog` | `dx`, `dy` (mm, relative), `feed` (mm/min) | `jog` |
 | `move` | `x`, `y` (mm, absolute, work area: front left = 0,0), `feed` | `move` |
@@ -154,6 +156,17 @@ sees the job.
 
 A driver plugin has no `params`, host functions or `network`.
 
+- `transport.usb` (required with the kind `usb`, refused without it): `{ "ids": [{ "vid": "9588", "pid": "9899" }],
+  "interface": 0, "out": "02", "in": "88", "readBytes": 512 }`. `ids` are the devices the driver supports (1 … 16,
+  4 hex digits each); the app lists and opens only these. `interface` is claimed (0 … 31, default 0; on Linux a
+  kernel driver bound to it is detached). `out` and `in` are the bulk endpoint addresses (hex, OUT 01 … 0f,
+  IN 81 … 8f). Every `send`, chunk and packet is one bulk OUT transfer (5 s timeout). Replies are read in bulk IN
+  transfers of `readBytes`, rounded up to the endpoint's packet size (1 … 65536, default 512); one read stays
+  submitted between commands, so a late reply isn't lost, and bytes beyond `replyBytes` are kept for the next read.
+  The device is chosen by `Device.usbDevice`: `vvvv:pppp` or `vvvv:pppp:serial`, empty = the first connected device
+  the driver supports. Rust: `driver/usb.rs` with [nusb](https://github.com/kevinmehall/nusb) (pure Rust, no
+  libusb), behind the crate feature `usb` (on by default, off in KizamuBeam Mobile). The window lists devices with
+  the command `usb_devices`. Windows needs the WinUSB driver on the device (Zadig), Linux a udev rule; see the manual.
 - `transport.localPort`: UDP port to receive replies on, for controllers that answer a fixed port rather than the
   sender (Ruida: 40200). When another program holds it, the host takes any port.
 - `framing.ack`: when set, every chunk must be answered with this byte; `nak` sends the chunk again (up to
@@ -185,7 +198,8 @@ The host does all of this itself, before or without asking the driver (`streamer
 
 ## Tests
 
-`cd src-tauri && cargo test -p kizamubeam-link driver` (in CI). The tests use a made-up byte protocol with a
+`cd src-tauri && cargo test -p kizamubeam-link driver` (in CI). USB is covered by the manifest rules and the device
+choice (`driver::usb::tests`); the bulk transfers themselves need hardware. The tests use a made-up byte protocol with a
 JavaScript driver and WebAssembly drivers written as WAT, against a scripted controller (`driver/tests.rs`).
 The editor side (manifest, `plugin:check`, job input, presets) is `scripts/plugin-driver-test.ts`, part of
 `npm run test:plugins`; it also builds the Ruida reference driver and checks that its job bytes equal the built-in
@@ -212,8 +226,9 @@ It connects over UDP, reads status, moves, frames corner by corner and runs a sm
    additions it needed (steps, session, packets, settings, localPort); `plugin:check` rules; SDK templates (TS and
    Rust) in kizamubeam-plugins.
 4. Manual page (`manual/docs/features/driver-plugins.md`, en/de/it) and the driver guide in kizamubeam-plugins.
+5. Transport `usb` (bulk endpoints, desktop only) for controllers without a serial port, e.g. BJJCZ galvo boards.
 
 Drivers for further controllers come from their authors as plugins, not as stages of #616 (for example TopWisdom,
 see #642).
 
-Known limits: the stop sequence is sent once; `startFrom: "user"` gets no move to the user origin; no test fire.
+Known limits: the stop sequence is sent once; USB only in the desktop app and not yet tested on hardware; `startFrom: "user"` gets no move to the user origin; no test fire.

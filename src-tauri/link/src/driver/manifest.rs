@@ -15,6 +15,85 @@ pub enum TransportKind {
     Serial,
     Tcp,
     Udp,
+    /// USB bulk endpoints of a device without a serial port (e.g. galvo boards); needs `transport.usb`
+    Usb,
+}
+
+/// Most vendor/product pairs a USB driver may name
+pub const MAX_USB_IDS: usize = 16;
+
+/// One USB device a driver can talk to: vendor and product id, 4 hex digits each (e.g. "9588", "9899")
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct UsbId {
+    pub vid: String,
+    pub pid: String,
+}
+
+/// How to reach a device over USB: which devices, which interface, which bulk endpoints
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsbSpec {
+    /// Devices the driver supports; the device dialog lists only these
+    pub ids: Vec<UsbId>,
+    /// Interface number to claim
+    #[serde(default)]
+    pub interface: u8,
+    /// Bulk OUT endpoint address (hex, e.g. "02")
+    pub out: String,
+    /// Bulk IN endpoint address (hex, e.g. "88"; bit 7 set)
+    #[serde(rename = "in")]
+    pub input: String,
+    /// Size of one read request, rounded up to the endpoint's packet size by the host
+    #[serde(default = "default_usb_read")]
+    pub read_bytes: usize,
+}
+
+fn default_usb_read() -> usize {
+    512
+}
+
+fn hex_u16(s: &str) -> Option<u16> {
+    (s.len() == 4 && s.chars().all(|c| c.is_ascii_hexdigit())).then(|| u16::from_str_radix(s, 16).ok()).flatten()
+}
+
+impl UsbSpec {
+    /// Vendor and product ids, as numbers (validated)
+    pub fn id_pairs(&self) -> Vec<(u16, u16)> {
+        self.ids.iter().filter_map(|i| Some((hex_u16(&i.vid)?, hex_u16(&i.pid)?))).collect()
+    }
+
+    pub fn out_endpoint(&self) -> u8 {
+        parse_hex(&self.out).and_then(|b| b.first().copied()).unwrap_or(0)
+    }
+
+    pub fn in_endpoint(&self) -> u8 {
+        parse_hex(&self.input).and_then(|b| b.first().copied()).unwrap_or(0x80)
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.ids.is_empty() || self.ids.len() > MAX_USB_IDS {
+            return Err(format!("transport.usb.ids: 1 … {MAX_USB_IDS} entries"));
+        }
+        if self.ids.iter().any(|i| hex_u16(&i.vid).is_none() || hex_u16(&i.pid).is_none()) {
+            return Err("transport.usb.ids: vid and pid as 4 hex digits expected".into());
+        }
+        if self.interface > 31 {
+            return Err("transport.usb.interface must be 0 … 31".into());
+        }
+        match parse_hex(&self.out).as_deref() {
+            Some([b]) if b & 0x80 == 0 && b & 0x0f != 0 => {}
+            _ => return Err("transport.usb.out: one OUT endpoint address in hex expected (01 … 0f)".into()),
+        }
+        match parse_hex(&self.input).as_deref() {
+            Some([b]) if b & 0x80 != 0 && b & 0x70 == 0 && b & 0x0f != 0 => {}
+            _ => return Err("transport.usb.in: one IN endpoint address in hex expected (81 … 8f)".into()),
+        }
+        if !(1..=65536).contains(&self.read_bytes) {
+            return Err("transport.usb.readBytes must be 1 … 65536".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -32,6 +111,9 @@ pub struct Transport {
     /// sender (e.g. Ruida 40200). Falls back to any port when another program holds it.
     #[serde(default)]
     pub local_port: Option<u16>,
+    /// USB: devices, interface and endpoints (required with the kind `usb`)
+    #[serde(default)]
+    pub usb: Option<UsbSpec>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -175,6 +257,12 @@ impl DriverManifest {
         }
         if self.transport.kinds.is_empty() {
             return Err("transport.kinds is empty".into());
+        }
+        match (&self.transport.usb, self.transport.kinds.contains(&TransportKind::Usb)) {
+            (Some(u), true) => u.validate()?,
+            (None, true) => return Err("transport.usb is required with the kind usb".into()),
+            (Some(_), false) => return Err("transport.usb without the kind usb".into()),
+            (None, false) => {}
         }
         if !(1..=65536).contains(&self.framing.chunk_bytes) {
             return Err("framing.chunkBytes must be 1 … 65536".into());

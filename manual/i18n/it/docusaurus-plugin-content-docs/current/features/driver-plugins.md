@@ -16,13 +16,23 @@ Il driver si limita a tradurre: trasforma i comandi e i lavori di KizamuBeam nei
 2. Apri **Laser → Dispositivo → Impostazioni dispositivo …** (o crea prima un nuovo dispositivo).
 3. Imposta **Firmware** su **Plugin driver**.
 4. Scegli il driver in **Driver**. L'elenco mostra tutti i driver installati con il nome della loro estensione. Scegliendo un driver vengono inseriti il suo **Baud rate** e la sua **Porta di rete** abituali.
-5. Scegli la connessione: una porta seriale (USB) oppure **Rete** con l'indirizzo del controller. In rete è il driver a decidere se usare TCP o UDP.
+5. Scegli la connessione: una porta seriale (USB), **USB (diretto, plugin driver)** per i controller senza porta seriale (vedi sotto) oppure **Rete** con l'indirizzo del controller. In rete è il driver a decidere se usare TCP o UDP.
 6. Se il driver ha impostazioni proprie (per esempio l'angolo in cui si trova l'origine della macchina), compaiono sotto la porta. Vengono salvate con questo dispositivo.
 7. Controlla l'area di lavoro, poi connettiti nella finestra Laser.
 
 La nota in fondo alla sezione del driver dice da dove viene il driver e se il laser può accendersi.
 
 Se il dispositivo segnala che il driver non è installato o è disattivato, reinstalla o riattiva la sua estensione in **File → Estensioni …**. Nel frattempo il dispositivo conserva le sue impostazioni.
+
+## Dispositivi USB senza porta seriale
+
+Alcuni controller, ad esempio le schede di molti marcatori galvo, non compaiono come porta seriale. Un driver per questi comunica direttamente con il dispositivo USB. Con un driver del genere, **Connessione** offre **USB (diretto, plugin driver)** e la finestra Laser elenca per nome i dispositivi collegati supportati dal driver.
+
+- Lascia vuoto **Dispositivo USB** nelle impostazioni del dispositivo per usare il primo dispositivo collegato supportato dal driver. Con più dispositivi uguali, scegline uno con **Cerca …**: viene salvato con il suo numero di serie.
+- **Windows:** il dispositivo richiede il driver WinUSB. Installalo una volta con [Zadig](https://zadig.akeo.ie/) (scegli il dispositivo, poi *WinUSB*). Finché è installato il driver del produttore (ad esempio quello di EZCAD), KizamuBeam non può aprire il dispositivo; dopo il passaggio a WinUSB non può più farlo il software del produttore, finché non ripristini il suo driver.
+- **Linux:** spesso gli utenti normali non possono aprire i dispositivi USB. Aggiungi una regola udev con l'ID del produttore e del prodotto (indicati nelle impostazioni del dispositivo), ad esempio `/etc/udev/rules.d/70-kizamubeam.rules` con `SUBSYSTEM=="usb", ATTR{idVendor}=="9588", ATTR{idProduct}=="9899", MODE="0666"`, poi esegui `sudo udevadm control --reload` e ricollega il dispositivo.
+- **macOS** non richiede configurazione. Chiudi gli altri programmi che usano il dispositivo.
+- L'USB diretto è disponibile solo nell'app desktop, non in KizamuBeam Mobile.
 
 ## Il blocco del laser
 
@@ -78,6 +88,8 @@ Puoi provare un driver anche senza laser: la [Macchina virtuale](virtual-machine
 | Problema | Cosa fare |
 |---|---|
 | **Plugin driver** non offre nessun driver | Nessun driver è installato, oppure la sua estensione è disattivata. Controlla **File → Estensioni …**. |
+| **USB: nessun dispositivo compatibile trovato** | Il dispositivo è spento, non collegato o non è supportato dal driver. Su Windows controlla anche che usi il driver WinUSB (vedi sopra). |
+| Un dispositivo USB non si apre | Windows: installa WinUSB con Zadig. Linux: aggiungi la regola udev. Ovunque: chiudi il software del produttore. |
 | La connessione viene rifiutata subito | Porta, baud rate o indirizzo sbagliati, oppure un altro programma occupa la porta. Chiudi il software del produttore e controlla i valori proposti dal driver. |
 | Connesso, ma nessuna posizione | Il driver non legge lo stato, oppure il controller non risponde. Senza stato KizamuBeam non sa quando un lavoro è finito. Chiedi all'autore del driver. |
 | Un lavoro viene rifiutato perché il laser è bloccato | Il driver non viene dal catalogo firmato. Sblocca il laser nelle impostazioni del dispositivo (vedi sopra). |

@@ -76,6 +76,24 @@ await test('manifest: wrong driver sections and driver fields elsewhere are refu
   bad({ ...plugin(DRIVER), type: 'pathtool' });
 });
 
+await test('manifest: USB transport needs devices and bulk endpoints, like in Rust', () => {
+  const usb = { ids: [{ vid: '9588', pid: '9899' }], out: '02', in: '88' };
+  const m = parse(plugin(DRIVER, { driver: section({ transport: { kinds: ['usb'], usb: { ...usb, ids: [{ vid: 'ABCD', pid: '00EF' }] } } }) }));
+  assert.deepEqual(m.driver?.transport, { kinds: ['usb'], usb: { ids: [{ vid: 'abcd', pid: '00ef' }], out: '02', in: '88' } });
+  assert.ok(parse(plugin(DRIVER, { driver: section({ transport: { kinds: ['usb', 'serial'], baud: 115200, usb: { ...usb, interface: 1, readBytes: 64 } } }) })));
+  const bad = (transport: unknown) => assert.throws(() => parse(plugin(DRIVER, { driver: section({ transport }) })), /ungültige Angabe/, JSON.stringify(transport));
+  bad({ kinds: ['usb'] });
+  bad({ kinds: ['serial'], usb });
+  bad({ kinds: ['usb'], usb: { ...usb, ids: [] } });
+  bad({ kinds: ['usb'], usb: { ...usb, ids: [{ vid: '95', pid: '9899' }] } });
+  bad({ kinds: ['usb'], usb: { ...usb, ids: [{ vid: '9588', pid: '9899', name: 'x' }] } });
+  bad({ kinds: ['usb'], usb: { ...usb, out: '88', in: '02' } });
+  bad({ kinds: ['usb'], usb: { ...usb, out: '00' } });
+  bad({ kinds: ['usb'], usb: { ...usb, interface: 32 } });
+  bad({ kinds: ['usb'], usb: { ...usb, readBytes: 0 } });
+  bad({ kinds: ['usb'], usb: { ...usb, alt: 1 } });
+});
+
 await test('plugin:check runs the declared commands and a sample job', async () => {
   const good = await checkPlugin(parse(plugin(DRIVER)));
   assert.deepEqual(good.errors, []);

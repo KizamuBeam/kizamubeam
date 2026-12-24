@@ -10,7 +10,7 @@ import {
   anchorOf, BedCheck, Box, buildJob, burns, checkBed, DEFAULT_DEVICE, DEFAULT_ROTARY, Device, DirOrder, effOrderOf, estimate, Firmware, FinishMode, FIRMWARES, liveStatus, formatDuration, frameGCode, isManualOrder, Job, jogHoldLines, jogHoldSupported, jogLines, jogToLines, LASER_TYPES, moveLines, LaserModule, LaserType, loadDevices, Moves, newDevice, OrderOpts, OrderOverride,
   posShift, prepareGCode, Rotary, RotaryAxis, rotaryCirc, rotaryOn, rotaryTestLines, RuidaLaser, RuidaMagic, RuidaOrigin, sameMoves, sanitizeRuidaFilename, saveDevices, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, scanOffsetAt, StartFrom, startHere, zJogLines,
 } from './gcode';
-import { isTauri, machine, PortInfo } from './machine';
+import { isTauri, machine, PortInfo, UsbDeviceInfo, usbLabel } from './machine';
 import type { PreparedGCode } from './gcode';
 import { airProblem, digitalOutputs, FluidFs, listCmd, outputCmd, OVERRIDE, parseFileList, pinNames, RAPID_OVERRIDE, TOGGLE_FLOOD, TOGGLE_MIST } from './fluidnc';
 import type { Doc, ImageLayer, Layer, Obj } from './model';
@@ -1078,31 +1078,49 @@ function laserTab(ed: Editor): HTMLElement {
   };
 
   let ports: PortInfo[] = [];
+  let usbList: UsbDeviceInfo[] = [];
+  /** USB devices of a driver plugin: value USB + device id ('' = first matching device) */
+  const USB = '__usb__:';
   const NET = '__net__';
   const NET_WS = '__ws__';
   const REMOTE = '__remote__';
   const fillPorts = () => {
     portSel.textContent = '';
-    const names = ports.map((p) => p.name);
-    if (device.port && !names.includes(device.port)) names.unshift(device.port);
+    const usb = device.fw === 'plugin' ? getPluginDriver(device.driver)?.manifest.driver?.transport : undefined;
+    // A driver that only speaks USB bulk has no use for serial ports
+    const usbOnly = !!usb?.kinds.includes('usb') && !usb.kinds.includes('serial');
+    const names = usbOnly ? [] : ports.map((p) => p.name);
+    if (device.port && !names.includes(device.port) && !usbOnly) names.unshift(device.port);
     for (const n of names) {
       const p = ports.find((x) => x.name === n);
       portSel.append(h('option', { value: n }, p?.description ? `${n} (${p.description})` : n));
     }
-    if (!names.length) portSel.append(h('option', { value: '', disabled: true }, t('Keine serielle Schnittstelle gefunden')));
+    if (!names.length && !usbOnly) portSel.append(h('option', { value: '', disabled: true }, t('Keine serielle Schnittstelle gefunden')));
+    if (usb?.kinds.includes('usb')) {
+      const ids = usbList.map((u) => u.id);
+      if (device.usbDevice && !ids.includes(device.usbDevice)) portSel.append(h('option', { value: USB + device.usbDevice }, t('USB: {device} (nicht angeschlossen)', { device: device.usbDevice })));
+      for (const u of usbList) portSel.append(h('option', { value: USB + u.id }, t('USB: {device}', { device: usbLabel(u) })));
+      if (!device.usbDevice) portSel.append(h('option', { value: USB }, usbList.length ? t('USB: erstes passendes Gerät') : t('USB: kein passendes Gerät gefunden')));
+    }
     if (device.fw === 'ruida') {
       portSel.append(h('option', { value: NET }, t('Netzwerk (UDP): {address}', { address: `${device.host}:${device.ruidaPort || 50200}` })));
     } else if (device.fw === 'plugin') {
-      portSel.append(h('option', { value: NET }, t('Netzwerk: {address}', { address: `${device.host}:${device.tcpPort}` })));
+      if (!usb || usb.kinds.includes('tcp') || usb.kinds.includes('udp'))
+        portSel.append(h('option', { value: NET }, t('Netzwerk: {address}', { address: `${device.host}:${device.tcpPort}` })));
     } else {
       portSel.append(h('option', { value: NET }, t('WLAN: {address}', { address: `${device.host}:${device.tcpPort}` })));
       portSel.append(h('option', { value: NET_WS }, t('WLAN (WebSocket): {address}', { address: `${device.host}:${device.wsPort}` })));
     }
     if (device.conn === 'remote' || device.remoteFp) portSel.append(h('option', { value: REMOTE }, t('Anderer KizamuBeam: {address}', { address: `${device.host}:${device.remotePort}` })));
+    if ((device.conn === 'usb' || usbOnly) && usb?.kinds.includes('usb')) {
+      portSel.value = USB + (device.usbDevice ?? '');
+      return;
+    }
     portSel.value = device.conn === 'tcp' || ((device.fw === 'ruida' || device.fw === 'plugin') && device.conn === 'ws') ? NET : device.conn === 'ws' ? NET_WS : device.conn === 'remote' ? REMOTE : device.port || names[0] || NET;
   };
   const applyPortChoice = () => {
-    if (portSel.value === NET) device.conn = 'tcp';
+    if (portSel.value.startsWith(USB)) ((device.conn = 'usb'), (device.usbDevice = portSel.value.slice(USB.length) || undefined));
+    else if (portSel.value === NET) device.conn = 'tcp';
     else if (portSel.value === NET_WS) device.conn = 'ws';
     else if (portSel.value === REMOTE) device.conn = 'remote';
     else if (portSel.value) ((device.conn = 'serial'), (device.port = portSel.value));
@@ -1112,6 +1130,8 @@ function laserTab(ed: Editor): HTMLElement {
   const loadPorts = async () => {
     try {
       ports = await machine.ports();
+      const usb = device.fw === 'plugin' ? getPluginDriver(device.driver)?.manifest.driver?.transport.usb : undefined;
+      usbList = usb ? await machine.usbDevices(usb.ids) : [];
     } catch (e) {
       notify(t('Schnittstellen konnten nicht gelesen werden: {error}', { error: tBackend(String(e)) }), true);
     }
@@ -1196,7 +1216,9 @@ function laserTab(ed: Editor): HTMLElement {
   });
   uploadListeners.add(refresh);
   frameLoopListeners.add(refresh);
-  deviceListeners.add(() => (fillDevices(), fillPorts(), refresh()));
+  // A driver with USB lists its own devices, so they are read again for the chosen device
+  const usbDriver = () => device.fw === 'plugin' && !!getPluginDriver(device.driver)?.manifest.driver?.transport.usb;
+  deviceListeners.add(() => (fillDevices(), isTauri() && usbDriver() ? void loadPorts() : fillPorts(), refresh()));
   fillDevices();
   // Fortschrittstext auch ohne neue Ereignisse aktualisieren (vergangene Zeit)
   setInterval(() => machine.running && refresh(), 1000);
@@ -1540,6 +1562,8 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
   }
   // Driver plugin (#616): which one, its port defaults and the laser lock
   const driverEls: HTMLElement[] = [];
+  /** Shows the USB choice when the driver speaks USB; set on the connection tab */
+  let syncUsb = () => {};
   const syncDriver = (() => {
     const drvHead = head(t('Treiber-Plugin'));
     const drivers = pluginDrivers();
@@ -1610,6 +1634,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     rows.push(drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, settingsBox, laserLab2, laserBox, state);
     driverEls.push(drvHead, drvLab, drvSel, baudLab2, baudIn, portLab2, portIn2, settingsBox, laserLab2, laserBox, state);
     return () => {
+      syncUsb();
       const plugin = d.fw === 'plugin';
       const drv = getPluginDriver(d.driver);
       for (const el of driverEls) el.hidden = !plugin;
@@ -1757,7 +1782,45 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     connWsOpt,
     h('option', { value: 'remote', selected: d.conn === 'remote' }, t('Anderer KizamuBeam (Netzwerk)')),
   ) as HTMLSelectElement;
+  const connUsbOpt = h('option', { value: 'usb', selected: d.conn === 'usb' }, t('USB (direkt, Treiber-Plugin)')) as HTMLOptionElement;
+  connSel.insertBefore(connUsbOpt, connTcpOpt);
   rows.push(h('label', {}, t('Anschluss')), connSel);
+  {
+    // USB device of a driver plugin with transport usb (#616): vvvv:pppp[:serial], empty = first matching
+    const usbTitle = t('Leer = erstes angeschlossenes Gerät, das der Treiber unterstützt. Mit Seriennummer, wenn mehrere gleiche Geräte angeschlossen sind.');
+    const usbLab = h('label', { title: usbTitle }, t('USB-Gerät'));
+    const usbListEl = h('datalist', { id: `usb-${Math.random().toString(36).slice(2)}` });
+    const usbIn = h('input', { type: 'text', value: d.usbDevice ?? '', title: usbTitle, placeholder: t('erstes passendes Gerät'),
+      oninput: (e: Event) => (d.usbDevice = (e.target as HTMLInputElement).value.trim() || undefined) }) as HTMLInputElement;
+    usbIn.setAttribute('list', usbListEl.id);
+    const usbNote = h('div', { class: 'note wide' });
+    const findUsb = async () => {
+      const spec = getPluginDriver(d.driver)?.manifest.driver?.transport.usb;
+      usbListEl.replaceChildren();
+      if (!spec) return;
+      try {
+        const found = await machine.usbDevices(spec.ids);
+        for (const u of found) usbListEl.append(h('option', { value: u.id }, usbLabel(u)));
+        usbNote.textContent = found.length
+          ? t('Gefunden: {devices}', { devices: found.map(usbLabel).join(', ') })
+          : t('Kein passendes USB-Gerät angeschlossen ({ids}).', { ids: spec.ids.map((i) => `${i.vid}:${i.pid}`).join(', ') });
+      } catch (e) {
+        usbNote.textContent = t('USB-Geräte konnten nicht gelesen werden: {error}', { error: tBackend(String(e)) });
+      }
+    };
+    const usbBtn = h('button', { class: 'btn small', title: t('Angeschlossene USB-Geräte suchen, die der Treiber unterstützt'), onclick: () => void findUsb() }, t('Suchen …'));
+    rows.push(usbLab, h('span', { class: 'conn-row' }, usbIn, usbBtn), usbListEl, usbNote);
+    syncUsb = () => {
+      const kinds = d.fw === 'plugin' ? getPluginDriver(d.driver)?.manifest.driver?.transport.kinds ?? [] : [];
+      const offers = kinds.includes('usb');
+      connUsbOpt.hidden = !offers;
+      usbLab.hidden = usbIn.parentElement!.hidden = usbNote.hidden = !offers;
+      if (!offers && d.conn === 'usb') ((d.conn = 'serial'), (connSel.value = 'serial'));
+      if (offers && !kinds.includes('serial') && d.conn === 'serial') ((d.conn = 'usb'), (connSel.value = 'usb'));
+      if (offers && isTauri()) void findUsb();
+    };
+    syncUsb();
+  }
   // Schnittstelle frei eintragbar (z. B. COM3, /dev/ttyUSB0), erkannte Schnittstellen als Vorschlag
   const portList = h('datalist', { id: `ports-${Math.random().toString(36).slice(2)}` });
   const portIn = h('input', { type: 'text', value: d.port, placeholder: t('z. B. COM3 oder /dev/ttyUSB0'), oninput: (e: Event) => (d.port = (e.target as HTMLInputElement).value.trim()) });

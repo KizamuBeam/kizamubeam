@@ -59,7 +59,7 @@ The presets built into KizamuBeam use exactly this format, one file per device i
 | `baud` | no | Baud rate for USB |
 | `sMax` | no | S value for 100 % power |
 | `rapid`, `accel`, `junction` | no | Rapid speed (mm/min), acceleration (mm/s²) and junction deviation (mm) for time estimates |
-| `conn` | no | `serial`, `tcp` or `ws` |
+| `conn` | no | `serial`, `tcp` or `ws`; `usb` only with `fw: "plugin"` and a driver whose transport offers `usb` |
 | `tcpPort`, `wsPort` | no | Network ports |
 | `airCmd` | no | `M8` or `M7` for air assist |
 | `limitSwitches` | no | `yes`, `no` or `unknown` |

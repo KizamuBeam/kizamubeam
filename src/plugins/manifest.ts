@@ -88,13 +88,24 @@ export interface PluginManifest {
 }
 
 export const DRIVER_API = 1;
-export const DRIVER_TRANSPORTS = ['serial', 'tcp', 'udp'] as const;
+export const DRIVER_TRANSPORTS = ['serial', 'tcp', 'udp', 'usb'] as const;
+/** Most vendor/product pairs a USB driver may name (as in Rust) */
+export const MAX_USB_IDS = 16;
+
+/** USB bulk transport of a driver: supported devices (4 hex digits each), interface, endpoint addresses (hex) */
+export interface DriverUsb {
+  ids: { vid: string; pid: string }[];
+  interface?: number;
+  out: string;
+  in: string;
+  readBytes?: number;
+}
 export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload'] as const;
 export type DriverCapability = (typeof DRIVER_CAPABILITIES)[number];
 
 export interface DriverSection {
   api: number;
-  transport: { kinds: (typeof DRIVER_TRANSPORTS)[number][]; baud?: number; port?: number; localPort?: number };
+  transport: { kinds: (typeof DRIVER_TRANSPORTS)[number][]; baud?: number; port?: number; localPort?: number; usb?: DriverUsb };
   framing?: { chunkBytes?: number; ack?: string; nak?: string; ackTimeoutMs?: number; retries?: number };
   pollMs?: number;
   stopSequence: string;
@@ -140,7 +151,7 @@ function driverSection(v: unknown): DriverSection {
   const tr = v.transport;
   if (!isObj(tr) || !Array.isArray(tr.kinds) || !tr.kinds.length || !tr.kinds.every((k) => (DRIVER_TRANSPORTS as readonly unknown[]).includes(k))) bad('transport');
   const trx = tr as Record<string, unknown>;
-  for (const k of Object.keys(trx)) if (!['kinds', 'baud', 'port', 'localPort'].includes(k)) bad(`transport.${k}`);
+  for (const k of Object.keys(trx)) if (!['kinds', 'baud', 'port', 'localPort', 'usb'].includes(k)) bad(`transport.${k}`);
   if (trx.baud !== undefined && (!isNum(trx.baud) || !Number.isInteger(trx.baud) || trx.baud < 300 || trx.baud > 4_000_000)) bad('transport.baud');
   for (const k of ['port', 'localPort']) if (trx[k] !== undefined && (!isNum(trx[k]) || !Number.isInteger(trx[k]) || (trx[k] as number) < 1 || (trx[k] as number) > 65535)) bad(`transport.${k}`);
   const out: DriverSection = {
@@ -149,6 +160,9 @@ function driverSection(v: unknown): DriverSection {
     stopSequence: '',
     capabilities: [],
   };
+  const wantsUsb = out.transport.kinds.includes('usb');
+  if (wantsUsb !== (trx.usb !== undefined)) bad('transport.usb');
+  if (wantsUsb) out.transport.usb = driverUsb(trx.usb, bad);
   if (v.framing !== undefined) {
     const f = v.framing;
     if (!isObj(f)) return bad('framing');
@@ -182,6 +196,28 @@ function driverSection(v: unknown): DriverSection {
     out.settings = list;
   }
   return out;
+}
+
+/** Same rules as UsbSpec::validate in Rust */
+function driverUsb(u: unknown, bad: (key: string) => never): DriverUsb {
+  if (!isObj(u)) return bad('transport.usb');
+  for (const k of Object.keys(u)) if (!['ids', 'interface', 'out', 'in', 'readBytes'].includes(k)) bad(`transport.usb.${k}`);
+  const hex4 = (x: unknown) => typeof x === 'string' && /^[0-9a-fA-F]{4}$/.test(x);
+  if (!Array.isArray(u.ids) || !u.ids.length || u.ids.length > MAX_USB_IDS ||
+      !u.ids.every((i) => isObj(i) && hex4(i.vid) && hex4(i.pid) && Object.keys(i).every((k) => k === 'vid' || k === 'pid'))) bad('transport.usb.ids');
+  if (u.interface !== undefined && !(isNum(u.interface) && Number.isInteger(u.interface) && u.interface >= 0 && u.interface <= 31)) bad('transport.usb.interface');
+  const ep = (x: unknown) => (typeof x === 'string' && /^[0-9a-fA-F]{2}$/.test(x) ? parseInt(x, 16) : -1);
+  const o = ep(u.out), i = ep(u.in);
+  if (o < 0 || o & 0x80 || !(o & 0x0f)) bad('transport.usb.out');
+  if (i < 0 || !(i & 0x80) || i & 0x70 || !(i & 0x0f)) bad('transport.usb.in');
+  if (u.readBytes !== undefined && !(isNum(u.readBytes) && Number.isInteger(u.readBytes) && u.readBytes >= 1 && u.readBytes <= 65536)) bad('transport.usb.readBytes');
+  return {
+    ids: (u.ids as { vid: string; pid: string }[]).map((x) => ({ vid: x.vid.toLowerCase(), pid: x.pid.toLowerCase() })),
+    ...(u.interface !== undefined ? { interface: u.interface as number } : {}),
+    out: (u.out as string).toLowerCase(),
+    in: (u.in as string).toLowerCase(),
+    ...(u.readBytes !== undefined ? { readBytes: u.readBytes as number } : {}),
+  };
 }
 
 /**
