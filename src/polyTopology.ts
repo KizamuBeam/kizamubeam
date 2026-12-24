@@ -11,7 +11,7 @@
 // berührende Konturen gelten nie als innen; die Sehnenstrategie für Kurven
 // teilen sich alle über `flatten` (`FLATTEN_TOL`).
 import type { Pt } from './model';
-import type { Box } from './gcode';
+import type { Box } from './gcode/moves';
 
 /** Kontur für Topologiezwecke: nur Punkte und geschlossen-Flag zählen */
 export interface TopoPoly {

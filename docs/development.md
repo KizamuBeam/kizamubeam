@@ -16,6 +16,8 @@ npm run dev            # UI only, in the browser: http://localhost:1420
 npm run tauri build    # installer package
 ```
 
+Tests: `npm run test:all` runs every `test:*` script from `package.json` (four at a time, summary at the end; `npm run test:all -- sketch` runs only those whose name contains `sketch`). CI runs it on every pull request, so a new test script only needs an entry in `package.json`. The Rust tests run in the CI job `rust`: `npm run test:core` and `cargo test -p kizamubeam-link` (in `src-tauri/`).
+
 On Windows, `npm run tauri build` only builds the NSIS installer (`.exe`, see `src-tauri/tauri.windows.conf.json`), because the MSI installer does not accept pre-release versions such as `1.2.0-beta`. This stays the same for stable versions: a second installer could create a second, separate installation, and beta versions would no longer build. On Linux it builds AppImage and .deb; RPM does not accept a hyphen in the version (see `src-tauri/tauri.linux.conf.json`), so the release workflow builds the .rpm only for stable versions such as `2.2.0`.
 
 On Windows the main window also has native drag and drop turned off (`dragDropEnabled: false` in `src-tauri/tauri.windows.conf.json`). With it on, WebView2 blocks HTML5 drag and drop inside the page, so rows in the Objects window, library items, toolbar buttons and tabs could not be dragged (#258). Files dropped from Explorer then arrive through the browser's own `drop` event (`installDomFileDrop` in `src/nativeFileDrop.ts`). The platform file replaces the whole `app.windows` list, so keep its window entry in sync with `tauri.conf.json`.
@@ -48,7 +50,8 @@ UI texts are written in German in the code inside `t('…')` (placeholders in cu
 | `src/geom.ts` | Shapes as Bézier paths, bounding boxes, text layout, hit testing, SVG paths |
 | `src/editor.ts` | Editor class: state, view, selection, tool choice; pulls in the parts below |
 | `src/editor/*.ts` | Editor parts: `document` (undo, autosave, pages), `pointer` (mouse input), `keyboard`, `snapping`, `nodes`, `paths` (path tools), `shapeops` (convert, booleans, offset, arrays), `joints`, `hinges`, `generators` (parametric parts), `nest` (nesting), `check` (design check), `params` (project parameters, templates), `series` (series from a table), `commands`, `objects`, `text` (QR, variable text, text on path, text boxes), `imageops` (images, import, trace), `render` (drawing the workspace) |
-| `src/ui.ts` | Menu, toolbar actions, numeric edits toolbar, layer window, palette, status bar, text input |
+| `src/editor/sketch.ts`, `src/editor/sketch/` | Sketch mode. The methods are split into several parts (`session`, `pick`, `patternTool`, `draw`, `pointer`, `dims`, `keys`) that `editor.ts` composes like the other editor parts; shared types and helpers are in `types`, `patternDraft`, `helpers`. A new sketch part goes into `SKETCH_PARTS` and the two lists in `editor.ts`. |
+| `src/ui.ts`, `src/ui/` | Menu, toolbar actions, numeric edits toolbar, layer window, palette, status bar, text input. Code in `src/ui/`: `build` (`buildUI`), `theme`, `commands` (shared commands, shortcut list), `help`, `menu`, `bars`, `pathDialogs`, `layers`, `imageDialogs`, `palette` (palette and status bar), `textEditor`. |
 | `src/storageMigration.ts` | Copies settings saved under the old name (`laserwerk.*`) to `kizamubeam.*` on first start |
 | `src/dock.ts` | Dockable windows: tabs, groups, floating windows, sizing, show/hide, saved layout |
 | `src/apps.ts`, `src/appsPanel.ts` | Toolbox: tiles with groups, descriptions and keywords, search; window with filters and groups |
@@ -92,7 +95,7 @@ UI texts are written in German in the code inside `t('…')` (placeholders in cu
 | `src/vecexport.ts` | DXF, PDF and Illustrator (`.ai`) export |
 | `src/lbrn.ts` | Reading LightBurn projects (`.lbrn2`) |
 | `src/fit.ts` | Curve refitting: polylines to Bézier paths (corner detection, Schneider’s algorithm) |
-| `src/gcode.ts` | Machine output: job from the document (line, fill, images, order), G-code, runtime estimate, frame, Start Here, start/end scripts, device settings. Tests: `npm run test:gcode` |
+| `src/gcode.ts`, `src/gcode/` | Machine output: job from the document (line, fill, images, order), G-code, runtime estimate, frame, Start Here, start/end scripts, device settings. Tests: `npm run test:gcode`. Code in `src/gcode/`: `device` (firmware profiles, device settings, rotary settings), `moves`, `order`, `kerf`, `scan`, `cutpath`, `job`, `build` (`buildJob`), `estimate`, `output` (G-code writer), `frame`; `src/gcode.ts` re-exports them, so import from `./gcode` or, inside `src/gcode/` and in light modules, from the submodule. |
 | `src/camera.ts` | Camera: access, calibration model (homography and radial distortion, Levenberg-Marquardt), undistortion onto the bed |
 | `src/cameraui.ts` | Camera tab, camera image on the workspace, calibration wizard with markers |
 | `src/workpieces.ts`, `src/workpieceDialog.ts` | Place on workpieces: separating workpieces in the camera image, outlines, rotation by shape comparison (core), dialog with preview |
@@ -109,7 +112,7 @@ UI texts are written in German in the code inside `t('…')` (placeholders in cu
 | `src/agent.ts`, `src/agentedit.ts`, `src/agentmachine.ts`, `src/agentutil.ts`, `src/agentui.ts` | Tools for AI agents (MCP) by level, safety rules of the machine level, settings dialog |
 | `src/remote.ts`, `src/remoteHost.ts`, `src/remoteBundle.ts` | Controlling a laser through another KizamuBeam: pairing, job bundles and taking over device/materials/cameras on the client, host mode, job computation, job list and camera sharing (`sharedCameras`/`sharedCameraJpeg` in `src/cameraui.ts`) on the host. Tests: `npm run test:remote` |
 | `src/machine.ts` | Machine connection from the UI’s side: state, status parsing, plain-language alarms, commands to Rust |
-| `src/laser.ts` | Laser, Move and Console windows, device settings, preview |
+| `src/laser.ts`, `src/laser/` | Laser, Move and Console windows, device settings, preview. Code in `src/laser/`: `state` (selected device, listeners, messages), `job` (start, frame, upload), `panel` (Laser tab, optimize dialog), `move`, `console`, `deviceDialog`, `rotaryDialog`, `devicesDialog`, `preview`; `src/laser.ts` re-exports them. `device` is reassigned only in `state.ts` (ES modules cannot assign an imported binding). |
 | `src/fluidnc.ts`, `src/fluidncDialog.ts` | FluidNC and GRBL family: overrides, files on SD card/flash, configuration with backups, outputs and coolant, network search. Tests: `npm run test:fluidnc` |
 | `src/setup.ts`, `src/setupWizard.ts` | Laser Setup wizard: detect firmware, read and check settings, suggestions, test job. Tests: `npm run test:setup` |
 | `src/dom.ts` | DOM helpers and numeric fields with formulas |

@@ -2,6 +2,7 @@ import './core-fixtures-env';
 import { strict as assert } from 'node:assert';
 import { addAsset } from '../src/images';
 import * as F from '../src/files';
+import { buildPdfBytes } from '../src/pdfExport';
 import { DEFAULT_ADJUST, type ImageShape, type Mat } from '../src/model';
 
 const g = globalThis as any;
@@ -80,7 +81,7 @@ function svgFor(s: ImageShape, notes?: Set<string>) {
   return F.buildSvg(editor([{ id: 1, layer: 0, m, shape: s }]) as any, notes ? { notes } : {});
 }
 async function pdfFor(s: ImageShape) {
-  const r = await F.buildPdfBytes(editor([{ id: 1, layer: 0, m, shape: s }]) as any);
+  const r = await buildPdfBytes(editor([{ id: 1, layer: 0, m, shape: s }]) as any);
   return { items: g.__pdfPages[0].items, notes: r.notes };
 }
 function decodePng(href: string) {

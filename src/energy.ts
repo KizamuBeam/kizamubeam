@@ -1,5 +1,6 @@
-import type { Estimate, Job, Moves } from './gcode';
-import { dwellSeconds } from './gcode';
+import type { Estimate } from './gcode/estimate';
+import type { Job, Moves } from './gcode/moves';
+import { dwellSeconds } from './gcode/dwell';
 import { t } from './i18n';
 
 export type OperatingRule = 'job' | 'laser' | 'air';

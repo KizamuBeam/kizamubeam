@@ -1,7 +1,7 @@
 // node scripts/camera-overlay-toggle-test.mjs
 // Reuse only the offline harness setup; never bootstrap the app or access hardware.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 
 const harnessURL = new URL('./camera-ui-offline-test.mjs', import.meta.url);
 let setup = (await readFile(harnessURL, 'utf8')).split('const tab = cameraTab(ed);')[0];
@@ -84,7 +84,8 @@ assert.equal(listCalls, 1, 'Only the original offline mocked list call at panel 
 `;
 await import(`data:text/javascript;base64,${Buffer.from(setup + checks).toString('base64')}`);
 
-const ui = await readFile(new URL('../src/ui.ts', import.meta.url), 'utf8');
+// ui.ts re-exports src/ui/*.ts: check all of it
+const ui = (await Promise.all([new URL('../src/ui.ts', import.meta.url), ...(await readdir(new URL('../src/ui/', import.meta.url))).filter((f) => f.endsWith('.ts')).sort().map((f) => new URL(`../src/ui/${f}`, import.meta.url))].map((u) => readFile(u, 'utf8')))).join('\n');
 assert.match(ui, /\[t\('Alle Kameraüberlagerungen anzeigen'\), 'camera-overlays', \(\) => toggleCameraOverlays\(ed\), cameraOverlaysVisible\]/, 'Checked View menu uses shared gate');
 assert.ok(!ui.includes('const overlayButton'), 'No text button is appended to the menu bar');
 assert.match(ui, /'grp:zoom', 'view3d', 'camera-overlays'/, 'Overlay icon is in the main toolbar defaults');

@@ -1,4 +1,4 @@
-import type { Poly } from './gcode';
+import type { Poly } from './gcode/geometry';
 import type { Pt } from './model';
 
 export interface OffsetRing {

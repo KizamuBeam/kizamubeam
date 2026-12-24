@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
-const laser = readFileSync(new URL('../src/laser.ts', import.meta.url), 'utf8');
+const laser = readFileSync(new URL('../src/laser/preview.ts', import.meta.url), 'utf8');
 assert.match(laser, /class: 'preview-dialog'[\s\S]*?'data-dialog-resize': 'true'/,
   'Preview must opt into the existing dialog resize utility');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');

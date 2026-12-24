@@ -21,7 +21,7 @@ These instructions apply to AI coding agents working in this repository. Read [C
 | `src/ui.ts`, `src/*Panel.ts`, `src/dock.ts` | UI, panels, windows and user interaction |
 | `src/nest.ts`, `src/editor/nest.ts` | Nesting algorithm and placement in documents |
 | `src/generators/`, `src/model3d/`, `src/view3d/` | Parametric parts, imported 3D geometry and assembly preview |
-| `src/gcode.ts`, `src/machine.ts`, `src/laser.ts` | Job generation, machine communication and control UI |
+| `src/gcode.ts` + `src/gcode/`, `src/machine.ts`, `src/laser.ts` | Job generation, machine communication and control UI |
 | `src/importers.ts`, `src/lbrn.ts`, `src/pdfimport.ts` | File imports and compatibility |
 | `src/locales/`, `src/i18n.ts` | Translations and UI strings |
 | `src-tauri/`, `src-tauri/core/` | Main application native backend and Rust processing core |
@@ -96,6 +96,7 @@ npm run test:joints
 npm run test:history
 npm run test:lbrn
 npm run test:core       # Fixtures and Rust core tests
+npm run test:all        # Every test:* script (what CI runs)
 npm run tauri dev       # Main desktop dev mode
 ```
 
@@ -104,7 +105,7 @@ There are additional focused `test:*` scripts in `package.json`; identify and ru
 - Add regression tests for bug fixes. For geometry/nesting issues, include concrete dimensions and rotations; for machine issues, cover firmware variants and failure cases.
 - Do not delete or relax tests simply to obtain a passing build.
 - Do not report tests as passing if they were not executed. If OS/hardware restrictions prevent testing, state exactly what remains unverified.
-- Release workflows are not a substitute for checking PR changes; do not assume all tests are run automatically on every PR.
+- CI runs `npm run test:all` (every `test:*` script), `npm run test:core` and `cargo test -p kizamubeam-link` on every PR. Release workflows are not a substitute for checking PR changes.
 
 ## Context economy
 

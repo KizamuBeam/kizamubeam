@@ -15,7 +15,15 @@ const CO = await import('../src/sketch/corner');
 const TR = await import('../src/sketch/translate');
 const { Editor } = await import('../src/editor');
 const MOD = await import('../src/editor/sketch');
-const { EditorSketch } = MOD;
+const { SKETCH_PARTS } = MOD;
+// Sketch mode is split into several classes (src/editor/sketch/); merge them like editor.ts does
+const EditorSketch = (() => {
+  class SketchParts {}
+  for (const part of SKETCH_PARTS) for (const [key, desc] of Object.entries(Object.getOwnPropertyDescriptors(part.prototype))) {
+    if (key !== 'constructor') Object.defineProperty(SketchParts.prototype, key, desc);
+  }
+  return SketchParts as unknown as typeof import('../src/editor/sketch').EditorSketch;
+})();
 const { History } = await import('../src/history');
 const { newDoc } = await import('../src/model');
 const RND = await import('../src/editor/render');

@@ -49,7 +49,7 @@ import { EditorFx } from './editor/fx';
 import { EditorNotes } from './editor/notes';
 import { EditorTabs, ProjectTab } from './editor/tabs';
 import { EditorRelations, RelPick } from './editor/relations';
-import { EditorSketch, SketchSession } from './editor/sketch';
+import { EditorSketch, EditorSketchDims, EditorSketchDraw, EditorSketchKeys, EditorSketchPatternTool, EditorSketchPick, EditorSketchPointer, SketchSession } from './editor/sketch';
 import type { RelMode } from './relations';
 import { t } from './i18n';
 import { installOverlapPicker, loadClickTolerance, saveClickTolerance, DEFAULT_CLICK_TOLERANCE_PX } from './overlapPicker';
@@ -837,6 +837,12 @@ export interface Editor
     EditorTabs,
     EditorRelations,
     EditorSketch,
+    EditorSketchPick,
+    EditorSketchPatternTool,
+    EditorSketchDraw,
+    EditorSketchPointer,
+    EditorSketchDims,
+    EditorSketchKeys,
     EditorIsolation,
     EditorVector,
     EditorShaper,
@@ -879,6 +885,12 @@ const PARTS = [
   EditorTabs,
   EditorRelations,
   EditorSketch,
+  EditorSketchPick,
+  EditorSketchPatternTool,
+  EditorSketchDraw,
+  EditorSketchPointer,
+  EditorSketchDims,
+  EditorSketchKeys,
   EditorIsolation,
   EditorVector,
   EditorShaper,

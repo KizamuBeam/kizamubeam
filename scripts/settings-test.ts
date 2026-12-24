@@ -1,6 +1,6 @@
 // Tests for the settings window registry (sections, search, OK/Cancel). Run: npm run test:settings
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 const {
   addSettingsFields, applyChanges, clearSettingsRegistry, fold, loadValues, matchesSearch, registerSettingsSection, sectionDefaults, settingsSections,
 } = await import('../src/settings/registry');
@@ -128,7 +128,7 @@ await test('Built-in sections: unique ids, translated labels, no own storage', (
 });
 
 await test('Menu: Edit → Settings, overlap item gone from File', () => {
-  const ui = readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  const ui = [new URL('../src/ui.ts', import.meta.url), ...readdirSync(new URL('../src/ui/', import.meta.url)).filter((f) => f.endsWith('.ts')).sort().map((f) => new URL(`../src/ui/${f}`, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
   assert.ok(ui.includes("[t('Einstellungen …'), 'preferences', () => void openSettings()]"));
   assert.ok(!ui.includes('Überlappungsauswahl einstellen'));
 });
@@ -154,7 +154,7 @@ await test('Alt+W and tab bar new-file triggers persist/apply settings', () => {
   // Since #453 the keys run the toolbar actions 'wire' (Alt+W) and 'new' (Ctrl+N) from ui.ts
   const keys = readFileSync(new URL('../src/commandKeys.ts', import.meta.url), 'utf8');
   assert.ok(keys.includes("wire: ['Alt+W']") && keys.includes("new: ['Ctrl+N']"));
-  const ui = readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8');
+  const ui = [new URL('../src/ui.ts', import.meta.url), ...readdirSync(new URL('../src/ui/', import.meta.url)).filter((f) => f.endsWith('.ts')).sort().map((f) => new URL(`../src/ui/${f}`, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
   assert.match(ui, /\{ id: 'wire', [^\n]*label: t\('Drahtgitter \/ Gefüllt'\), run: \(\) => ed\.setFilled\(!ed\.filled\)/);
   assert.match(ui, /\{ id: 'new', [^\n]*run: \(\) => \(ed\.newTab\(\), applyNewDocDefaults\(\)\) \}/);
   const tb = readFileSync(new URL('../src/tabsBar.ts', import.meta.url), 'utf8');

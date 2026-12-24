@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const source = readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/ui/imageDialogs.ts', import.meta.url), 'utf8');
 const targetImages = source.slice(source.indexOf('function targetImages('), source.indexOf('setAdjustOpener('));
 const dialog = source.slice(source.indexOf('function openAdjustDialog('), source.indexOf('function assetImageOf('));
 assert.ok(targetImages.startsWith('function targetImages(') && dialog.trimEnd().endsWith('}'));

@@ -11,7 +11,15 @@ const M = await import('../src/sketch/model');
 const S = await import('../src/sketch/solver');
 const P = await import('../src/params');
 const EP = await import('../src/editor/params');
-const { EditorSketch } = await import('../src/editor/sketch');
+const { SKETCH_PARTS } = await import('../src/editor/sketch');
+// Sketch mode is split into several classes (src/editor/sketch/); merge them like editor.ts does
+const EditorSketch = (() => {
+  class SketchParts {}
+  for (const part of SKETCH_PARTS) for (const [key, desc] of Object.entries(Object.getOwnPropertyDescriptors(part.prototype))) {
+    if (key !== 'constructor') Object.defineProperty(SketchParts.prototype, key, desc);
+  }
+  return SketchParts as unknown as typeof import('../src/editor/sketch').EditorSketch;
+})();
 const { History } = await import('../src/history');
 
 S.setSolverWasm(resolve('node_modules/@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm'));

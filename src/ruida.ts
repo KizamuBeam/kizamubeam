@@ -2,7 +2,8 @@
 // (RDC6442G/S, RDC6445G/S, RDC6332, RDLC320 usw.). Entspricht 1:1 `src-tauri/core/src/ruida.rs`.
 import { defaultLayer, IDENT, Layer, newId, Obj, PALETTE, SubPath } from './model';
 import type { LbrnResult } from './lbrn';
-import type { Device, Job, Moves, RuidaLaser, RuidaMagic, RuidaOrigin } from './gcode';
+import type { Device, RuidaLaser, RuidaMagic, RuidaOrigin } from './gcode/device';
+import type { Job, Moves } from './gcode/moves';
 
 export const RUIDA_ACK = 0xcc;
 export const RUIDA_NAK = 0xcf;

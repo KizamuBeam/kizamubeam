@@ -1,7 +1,7 @@
 // S6: gruppierte Tabs (Expand-Status, Persistenz, Opt-out) und Linealmenü.
 import './core-fixtures-env';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Editor } from '../src/editor';
 import { History } from '../src/history';
 import { newDoc } from '../src/model';
@@ -371,10 +371,11 @@ for (const [name, fail] of [
 }
 
 await test('snap-toggle action is registered with icon, state and master run', () => {
-  const ui = readFileSync('src/ui.ts', 'utf8');
+  const ui = ['src/ui.ts', ...readdirSync('src/ui').filter((f) => f.endsWith('.ts')).sort().map((f) => `src/ui/${f}`)].map((f) => readFileSync(f, 'utf8')).join('\n');
   assert.match(ui, /id: 'snap-toggle', cat: V, icon: 'snap'/);
   assert.match(ui, /run: \(\) => toggleSnapMaster\(ed\), on: \(\) => isSnapOn\(ed\)/);
-  assert.match(ui, /'grp:zoom', 'view3d', 'camera-overlays', 'snap-toggle'/);
+  // Since #495 the default main bar shows the snap options dropdown; snap-toggle stays available as an action
+  assert.match(ui, /'grp:zoom', 'view3d', 'camera-overlays', 'control:snap-options'/);
   // Der Renderer zeigt on als gedrückt/aria-pressed (gilt für alle Toggles mit on)
   const renderer = readFileSync('src/toolbars/renderer.ts', 'utf8');
   assert.ok(renderer.includes("button.classList.toggle('on', on)"));

@@ -1,7 +1,7 @@
 // Exercise the actual buildLayers function in isolation, without application startup.
 import { build } from 'esbuild';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
-const source = readFileSync('src/ui.ts', 'utf8');
+const source = readFileSync('src/ui/layers.ts', 'utf8');
 let panel = source.slice(source.indexOf('function buildLayers(ed: Editor)'), source.indexOf('/** Kurzfassung der weiteren Einstellungen'));
 if (process.argv.includes('--before-fix')) panel = panel.replace(
   /if \(!root\.contains\(focused\)[^\n]+render\(\);/,

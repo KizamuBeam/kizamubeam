@@ -1,6 +1,6 @@
 // FluidNC und die GRBL-Familie: Echtzeit-Overrides, Dateien auf SD-Karte/Flash, Konfiguration (config.yaml),
 // Ausgänge und Kühlmittel. Reine Logik ohne Oberfläche (Tests: npm run test:fluidnc); die Dialoge stehen in fluidncDialog.ts.
-import type { Device } from './gcode';
+import type { Device } from './gcode/device';
 import { t } from './i18n';
 
 // ---------- Echtzeit-Overrides (GRBL 1.1, grblHAL, FluidNC) ----------

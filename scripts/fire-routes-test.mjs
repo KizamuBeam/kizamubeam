@@ -1,11 +1,12 @@
 // Source-boundary audit, not a claim of a native authorization lock.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 let passed = 0;
 const check = (name, fn) => { fn(); console.log(`ok route ${++passed} ${name}`); };
-const laser = read('src/laser.ts');
+// laser.ts re-exports src/laser/*.ts: audit all of them together
+const laser = [read('src/laser.ts'), ...readdirSync(new URL('../src/laser/', import.meta.url)).filter((f) => f.endsWith('.ts')).sort().map((f) => read(`src/laser/${f}`))].join('\n');
 check('device selector stays disabled after disconnect until physical-off confirmation', () => {
   const expression = laser.match(/devSel\.disabled = ([^;]+);/)[1];
   for (const connected of [false, true]) for (const connecting of [false, true]) {
