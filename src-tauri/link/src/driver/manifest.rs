@@ -47,6 +47,99 @@ pub struct UsbSpec {
     /// Size of one read request, rounded up to the endpoint's packet size by the host
     #[serde(default = "default_usb_read")]
     pub read_bytes: usize,
+    /// Further bulk endpoints of the interface (hex addresses) that steps and program operations may name with
+    /// `ep` / `replyEp`, e.g. a board with a command pipe and a data pipe
+    #[serde(default)]
+    pub endpoints: Vec<String>,
+    /// Vendor control requests the host sends after claiming the interface (e.g. a CH341 switched to EPP mode).
+    /// Only vendor OUT requests to the device; the plugin can't send control requests itself.
+    #[serde(default)]
+    pub init: Vec<UsbControl>,
+    /// Clear a halt on every endpoint after claiming, so nothing is inherited from the program that had the device
+    #[serde(default)]
+    pub clear_halt: bool,
+    /// Announce every write on the main OUT endpoint: its length on an interrupt endpoint, then wait for the
+    /// device's go-ahead there (e.g. Newly boards). Also applies to the stop sequence.
+    #[serde(default)]
+    pub announce: Option<UsbAnnounce>,
+}
+
+/// Most extra endpoints and init requests
+pub const MAX_USB_EXTRA: usize = 8;
+
+/// One vendor OUT control request: `bmRequestType` 0x40 (vendor, device)
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsbControl {
+    /// bRequest (hex, one byte)
+    pub request: String,
+    #[serde(default)]
+    pub value: u16,
+    #[serde(default)]
+    pub index: u16,
+    /// Data stage (hex, at most 64 bytes)
+    #[serde(default)]
+    pub data: String,
+}
+
+impl UsbControl {
+    pub fn request_byte(&self) -> u8 {
+        parse_hex(&self.request).and_then(|b| b.first().copied()).unwrap_or(0)
+    }
+    pub fn data_bytes(&self) -> Vec<u8> {
+        parse_hex(&self.data).unwrap_or_default()
+    }
+}
+
+/// Length announcement on interrupt endpoints before each write
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UsbAnnounce {
+    /// Interrupt OUT endpoint the length goes to (hex)
+    pub out: String,
+    /// Interrupt IN endpoint the go-ahead comes from (hex)
+    #[serde(rename = "in")]
+    pub input: String,
+    /// Length as 1, 2 or 4 bytes, big-endian
+    #[serde(default = "default_announce_bytes")]
+    pub bytes: u8,
+    /// The go-ahead byte (hex); anything else asks again after 100 ms
+    pub ok: String,
+    /// Times the length is announced again before the write fails
+    #[serde(default = "default_announce_retries")]
+    pub retries: u32,
+}
+
+fn default_announce_bytes() -> u8 {
+    2
+}
+fn default_announce_retries() -> u32 {
+    10
+}
+
+impl UsbAnnounce {
+    pub fn out_endpoint(&self) -> u8 {
+        parse_hex(&self.out).and_then(|b| b.first().copied()).unwrap_or(0)
+    }
+    pub fn in_endpoint(&self) -> u8 {
+        parse_hex(&self.input).and_then(|b| b.first().copied()).unwrap_or(0x80)
+    }
+    pub fn ok_byte(&self) -> u8 {
+        parse_hex(&self.ok).and_then(|b| b.first().copied()).unwrap_or(0)
+    }
+    /// The announcement of a write of `len` bytes; None when it doesn't fit
+    pub fn length(&self, len: usize) -> Option<Vec<u8>> {
+        let n = self.bytes as usize;
+        if n < 8 && len >> (8 * n) != 0 {
+            return None;
+        }
+        Some((0..n).rev().map(|i| (len >> (8 * i)) as u8).collect())
+    }
+}
+
+/// One endpoint address in hex: OUT (01 … 0f) or IN (81 … 8f)
+fn endpoint_ok(s: &str) -> bool {
+    matches!(parse_hex(s).as_deref(), Some([b]) if b & 0x70 == 0 && b & 0x0f != 0)
 }
 
 fn default_usb_read() -> usize {
@@ -71,6 +164,11 @@ impl UsbSpec {
         parse_hex(&self.input).and_then(|b| b.first().copied()).unwrap_or(0x80)
     }
 
+    /// The extra endpoints as addresses (validated)
+    pub fn extra_endpoints(&self) -> Vec<u8> {
+        self.endpoints.iter().filter_map(|e| parse_hex(e).and_then(|b| b.first().copied())).collect()
+    }
+
     fn validate(&self) -> Result<(), String> {
         if self.ids.is_empty() || self.ids.len() > MAX_USB_IDS {
             return Err(format!("transport.usb.ids: 1 … {MAX_USB_IDS} entries"));
@@ -91,6 +189,46 @@ impl UsbSpec {
         }
         if !(1..=65536).contains(&self.read_bytes) {
             return Err("transport.usb.readBytes must be 1 … 65536".into());
+        }
+        if self.endpoints.len() > MAX_USB_EXTRA || !self.endpoints.iter().all(|e| endpoint_ok(e)) {
+            return Err(format!("transport.usb.endpoints: up to {MAX_USB_EXTRA} endpoint addresses in hex (01 … 0f, 81 … 8f)"));
+        }
+        let mut all = vec![self.out_endpoint(), self.in_endpoint()];
+        all.extend(self.extra_endpoints());
+        if let Some(a) = &self.announce {
+            match (parse_hex(&a.out).as_deref(), parse_hex(&a.input).as_deref()) {
+                (Some([o]), Some([i])) if o & 0x80 == 0 && o & 0x70 == 0 && o & 0x0f != 0 && i & 0x80 != 0 && i & 0x70 == 0 && i & 0x0f != 0 => {
+                    all.extend([*o, *i]);
+                }
+                _ => return Err("transport.usb.announce: out (01 … 0f) and in (81 … 8f) endpoint addresses expected".into()),
+            }
+            if !matches!(a.bytes, 1 | 2 | 4) {
+                return Err("transport.usb.announce.bytes must be 1, 2 or 4".into());
+            }
+            if !matches!(parse_hex(&a.ok).as_deref(), Some([_])) {
+                return Err("transport.usb.announce.ok: one byte in hex expected".into());
+            }
+            if a.retries > 50 {
+                return Err("transport.usb.announce.retries must be at most 50".into());
+            }
+        }
+        let mut seen = all.clone();
+        seen.sort_unstable();
+        seen.dedup();
+        if seen.len() != all.len() {
+            return Err("transport.usb: every endpoint may be named only once".into());
+        }
+        if self.init.len() > MAX_USB_EXTRA {
+            return Err(format!("transport.usb.init: at most {MAX_USB_EXTRA} requests"));
+        }
+        for c in &self.init {
+            if !matches!(parse_hex(&c.request).as_deref(), Some([_])) {
+                return Err("transport.usb.init.request: one byte in hex expected".into());
+            }
+            match parse_hex(&c.data) {
+                Some(d) if d.len() <= 64 => {}
+                _ => return Err("transport.usb.init.data: at most 64 bytes in hex".into()),
+            }
         }
         Ok(())
     }

@@ -99,7 +99,17 @@ export interface DriverUsb {
   out: string;
   in: string;
   readBytes?: number;
+  /** Further bulk endpoints steps and program operations may name with ep / replyEp */
+  endpoints?: string[];
+  /** Vendor OUT control requests the app sends after claiming the interface (e.g. CH341 EPP mode) */
+  init?: { request: string; value?: number; index?: number; data?: string }[];
+  /** Clear a halt on every endpoint after claiming */
+  clearHalt?: boolean;
+  /** Announce every write's length on interrupt endpoints and wait for the go-ahead (Newly boards) */
+  announce?: { out: string; in: string; bytes?: 1 | 2 | 4; ok: string; retries?: number };
 }
+/** Most extra endpoints and init requests (as in Rust) */
+export const MAX_USB_EXTRA = 8;
 export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload', 'frame'] as const;
 export type DriverCapability = (typeof DRIVER_CAPABILITIES)[number];
 
@@ -212,7 +222,7 @@ function driverSection(v: unknown): DriverSection {
 /** Same rules as UsbSpec::validate in Rust */
 function driverUsb(u: unknown, bad: (key: string) => never): DriverUsb {
   if (!isObj(u)) return bad('transport.usb');
-  for (const k of Object.keys(u)) if (!['ids', 'interface', 'out', 'in', 'readBytes'].includes(k)) bad(`transport.usb.${k}`);
+  for (const k of Object.keys(u)) if (!['ids', 'interface', 'out', 'in', 'readBytes', 'endpoints', 'init', 'clearHalt', 'announce'].includes(k)) bad(`transport.usb.${k}`);
   const hex4 = (x: unknown) => typeof x === 'string' && /^[0-9a-fA-F]{4}$/.test(x);
   if (!Array.isArray(u.ids) || !u.ids.length || u.ids.length > MAX_USB_IDS ||
       !u.ids.every((i) => isObj(i) && hex4(i.vid) && hex4(i.pid) && Object.keys(i).every((k) => k === 'vid' || k === 'pid'))) bad('transport.usb.ids');
@@ -222,12 +232,44 @@ function driverUsb(u: unknown, bad: (key: string) => never): DriverUsb {
   if (o < 0 || o & 0x80 || !(o & 0x0f)) bad('transport.usb.out');
   if (i < 0 || !(i & 0x80) || i & 0x70 || !(i & 0x0f)) bad('transport.usb.in');
   if (u.readBytes !== undefined && !(isNum(u.readBytes) && Number.isInteger(u.readBytes) && u.readBytes >= 1 && u.readBytes <= 65536)) bad('transport.usb.readBytes');
+  const anyEp = (x: number) => x >= 0 && !(x & 0x70) && !!(x & 0x0f);
+  const all = [o, i];
+  if (u.endpoints !== undefined) {
+    if (!Array.isArray(u.endpoints) || u.endpoints.length > MAX_USB_EXTRA || !u.endpoints.every((e) => anyEp(ep(e)))) bad('transport.usb.endpoints');
+    all.push(...(u.endpoints as string[]).map(ep));
+  }
+  const byte = (x: unknown) => typeof x === 'string' && /^[0-9a-fA-F]{2}$/.test(x);
+  const u16 = (x: unknown) => x === undefined || (isNum(x) && Number.isInteger(x) && x >= 0 && x <= 0xffff);
+  if (u.init !== undefined) {
+    if (!Array.isArray(u.init) || u.init.length > MAX_USB_EXTRA) bad('transport.usb.init');
+    for (const c of u.init as unknown[]) {
+      if (!isObj(c) || !byte(c.request) || !u16(c.value) || !u16(c.index) || Object.keys(c).some((k) => !['request', 'value', 'index', 'data'].includes(k))) bad('transport.usb.init');
+      if (c.data !== undefined && !(typeof c.data === 'string' && /^([0-9a-fA-F]{2}){0,64}$/.test(c.data))) bad('transport.usb.init.data');
+    }
+  }
+  if (u.clearHalt !== undefined && typeof u.clearHalt !== 'boolean') bad('transport.usb.clearHalt');
+  const a = u.announce;
+  if (a !== undefined) {
+    if (!isObj(a) || Object.keys(a).some((k) => !['out', 'in', 'bytes', 'ok', 'retries'].includes(k))) bad('transport.usb.announce');
+    const ao = ep(a.out), ai = ep(a.in);
+    if (ao < 0 || ao & 0x80 || !anyEp(ao) || ai < 0 || !(ai & 0x80) || !anyEp(ai)) bad('transport.usb.announce');
+    if (a.bytes !== undefined && ![1, 2, 4].includes(a.bytes as number)) bad('transport.usb.announce.bytes');
+    if (!byte(a.ok)) bad('transport.usb.announce.ok');
+    if (a.retries !== undefined && !(isNum(a.retries) && Number.isInteger(a.retries) && a.retries >= 0 && a.retries <= 50)) bad('transport.usb.announce.retries');
+    all.push(ao, ai);
+  }
+  if (new Set(all).size !== all.length) bad('transport.usb.endpoints');
+  const low = (x: unknown) => (x as string).toLowerCase();
   return {
     ids: (u.ids as { vid: string; pid: string }[]).map((x) => ({ vid: x.vid.toLowerCase(), pid: x.pid.toLowerCase() })),
     ...(u.interface !== undefined ? { interface: u.interface as number } : {}),
     out: (u.out as string).toLowerCase(),
     in: (u.in as string).toLowerCase(),
     ...(u.readBytes !== undefined ? { readBytes: u.readBytes as number } : {}),
+    ...(u.endpoints !== undefined ? { endpoints: (u.endpoints as string[]).map(low) } : {}),
+    ...(u.init !== undefined ? { init: (u.init as Record<string, unknown>[]).map((c) => ({ ...c, request: low(c.request), ...(c.data !== undefined ? { data: low(c.data) } : {}) }) as NonNullable<DriverUsb['init']>[number]) } : {}),
+    ...(u.clearHalt !== undefined ? { clearHalt: u.clearHalt as boolean } : {}),
+    ...(isObj(a) ? { announce: { ...a, out: low(a.out), in: low(a.in), ok: low(a.ok) } as NonNullable<DriverUsb['announce']> } : {}),
   };
 }
 

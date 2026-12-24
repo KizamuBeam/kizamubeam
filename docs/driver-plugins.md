@@ -160,15 +160,24 @@ the operations in order, without calling the driver again:
 | `{ expect: "hex", ms, reject?: ["hex", …], error?: "text" }` | read until the bytes arrive; fail on a `reject` sequence or after `ms` |
 | `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, not?, live?, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value` (`not`: until it differs); fail after `ms` |
 | `{ poll: { … }, state: "Idle", not?, live?, everyMs?, ms, error? }` | the same, until the driver's `decode` of the reply (as a `status` reply) reports this state; safer than a byte position when replies can arrive in pieces |
+| `{ packet: "hex", poll: { … }, at, ready: [n, …], resend?: [n, …], fail?: [n, …], retries?: 3, everyMs?: 5, ms, error? }` | a packet the controller confirms through its status (a K40's CH341 board): ask until `reply[at]` is a `ready` or `resend` code, write the packet, ask again; a `resend` code (bad checksum) writes it again up to `retries` times, a `fail` code ends the job. A `resend` code before the write is a late refusal of the previous packet, which is written again first |
 | `{ delayMs: n }` | wait (at most 60 s) |
+
+Over USB, `send`, `read`, `expect`, `packet` and a poll's request may name another endpoint with `ep: "06"` (listed
+in `transport.usb.endpoints`), a poll's reply with `replyEp: "88"`. Steps of live commands take `ep`, `replyEp` and
+`delayMs` (a pause after the step, at most 2 s; e.g. a chip that needs time per command).
 
 A `live` poll is for waiting on one part of a job before the next is uploaded (a controller that runs one file at a
 time): each reply is also decoded as a `status` reply and shown, pause and resume reach the driver while it waits,
 `Alarm` ends the job, and `ms` may be up to 86400000 (24 h). Other waits are at most 600000 ms, a program at most 1000000 operations and 64 MiB written. Stop and Close are checked
 before every operation and every 50 ms inside a wait; pause and other commands wait until the program is through
 (they would land in the middle of the upload). A failed `expect` or `poll` ends the job like a driver error: stop
-sequence, `jobEnd`, the `error` text (or a default) in the app. Progress follows the `send` operations. Saving a job
-as a file (`transport: "file"`) still wants `data`.
+sequence, `jobEnd`, the `error` text (or a default) in the app. Progress follows the `send` and `packet` operations.
+Saving a job as a file (`transport: "file"`) still wants `data`.
+
+A controller that reports no status (no capability `status`) can't say when a job is done. The answer of
+`encodeJob` may carry `estimatedMs`, how long the job runs after it was written; the host waits that long (paused
+time doesn't count, at most 24 h). Without it the job counts as done once written.
 
 ## Manifest: `driver` section
 
@@ -198,6 +207,20 @@ A driver plugin has no `params`, host functions or `network`.
   the driver supports. Rust: `driver/usb.rs` with [nusb](https://github.com/kevinmehall/nusb) (pure Rust, no
   libusb), behind the crate feature `usb` (on by default, off in KizamuBeam Mobile). The window lists devices with
   the command `usb_devices`. Windows needs the WinUSB driver on the device (Zadig), Linux a udev rule; see the manual.
+  Optional:
+  - `endpoints: ["06", "84"]`: further bulk endpoints (up to 8) that steps and program operations may name with
+    `ep` / `replyEp`, for boards with a command pipe and a data pipe (BSL/SeaCAD galvo).
+  - `init: [{ "request": "b1", "value": 258, "index": 0, "data": "" }]`: vendor OUT control requests
+    (`bmRequestType` 0x40, up to 8, data at most 64 bytes) the host sends after claiming the interface, on every
+    connect, e.g. a CH341 switched to EPP mode (K40 M2/M3 Nano, Moshiboard). The plugin can't send control
+    requests itself.
+  - `clearHalt: true`: clear a halt on every endpoint after claiming, so nothing is inherited from the program that
+    had the device before.
+  - `announce: { "out": "01", "in": "81", "bytes": 2, "ok": "01", "retries": 10 }`: before every write on `out`
+    (commands, chunks, packets and the stop sequence) the host writes its length (`bytes` 1, 2 or 4, big-endian) on
+    the interrupt endpoint `announce.out` and reads one byte from `announce.in`; `ok` lets the write go, anything
+    else announces again after 100 ms, up to `retries` times (Newly boards).
+  Every endpoint may be named only once.
 - `transport.localPort`: UDP port to receive replies on, for controllers that answer a fixed port rather than the
   sender (Ruida: 40200). When another program holds it, the host takes any port.
 - `framing.ack`: when set, every chunk must be answered with this byte; `nak` sends the chunk again (up to
@@ -263,6 +286,9 @@ It connects over UDP, reads status, moves, frames corner by corner and runs a sm
 5. Transport `usb` (bulk endpoints, desktop only) for controllers without a serial port, e.g. BJJCZ galvo boards.
 6. Job programs (`expect`, `poll`, `read`, `delayMs`), capability `frame`, `jobEnd`, up to 8192 steps at connect: what
    the LaserPecker 2 and BJJCZ galvo drivers in kizamubeam-plugins need.
+7. USB `endpoints`, `init`, `clearHalt` and `announce`, `ep`/`replyEp`/`delayMs` in steps and programs, the
+   `packet` operation and `estimatedMs`: what the K40 M2/M3 Nano, Moshiboard, NewlyDraw and BSL/SeaCAD drivers in
+   kizamubeam-plugins need (ported from EtchRay).
 
 Drivers for further controllers come from their authors as plugins, not as stages of #616 (for example TopWisdom,
 see #642).

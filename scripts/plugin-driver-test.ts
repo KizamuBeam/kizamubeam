@@ -101,6 +101,18 @@ await test('manifest: USB transport needs devices and bulk endpoints, like in Ru
   bad({ kinds: ['usb'], usb: { ...usb, interface: 32 } });
   bad({ kinds: ['usb'], usb: { ...usb, readBytes: 0 } });
   bad({ kinds: ['usb'], usb: { ...usb, alt: 1 } });
+  // Extra endpoints, init requests, clear halt and the length announcement (CH341, BSL, Newly boards)
+  const extra = { ...usb, endpoints: ['06', '84'], clearHalt: true, init: [{ request: 'B1', value: 0x0102 }], announce: { out: '01', in: '81', ok: '01' } };
+  const e = parse(plugin(DRIVER, { driver: section({ transport: { kinds: ['usb'], usb: extra } }) }));
+  assert.deepEqual(e.driver?.transport.usb, { ...extra, init: [{ request: 'b1', value: 0x0102 }] });
+  bad({ kinds: ['usb'], usb: { ...usb, endpoints: ['00'] } });
+  bad({ kinds: ['usb'], usb: { ...usb, endpoints: ['02'] } });
+  bad({ kinds: ['usb'], usb: { ...usb, endpoints: Array.from({ length: 9 }, (_, i) => `0${i + 1}`) } });
+  bad({ kinds: ['usb'], usb: { ...usb, init: [{ request: 'b1b2' }] } });
+  bad({ kinds: ['usb'], usb: { ...usb, init: [{ request: 'b1', type: 0x40 }] } });
+  bad({ kinds: ['usb'], usb: { ...usb, announce: { out: '81', in: '01', ok: '01' } } });
+  bad({ kinds: ['usb'], usb: { ...usb, announce: { out: '01', in: '81', ok: '01', bytes: 3 } } });
+  bad({ kinds: ['usb'], usb: { ...usb, announce: { out: '02', in: '81', ok: '01' } } });
 });
 
 await test('plugin:check runs the declared commands and a sample job', async () => {
@@ -126,7 +138,9 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     if (job.device.transport === 'file') return { data: body };
     return { program: [{ send: '0501' }, { expect: '050101', ms: 3000, reject: ['050100'] },
       { poll: { send: '07', replyBytes: 8 }, at: 6, mask: 32, value: 32, everyMs: 5, ms: 60000 }, { send: body }, { delayMs: 100 },
-      { poll: { send: 'a1', replyBytes: 4 }, state: 'Idle', live: true, ms: 86400000 }] };
+      { poll: { send: 'a1', replyBytes: 4 }, state: 'Idle', live: true, ms: 86400000 },
+      { packet: 'a6' + body, ep: '02', poll: { send: 'a0', replyBytes: 6, replyEp: '82' }, at: 1, ready: [206, 236], resend: [207], fail: [239], ms: 30000 },
+      { send: '0102', ep: '06' }, { read: 12, ep: '88' }] };
   },
 };`;
   const caps = { capabilities: ['status', 'job', 'frame'] };
@@ -141,6 +155,10 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     [swap("state: 'Idle',", "state: 'Idle', at: 0, value: 0,"), /encodeJob: program\[5\]/],
     [swap("live: true, ms: 86400000", "ms: 86400000"), /encodeJob: program\[5\]/],
     [swap("{ expect: '050101', ms: 3000, reject: ['050100'] }", "{ expect: '050101' }"), /encodeJob: program\[1\]/],
+    [swap("resend: [207]", "resend: [206]"), /encodeJob: program\[6\]/],
+    [swap("at: 1, ready", "at: 6, ready"), /encodeJob: program\[6\]/],
+    [swap("{ send: '0102', ep: '06' }", "{ send: '0102', ep: '86' }"), /encodeJob: program\[7\]/],
+    [swap("{ read: 12, ep: '88' }", "{ read: 12, ep: '08' }"), /encodeJob: program\[8\]/],
     [swap("if (job.device.transport === 'file') return { data: body };", ''), /file: encodeJob: a file needs/],
     [swap('length: 300', 'length: 9000'), /connect: steps: 1 … 8192/],
     [swap("c.ok ? { send: 'aa' } : null", "{ program: [{ send: 'aa' }] }"), /jobEnd: program is only allowed/],

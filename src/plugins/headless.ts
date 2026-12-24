@@ -422,7 +422,14 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       return { ok: false as const, err: (e as Error).message };
     }
   };
-  /** A live command's answer: null, { send } or { steps: [{ send, replyBytes?, replyMs? }] } */
+  /** An endpoint address on USB (ep: OUT 01 … 0f, replyEp: IN 81 … 8f), or none */
+  const epOk = (v: unknown, input: boolean) => {
+    if (v === undefined || v === null) return true;
+    if (typeof v !== 'string' || !/^[0-9a-f]{2}$/.test(v)) return false;
+    const b = parseInt(v, 16);
+    return !!(b & 0x80) === input && !(b & 0x70) && !!(b & 0x0f);
+  };
+  /** A live command's answer: null, { send } or { steps: [{ send, replyBytes?, replyMs?, ep?, replyEp?, delayMs? }] } */
   const commandShape = (out: unknown, name: string): string | null => {
     if (out === null) return name === 'connect' ? null : 'null, but the capability is declared';
     if (typeof out !== 'object') return 'expected an object or null';
@@ -435,7 +442,11 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
         if (k === 'stop' ? !isHex(v, 1) || (v as string).length > 512 : k === 'ack' || k === 'nak' ? v !== null && !(isHex(v, 1) && (v as string).length === 2) : true) return `session.${k}: invalid`;
       }
     }
-    const step = (x: unknown) => !!x && typeof x === 'object' && isHex((x as Record<string, unknown>).send ?? '') && ['replyBytes', 'replyMs'].every((k) => (x as Record<string, unknown>)[k] === undefined || (Number.isInteger((x as Record<string, unknown>)[k]) && ((x as Record<string, unknown>)[k] as number) >= 0));
+    const step = (x: unknown) => {
+      if (!x || typeof x !== 'object') return false;
+      const r = x as Record<string, unknown>;
+      return isHex(r.send ?? '') && ['replyBytes', 'replyMs', 'delayMs'].every((k) => r[k] === undefined || (Number.isInteger(r[k]) && (r[k] as number) >= 0)) && epOk(r.ep, false) && epOk(r.replyEp, true);
+    };
     if (o.program !== undefined) return name === 'frame' ? programShape(o.program) : 'program is only allowed in the answer to frame (and in encodeJob)';
     const max = name === 'connect' || name === 'jobEnd' ? 8192 : 16;
     if (o.steps !== undefined) return Array.isArray(o.steps) && o.steps.length >= 1 && o.steps.length <= max && o.steps.every(step) ? null : `steps: 1 … ${max} entries of { send: "hex", replyBytes?, replyMs? }`;
@@ -448,16 +459,25 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
     const opt = (v: unknown, max: number) => v === undefined || v === null || int(v, max);
     const keys = (o: Record<string, unknown>, allowed: string[]) => Object.keys(o).every((k) => allowed.includes(k));
     const W = 600_000;
+    /** The status request of a poll or packet */
+    const request = (p: Record<string, unknown>) => !!p && typeof p === 'object' && keys(p, ['send', 'replyBytes', 'replyMs', 'ep', 'replyEp']) && isHex(p.send, 1) && int(p.replyBytes, 65536) && (p.replyBytes as number) > 0 && opt(p.replyMs, W) && epOk(p.ep, false) && epOk(p.replyEp, true);
     let bytes = 0;
     for (let i = 0; i < list.length; i++) {
       const o = list[i] as Record<string, unknown>;
       let ok = false;
       if (!o || typeof o !== 'object') ok = false;
       else if (o.send !== undefined) {
-        ok = keys(o, ['send']) && isHex(o.send, 1);
+        ok = keys(o, ['send', 'ep']) && isHex(o.send, 1) && epOk(o.ep, false);
         if (ok) bytes += (o.send as string).length / 2;
-      } else if (o.read !== undefined) ok = keys(o, ['read', 'ms']) && int(o.read, 65536) && opt(o.ms, W);
-      else if (o.expect !== undefined) ok = keys(o, ['expect', 'reject', 'ms', 'error']) && isHex(o.expect, 1) && int(o.ms, W) && (o.reject === undefined || (Array.isArray(o.reject) && o.reject.length <= 16 && o.reject.every((r) => isHex(r, 1)))) && (o.error === undefined || typeof o.error === 'string');
+      } else if (o.read !== undefined) ok = keys(o, ['read', 'ms', 'ep']) && int(o.read, 65536) && opt(o.ms, W) && epOk(o.ep, true);
+      else if (o.packet !== undefined) {
+        const p = o.poll as Record<string, unknown>;
+        const codes = (v: unknown, need: boolean) => (v === undefined && !need) || (Array.isArray(v) && v.length <= 16 && (!need || v.length > 0) && v.every((c) => int(c, 255)));
+        const all = [o.ready, o.resend, o.fail].flatMap((v) => (Array.isArray(v) ? v : []));
+        ok = keys(o, ['packet', 'ep', 'poll', 'at', 'ready', 'resend', 'fail', 'retries', 'everyMs', 'ms', 'error']) && isHex(o.packet, 1) && epOk(o.ep, false) && request(p) && int(o.at, 65536) && (o.at as number) < (p.replyBytes as number)
+          && codes(o.ready, true) && codes(o.resend, false) && codes(o.fail, false) && new Set(all).size === all.length && opt(o.retries, 10) && opt(o.everyMs, W) && int(o.ms, W) && (o.error === undefined || typeof o.error === 'string');
+        if (ok) bytes += (o.packet as string).length / 2;
+      } else if (o.expect !== undefined) ok = keys(o, ['expect', 'reject', 'ms', 'error', 'ep']) && epOk(o.ep, true) && isHex(o.expect, 1) && int(o.ms, W) && (o.reject === undefined || (Array.isArray(o.reject) && o.reject.length <= 16 && o.reject.every((r) => isHex(r, 1)))) && (o.error === undefined || typeof o.error === 'string');
       else if (o.poll !== undefined) {
         const p = o.poll as Record<string, unknown>;
         const flag = (v: unknown) => v === undefined || v === null || typeof v === 'boolean';
@@ -465,9 +485,9 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
         const until = byState
           ? ['Idle', 'Run', 'Hold', 'Alarm', 'Home'].includes(o.state as string) && o.at === undefined && o.mask === undefined && o.value === undefined
           : int(o.at, 65536) && !!p && (o.at as number) < (p.replyBytes as number) && opt(o.mask, 255) && int(o.value, 255);
-        ok = keys(o, ['poll', 'at', 'mask', 'value', 'state', 'not', 'live', 'everyMs', 'ms', 'error']) && !!p && typeof p === 'object' && keys(p, ['send', 'replyBytes', 'replyMs']) && isHex(p.send, 1) && int(p.replyBytes, 65536) && (p.replyBytes as number) > 0 && opt(p.replyMs, W) && until && flag(o.not) && flag(o.live) && opt(o.everyMs, W) && int(o.ms, o.live === true ? 86_400_000 : W) && (o.error === undefined || typeof o.error === 'string');
+        ok = keys(o, ['poll', 'at', 'mask', 'value', 'state', 'not', 'live', 'everyMs', 'ms', 'error']) && request(p) && until && flag(o.not) && flag(o.live) && opt(o.everyMs, W) && int(o.ms, o.live === true ? 86_400_000 : W) && (o.error === undefined || typeof o.error === 'string');
       } else if (o.delayMs !== undefined) ok = keys(o, ['delayMs']) && int(o.delayMs, W);
-      if (!ok) return `program[${i}]: expected one of { send }, { read, ms? }, { expect, ms, reject?, error? }, { poll: { send, replyBytes, replyMs? }, at, mask?, value | state, not?, live?, everyMs?, ms, error? }, { delayMs }`;
+      if (!ok) return `program[${i}]: expected one of { send, ep? }, { read, ms?, ep? }, { expect, ms, reject?, error?, ep? }, { poll: { send, replyBytes, replyMs?, ep?, replyEp? }, at, mask?, value | state, not?, live?, everyMs?, ms, error? }, { packet, ep?, poll, at, ready, resend?, fail?, retries?, everyMs?, ms, error? }, { delayMs }`;
     }
     if (!bytes) return 'program: writes nothing';
     return bytes > 64 * 1024 * 1024 ? 'program: more than 64 MiB' : null;

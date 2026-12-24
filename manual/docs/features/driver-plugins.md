@@ -53,7 +53,7 @@ What a driver can do depends on the controller and on the driver. KizamuBeam onl
 
 - **Connect** and **status** with position (the head on the workspace), **jog**, **move to a position**, **home**, **pause** and **resume**.
 - **Frame** and **Contour Frame**, run corner by corner with the laser off. Some drivers let the controller trace the frame itself, for example with a galvo's red pointer or a LaserPecker's preview.
-- **Start** a job. KizamuBeam checks the job against the work area first, then hands it to the driver and watches the status until the controller is done.
+- **Start** a job. KizamuBeam checks the job against the work area first, then hands it to the driver and watches the status until the controller is done. A few controllers report no status at all (for example NewlyDraw boards): then the job counts as done after the time the driver estimates for it. **Stop** works all the same.
 - **Save job as a file**: if the driver can encode jobs, the **Save** button in the Laser window shows the controller's file type instead of “G-Code”, and writes a file you can copy to the controller's USB stick or load in its own software.
 
 Not available with drivers:
