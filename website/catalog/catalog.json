@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-23T12:04:11.310Z",
+ "generated": "2026-12-24T03:44:35.001Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -69,7 +69,7 @@
    "codeSize": 12582,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/core-fills",
    "file": "org.kizamubeam.core-fills.kzp",
-   "sha256": "340ea5a2f6eed11f2b6ac621a4f6d7fe7905c2824e8d782b16e4cbe3964e432c",
+   "sha256": "9ffd650fbe63b58415b206c1412aa680bc22b64e8de2e83ee9a6c83fac6801b5",
    "size": 31478
   },
   {
@@ -124,7 +124,7 @@
    "codeSize": 5711,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/game-board",
    "file": "org.kizamubeam.game-board.kzp",
-   "sha256": "179de32bc53e00d335f60a6dc10664534d2773f9d9ef5e24a33c3ac784bf465b",
+   "sha256": "c26a0c7ddb8da3bfe6584f053f40755ed309a6ae12631e40df2455c379972331",
    "size": 14561
   },
   {
@@ -278,7 +278,7 @@
    "codeSize": 7508,
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruler",
    "file": "org.kizamubeam.ruler.kzp",
-   "sha256": "ad310842bf95a6e9e7878442932da377764e4928cac10e6977f0d6a8e3f60b9f",
+   "sha256": "249e313edd331ccd1aabfb0742fdfcd22d03926734306241fd1fb255b56d1b21",
    "size": 21359
   },
   {
