@@ -127,6 +127,8 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
   const driverEls: HTMLElement[] = [];
   /** Shows the USB choice when the driver speaks USB; set on the connection tab */
   let syncUsb = () => {};
+  /** Choose a driver plugin as if picked in the list (network search) */
+  let pickDriver = (_id: string, _port?: number) => {};
   const syncDriver = (() => {
     const drvHead = head(t('Treiber-Plugin'));
     const drivers = pluginDrivers();
@@ -147,6 +149,13 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
       ...drivers.map((x) => h('option', { value: x.id, selected: x.id === d.driver }, `${x.name} (${x.pack.name})`)),
     ) as HTMLSelectElement;
     if (d.driver && !drivers.some((x) => x.id === d.driver)) drvSel.append(h('option', { value: d.driver, selected: true }, t('{id} (nicht installiert)', { id: d.driver })));
+    pickDriver = (id, port) => {
+      // A driver installed from the search after this dialog opened isn't in the list yet
+      const x = getPluginDriver(id);
+      if (![...drvSel.options].some((o) => o.value === id)) drvSel.append(h('option', { value: id }, x ? `${x.name} (${x.pack.name})` : id));
+      if (drvSel.value !== id) ((drvSel.value = id), drvSel.dispatchEvent(new Event('change')));
+      if (port) portIn2.value = String((d.tcpPort = port));
+    };
     const baudLab2 = h('label', {}, t('Baudrate'));
     const baudIn = numInput('', (v) => v >= 300 && v <= 4_000_000 && (d.baud = Math.round(v)));
     baudIn.value = String(d.baud);
@@ -426,6 +435,7 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
       onPick: (c) => {
         const p = candidatePatch(c);
         if (p.fw !== d.fw) ((fwSel.value = p.fw), fwSel.dispatchEvent(new Event('change')));
+        if (p.driver) pickDriver(p.driver, p.tcpPort);
         d.host = hostIn.value = p.host!;
         d.conn = connSel.value = 'tcp';
         if (p.tcpPort && portEls.tcp) d.tcpPort = Number((portEls.tcp.value = String(p.tcpPort)));
@@ -653,7 +663,6 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     syncDriver();
     connTcpOpt.textContent = isRuida ? t('Netzwerk (UDP)') : isPlugin ? t('Netzwerk') : t('WLAN (Telnet)');
     connWsOpt.hidden = isRuida || isPlugin;
-    fluidDiscoverBtn.hidden = isPlugin;
     if ((isRuida || isPlugin) && d.conn === 'ws') {
       d.conn = 'tcp';
       connSel.value = 'tcp';

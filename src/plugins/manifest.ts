@@ -126,6 +126,56 @@ export interface DriverSection {
   experimental?: boolean;
   /** Device settings shown in the device dialog (number, length, int, enum, bool); labels are text keys */
   settings?: ParamSpec[];
+  /** How the network search recognises the controller (run by the app, never by plugin code) */
+  discover?: DriverDiscover;
+}
+
+/**
+ * Network discovery probe of a driver: the app sends `send` to every address on `port` and counts a controller as
+ * found when a reply starts with one of `expect` (hex) or contains one of `expectText`. Ports are resolved from the
+ * transport section when parsed. Same rules as Discover::validate in Rust.
+ */
+export interface DriverDiscover {
+  transport: 'tcp' | 'udp';
+  port: number;
+  localPort?: number;
+  send: string;
+  expect?: string[];
+  expectText?: string[];
+  waitMs?: number;
+}
+
+/** Checks a driver's `discover` section; transport = the driver's transport section (kinds and default ports) */
+export function parseDriverDiscover(v: unknown, transport?: { kinds: readonly string[]; port?: number; localPort?: number }): DriverDiscover {
+  const bad = (key: string): never => {
+    throw new ManifestError(t('ungültige Angabe „{key}“', { key: `driver.discover${key ? `.${key}` : ''}` }));
+  };
+  if (!isObj(v)) return bad('');
+  for (const k of Object.keys(v)) if (!['transport', 'port', 'localPort', 'send', 'expect', 'expectText', 'waitMs'].includes(k)) bad(k);
+  if (v.transport !== 'tcp' && v.transport !== 'udp') bad('transport');
+  const tr = v.transport as 'tcp' | 'udp';
+  if (transport && !transport.kinds.includes(tr)) bad('transport');
+  const portOk = (x: unknown) => isNum(x) && Number.isInteger(x) && x >= 1 && x <= 65535;
+  if (v.port !== undefined && !portOk(v.port)) bad('port');
+  const port = (v.port ?? transport?.port) as number | undefined;
+  if (!port) bad('port');
+  if (v.localPort !== undefined && (!portOk(v.localPort) || tr !== 'udp')) bad('localPort');
+  const localPort = tr === 'udp' ? ((v.localPort ?? transport?.localPort) as number | undefined) : undefined;
+  const send = v.send === undefined ? '' : typeof v.send === 'string' ? v.send.replace(/\s+/g, '').toLowerCase() : bad('send');
+  if ((send && !HEX_BYTES.test(send)) || send.length > 128 || (!send && tr === 'udp')) bad('send');
+  const list = (x: unknown, key: string, ok: (s: string) => boolean): string[] | undefined => {
+    if (x === undefined) return undefined;
+    if (!Array.isArray(x) || x.length > 8 || !x.every((e) => typeof e === 'string' && ok(e))) bad(key);
+    return (x as string[]).length ? (x as string[]) : undefined;
+  };
+  const expect = list(v.expect, 'expect', (e) => HEX_BYTES.test(e.replace(/\s+/g, '')) && e.replace(/\s+/g, '').length <= 64)?.map((e) => e.replace(/\s+/g, '').toLowerCase());
+  const expectText = list(v.expectText, 'expectText', (e) => /^[\x20-\x7e]{1,64}$/.test(e));
+  if (!expect && !expectText) bad('expect');
+  if (v.waitMs !== undefined && (!isNum(v.waitMs) || !Number.isInteger(v.waitMs) || v.waitMs < 50 || v.waitMs > 2000)) bad('waitMs');
+  return {
+    transport: tr, port: port as number, ...(localPort ? { localPort } : {}), send,
+    ...(expect ? { expect } : {}), ...(expectText ? { expectText } : {}), ...(v.waitMs !== undefined ? { waitMs: v.waitMs as number } : {}),
+  };
 }
 
 /**
@@ -157,7 +207,7 @@ function driverSection(v: unknown): DriverSection {
     throw new ManifestError(t('ungültige Angabe „{key}“', { key: `driver.${key}` }));
   };
   if (!isObj(v)) return bad('');
-  const known = ['api', 'transport', 'framing', 'pollMs', 'startGraceMs', 'stopSequence', 'capabilities', 'file', 'settings', 'experimental'];
+  const known = ['api', 'transport', 'framing', 'pollMs', 'startGraceMs', 'stopSequence', 'capabilities', 'file', 'settings', 'experimental', 'discover'];
   for (const k of Object.keys(v)) if (!known.includes(k)) bad(k);
   if (!isNum(v.api) || !Number.isInteger(v.api) || v.api < 1) bad('api');
   if ((v.api as number) > DRIVER_API) throw new ManifestError(t('braucht eine neuere Version von KizamuBeam'));
@@ -216,6 +266,7 @@ function driverSection(v: unknown): DriverSection {
     if (new Set(list.map((p) => p.key)).size !== list.length) bad('settings');
     out.settings = list;
   }
+  if (v.discover !== undefined) out.discover = parseDriverDiscover(v.discover, out.transport);
   return out;
 }
 

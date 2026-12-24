@@ -20,6 +20,8 @@ Der Treiber übersetzt nur: Er macht aus den Befehlen und Jobs von KizamuBeam di
 6. Hat der Treiber eigene Einstellungen (zum Beispiel die Ecke, in der der Maschinen-Nullpunkt liegt), erscheinen sie unter dem Port. Sie werden mit diesem Gerät gespeichert.
 7. Prüfe die Arbeitsfläche und verbinde dann im Fenster Laser.
 
+Für eine Steuerung im Netzwerk geht es kürzer, wenn ihr Treiber eine Erkennungsabfrage mitbringt: **Laser im Netzwerk suchen** (siehe [Laser verbinden](../getting-started/connect-laser.md)) fragt auch mit installierten Treibern und mit Treibern aus dem Katalog und legt das Gerät mit Treiber, Adresse und Port an. Ein noch nicht installierter Treiber wird vorher nach der üblichen Rückfrage installiert.
+
 Der Hinweis unten im Treiber-Abschnitt sagt, woher der Treiber stammt und ob der Laser feuern darf.
 
 Meldet das Gerät, dass der Treiber nicht installiert oder ausgeschaltet ist, installiere seine Erweiterung unter **Datei → Erweiterungen …** wieder oder schalte sie ein. Das Gerät behält seine Einstellungen so lange.

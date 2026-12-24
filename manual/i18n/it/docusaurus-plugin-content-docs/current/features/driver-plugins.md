@@ -20,6 +20,8 @@ Il driver si limita a tradurre: trasforma i comandi e i lavori di KizamuBeam nei
 6. Se il driver ha impostazioni proprie (per esempio l'angolo in cui si trova l'origine della macchina), compaiono sotto la porta. Vengono salvate con questo dispositivo.
 7. Controlla l'area di lavoro, poi connettiti nella finestra Laser.
 
+Per un controller in rete si fa prima se il suo driver include una richiesta di riconoscimento: **Cerca laser in rete** (vedi [Collegare un laser](../getting-started/connect-laser.md)) chiede anche con i driver installati e con quelli del catalogo e crea il dispositivo con driver, indirizzo e porta già compilati. Un driver non ancora installato viene prima installato, dopo la solita conferma.
+
 La nota in fondo alla sezione del driver dice da dove viene il driver e se il laser può accendersi.
 
 Se il dispositivo segnala che il driver non è installato o è disattivato, reinstalla o riattiva la sua estensione in **File → Estensioni …**. Nel frattempo il dispositivo conserva le sue impostazioni.

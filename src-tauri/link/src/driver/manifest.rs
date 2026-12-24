@@ -344,6 +344,92 @@ pub struct DriverManifest {
     /// comes from the signed catalog (the host only gets `laser_enabled`)
     #[serde(default)]
     pub experimental: bool,
+    /// How the network search ("Find lasers on the network") recognises this controller: a harmless query and the
+    /// reply that identifies it. Run by the host, never by plugin code.
+    #[serde(default)]
+    pub discover: Option<Discover>,
+}
+
+/// Most query bytes, expected replies and reply length of a discovery probe
+pub const MAX_DISCOVER_SEND: usize = 64;
+pub const MAX_DISCOVER_EXPECT: usize = 8;
+pub const MAX_DISCOVER_MATCH: usize = 32;
+
+/// Network discovery probe of a driver: send `send` to `port` (TCP or UDP) and count the controller as found when
+/// a reply starts with one of `expect` (hex) or contains one of `expect_text` (ASCII, any case).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Discover {
+    pub transport: TransportKind,
+    /// Controller port; defaults to `transport.port`
+    #[serde(default)]
+    pub port: Option<u16>,
+    /// UDP: local port the controller answers on (defaults to `transport.localPort`)
+    #[serde(default)]
+    pub local_port: Option<u16>,
+    /// Query in hex (UDP: 1 … 64 bytes; TCP: 0 … 64, empty = only listen for a greeting)
+    #[serde(default)]
+    pub send: String,
+    #[serde(default)]
+    pub expect: Vec<String>,
+    #[serde(default)]
+    pub expect_text: Vec<String>,
+    /// How long to wait for the reply, 50 … 2000 ms (default 400)
+    #[serde(default)]
+    pub wait_ms: Option<u64>,
+}
+
+impl Discover {
+    /// Checks the probe; `transport` is the driver's transport section (for the kinds and default ports)
+    pub fn validate(&self, transport: Option<&Transport>) -> Result<(), String> {
+        if !matches!(self.transport, TransportKind::Tcp | TransportKind::Udp) {
+            return Err("discover.transport must be tcp or udp".into());
+        }
+        if let Some(t) = transport {
+            if !t.kinds.contains(&self.transport) {
+                return Err("discover.transport must be one of transport.kinds".into());
+            }
+        }
+        if self.port.or(transport.and_then(|t| t.port)).unwrap_or(0) == 0 {
+            return Err("discover.port (or transport.port) is required".into());
+        }
+        if self.local_port == Some(0) || (self.local_port.is_some() && self.transport != TransportKind::Udp) {
+            return Err("discover.localPort: UDP only, 1 … 65535".into());
+        }
+        let send = parse_hex(&self.send).ok_or("discover.send: hex expected")?;
+        if send.len() > MAX_DISCOVER_SEND || (send.is_empty() && self.transport == TransportKind::Udp) {
+            return Err(format!("discover.send: 1 … {MAX_DISCOVER_SEND} bytes (TCP may be empty)"));
+        }
+        if self.expect.is_empty() && self.expect_text.is_empty() {
+            return Err("discover: expect or expectText is required".into());
+        }
+        if self.expect.len() > MAX_DISCOVER_EXPECT || self.expect_text.len() > MAX_DISCOVER_EXPECT {
+            return Err(format!("discover: at most {MAX_DISCOVER_EXPECT} entries in expect and expectText"));
+        }
+        for e in &self.expect {
+            match parse_hex(e) {
+                Some(b) if !b.is_empty() && b.len() <= MAX_DISCOVER_MATCH => {}
+                _ => return Err(format!("discover.expect: 1 … {MAX_DISCOVER_MATCH} bytes in hex expected")),
+            }
+        }
+        for e in &self.expect_text {
+            if e.is_empty() || e.len() > 64 || !e.chars().all(|c| c.is_ascii_graphic() || c == ' ') {
+                return Err("discover.expectText: 1 … 64 printable ASCII characters".into());
+            }
+        }
+        if !(50..=2000).contains(&self.wait_ms.unwrap_or(400)) {
+            return Err("discover.waitMs must be 50 … 2000".into());
+        }
+        Ok(())
+    }
+
+    /// Whether a reply identifies the controller
+    pub fn matches(&self, reply: &[u8]) -> bool {
+        self.expect.iter().filter_map(|e| parse_hex(e)).any(|p| !p.is_empty() && reply.starts_with(&p)) || {
+            let text = String::from_utf8_lossy(reply).to_ascii_lowercase();
+            self.expect_text.iter().any(|e| text.contains(&e.to_ascii_lowercase()))
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -440,6 +526,9 @@ impl DriverManifest {
         match parse_hex(&self.stop_sequence) {
             Some(b) if !b.is_empty() && b.len() <= MAX_STOP_BYTES => {}
             _ => return Err(format!("stopSequence: 1 … {MAX_STOP_BYTES} bytes in hex expected")),
+        }
+        if let Some(d) = &self.discover {
+            d.validate(Some(&self.transport))?;
         }
         Ok(())
     }
