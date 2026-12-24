@@ -38,6 +38,35 @@ Under **Edit → Settings → Appearance**, set font sizes separately for contro
 - **View → Language**: English, German, Italian, Spanish or Brazilian Portuguese. The default follows the system language.
 - **View → Theme** (or the button at the far right of the main toolbar): light or dark. The default follows the system.
 
+## Workspaces {#workspaces}
+
+A workspace decides which built-in functions the menus, toolbars and toolbox show, and remembers the arrangement of windows, toolbars and toolbox. Switch it with the button at the top right of the menu bar, or under **Window → Workspace**.
+
+| Workspace | Shows |
+|---|---|
+| **Beginner** | The basic tools: drawing, text, images, layers and the way to the first job. Large dialogs start simple. |
+| **Decor** | Images, effects, patterns and lettering for signs, gifts and decor. |
+| **Technical** | Design, joints, boxes, mechanics, 3D view and checks. |
+| **Everything** | All functions, as before. |
+
+On first start KizamuBeam asks which workspace fits you; after an update you stay on **Everything**. Nothing is lost by hiding: a file that uses a hidden function opens and lasers as before, every hidden function stays reachable through the [command search](#command-search), and plugins you installed yourself are always shown.
+
+**Window → Workspace → Switch workspace …** opens the workspace dialog. There you choose for each function whether it is shown, set the base and **Simple dialogs**, and:
+
+- **Duplicate …** makes your own workspace from any workspace; **Window → Workspace → Save as new workspace …** does the same for the current one.
+- Changes to windows, toolbars and toolbox are remembered automatically. **Save state** makes the current state the one that **Reset** returns to.
+- **Export …** writes a `.kzw` file; **Import from file …** adds one. Extension packs can bring workspaces too; “add” copies one into your own.
+
+The current workspace is part of [settings sync](#keeping-computers-in-sync).
+
+## Command search {#command-search}
+
+**Help → Search command …** or **Ctrl+Shift+P** finds menu commands, toolbar actions, toolbox tools and settings by name, including hidden ones. **↑ ↓** select, **Enter** runs, **Esc** closes. A hidden function shows a badge and a **Show** button that shows it permanently in the current workspace. After using a hidden function three times through the search, KizamuBeam offers to show it.
+
+## Learning path “First engraving” {#learning-path}
+
+In the Beginner workspace a small card on the canvas leads to the first job in six steps: connect the laser, draw a shape, text or image, set up material and layer, check the preview, run the frame and start. Each step ticks itself off when you do it; **How?** opens the matching manual page. × closes the card, **Help → Learning path “First engraving”** opens it again.
+
 ## Arranging windows
 
 The tool windows (Cuts / Layers, Objects, Laser, Move, Console, Material, Camera and others) can be arranged freely:

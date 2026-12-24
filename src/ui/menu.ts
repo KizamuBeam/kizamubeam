@@ -55,11 +55,17 @@ import { showAbout, showHelp } from './help';
 import { openAdjustDialog, openTraceDialog } from './imageDialogs';
 import { openBooleanDialog, openCloseDialog, openCornerDialog, openOffsetDialog } from './pathDialogs';
 import { applyTheme, isDark, themeListeners, themeMode } from './theme';
+import { isVisible } from '../workspaces';
+import { openWorkspaceDialog, resetWorkspaceAsk, saveWorkspaceAsAsk } from '../workspaces/ui';
+import { openCommandSearch, registerCommand } from '../commandSearch';
+import { showLearnPath } from '../learnPath';
 
 // ---------- Menü ----------
 
-/** command: Kennung für das Tastenkürzel (commandKeys.ts), leer = keins; checked: Häkchen; enabled/visible: beim Öffnen prüfen; sub: Untermenü */
-type MenuItem = [label: string, command: string, action: () => void, checked?: () => boolean, enabled?: () => boolean, visible?: () => boolean] | { sub: string; items: MenuItem[] } | 'sep';
+/** command: Kennung für das Tastenkürzel (commandKeys.ts), leer = keins; checked: Häkchen; enabled/visible: beim Öffnen prüfen; sub: Untermenü;
+ *  key: workspace key (workspaces/tags.ts) for entries without a command; with a command the command is the key */
+type MenuItem = [label: string, command: string, action: () => void, checked?: () => boolean, enabled?: () => boolean, visible?: () => boolean, key?: string] | { sub: string; items: MenuItem[] } | 'sep';
+const _ = undefined;
 
 /** Fenster schließen (X): eine große Sicherung wird im Hintergrund geschrieben und muss vorher fertig sein */
 export async function saveOnClose(ed: Editor): Promise<void> {
@@ -95,7 +101,7 @@ export function buildMenu(ed: Editor) {
       [t('Speichern unter …'), 'saveas', () => saveProject(ed, true)],
       [t('Tab schließen'), '', () => void closeTabAsk(ed)],
       'sep',
-      [t('Als Vorlage speichern …'), '', () => openSaveTemplateDialog(ed)],
+      [t('Als Vorlage speichern …'), '', () => openSaveTemplateDialog(ed), _, _, _, 'savetemplate'],
       [t('Vorlage ausfüllen …'), 'filltemplate', () => openFillDialog(ed)],
       [t('Serie aus Tabelle (CSV) …'), 'series', () => openSeriesDialog(ed)],
       'sep',
@@ -107,14 +113,14 @@ export function buildMenu(ed: Editor) {
         [t('Als Illustrator-Datei (AI) exportieren …'), 'export-ai', () => exportPdf(ed, 'ai')],
         [t('Als 3D-Modell (STEP / STL) exportieren …'), 'export-3d', () => void import('../export3d/dialog').then((m) => m.export3d(ed))],
       ] },
-      [t('Bearbeitetes Bild speichern …'), '', () => saveProcessedBitmap(ed)],
+      [t('Bearbeitetes Bild speichern …'), '', () => saveProcessedBitmap(ed), _, _, _, 'savebitmap'],
       'sep',
       [t('Drucken …'), 'print', () => void import('../printDialog').then((m) => m.openPrintDialog(ed))],
       'sep',
       [t('Schriften …'), 'fonts', () => openFontManager(ed)],
       [t('Erweiterungen …'), 'packs', () => openPacksDialog(ed.doc)],
       [t('Einstellungen übertragen …'), 'sync', () => openSyncDialog(ed)],
-      [t('KI-Agenten (MCP) …'), '', () => openAgentDialog(ed)],
+      [t('KI-Agenten (MCP) …'), '', () => openAgentDialog(ed), _, _, _, 'agents'],
       ...(isTauri() ? ['sep' as const, [t('Beenden'), '', () => void exitApp(ed)] as MenuItem] : []),
     ]],
     [t('Bearbeiten'), [
@@ -131,7 +137,7 @@ export function buildMenu(ed: Editor) {
       [t('Alles auswählen'), 'selectall', () => ed.selectAll()],
       [t('In Pfad umwandeln'), 'tolines', () => ed.convertSelToPath()],
       'sep',
-      [t('Sichtbar, wenn …'), '', () => openShowIfDialog(ed, ed.sel)],
+      [t('Sichtbar, wenn …'), '', () => openShowIfDialog(ed, ed.sel), _, _, _, 'showif'],
       [t('Zur Bibliothek hinzufügen …'), '', () => openAddSelectionDialog(ed)],
       'sep',
       [t('Einstellungen …'), 'preferences', () => void openSettings()],
@@ -147,8 +153,8 @@ export function buildMenu(ed: Editor) {
       [t('Shaper'), 'tool:shaper', () => ed.setTool('shaper')],
       [t('Kurvenpfad zeichnen'), 'tool:curvature', () => ed.setTool('curvature')],
       [t('Bogen zeichnen'), 'tool:arc', () => ed.setTool('arc')],
-      [t('Auswahl isolieren'), '', () => ed.isolateSelection(), undefined, () => canEnterIsolation(ed)],
-      [t('Isolation verlassen'), '', () => ed.leaveIsolation(), undefined, () => !!ed.isolation, () => !!ed.isolation],
+      [t('Auswahl isolieren'), '', () => ed.isolateSelection(), undefined, () => canEnterIsolation(ed), _, 'isolate'],
+      [t('Isolation verlassen'), '', () => ed.leaveIsolation(), undefined, () => !!ed.isolation, () => !!ed.isolation, 'isolate'],
       [t('Pfade vereinfachen / glätten…'), 'vectorfit', () => openVectorFitDialog(ed)],
       [t('Formerstellung …'), 'shape-builder', () => beginShapeBuilder(ed)],
       [t('Geführte Formerstellung …'), 'shape-builder-guided', () => openShapeBuilderDialog(ed)],
@@ -162,8 +168,8 @@ export function buildMenu(ed: Editor) {
       { sub: t('Boolesche Operationen'), items: [
         [t('Vereinen'), 'union', () => ed.booleanSel('union')],
         [t('Abziehen'), 'subtract', () => ed.booleanSel('subtract')],
-        [t('Vordere vom hinteren abziehen'), '', () => ed.booleanSel('subtract', 'back')],
-        [t('Hintere vom vorderen abziehen'), '', () => ed.booleanSel('subtract', 'front')],
+        [t('Vordere vom hinteren abziehen'), '', () => ed.booleanSel('subtract', 'back'), _, _, _, 'subtract'],
+        [t('Hintere vom vorderen abziehen'), '', () => ed.booleanSel('subtract', 'front'), _, _, _, 'subtract'],
         [t('Schnittmenge'), 'intersect', () => ed.booleanSel('intersect')],
         'sep',
         [t('Boolesche Optionen …'), 'boolopts', () => openBooleanDialog(ed)],
@@ -175,7 +181,7 @@ export function buildMenu(ed: Editor) {
       [t('Live-Effekte …'), 'fx', () => showWindow('fx')],
       { sub: t('Pfad'), items: [
         [t('Pfad schließen'), 'closepath', () => ed.closeSel()],
-        [t('Pfade mit Toleranz schließen …'), '', () => openCloseDialog(ed)],
+        [t('Pfade mit Toleranz schließen …'), '', () => openCloseDialog(ed), _, _, _, 'closepath'],
         [t('Ausgewählte Formen verbinden'), 'join', () => ed.joinSel()],
         [t('Zerlegen'), 'breakapart', () => ed.breakApartSel()],
         [t('Freihandpfad bearbeiten …'), 'freehand-edit', () => openFreehandEditDialog(ed)],
@@ -188,7 +194,7 @@ export function buildMenu(ed: Editor) {
         [t('Formen verlängern'), 'tool:extend', () => ed.setTool('extend')],
         [t('Startpunkt setzen'), 'tool:start', () => ed.setTool('start')],
         'sep',
-        [t('Mittelpunkte markieren'), '', () => ed.markCentersSel()],
+        [t('Mittelpunkte markieren'), '', () => ed.markCentersSel(), _, _, _, 'markcenters'],
       ] },
       { sub: t('Array'), items: [
         [t('Rasterarray …'), 'gridarray', () => openGridArrayDialog(ed)],
@@ -197,18 +203,18 @@ export function buildMenu(ed: Editor) {
       'sep',
       { sub: t('Textfunktionen'), items: [
         [t('Text auf Pfad'), 'textpath', () => ed.applyPathToText()],
-        [t('Text vom Pfad lösen'), '', () => ed.removePathFromText()],
+        [t('Text vom Pfad lösen'), '', () => ed.removePathFromText(), _, _, _, 'textpath'],
         'sep',
         [t('Variabler Text …'), 'vartext', () => openVarTextDialog(ed)],
-        [t('Variablen Text festschreiben'), '', () => bakeVarText(ed)],
+        [t('Variablen Text festschreiben'), '', () => bakeVarText(ed), _, _, _, 'vartext'],
       ] },
       { sub: t('Bild'), items: [
         [t('Bild anpassen …'), 'adjust', () => openAdjustDialog(ed)],
         [t('Bild nachzeichnen …'), 'trace', () => openTraceDialog(ed)],
         [t('Hintergrund entfernen …'), 'bgremove', () => openBackgroundDialog(ed)],
         [EDIT_TITLE(), 'imageedit', () => runImageEdit(ed)],
-        [t('Bild zuschneiden'), '', () => ed.cropImageSel(false)],
-        [t('Maske auf Bild anwenden'), '', () => ed.cropImageSel(true)],
+        [t('Bild zuschneiden'), '', () => ed.cropImageSel(false), _, _, _, 'imageedit'],
+        [t('Maske auf Bild anwenden'), '', () => ed.cropImageSel(true), _, _, _, 'imageedit'],
       ] },
     ]],
     [t('Anordnen'), [
@@ -242,25 +248,25 @@ export function buildMenu(ed: Editor) {
       'sep',
       [t('Verschachteln …'), 'nest', () => openNestDialog(ed)],
       'sep',
-      [t('Nicht lasern'), '', () => ed.toggleNoLaser(), () => ed.sel.length > 0 && ed.sel.every((o) => o.noLaser)],
+      [t('Nicht lasern'), '', () => ed.toggleNoLaser(), () => ed.sel.length > 0 && ed.sel.every((o) => o.noLaser), _, _, 'nolaser'],
     ]],
     [t('Seiten'), [
       [t('Neue Seite'), 'addpage', () => ed.addPage()],
-      [t('Seite duplizieren'), '', () => ed.duplicatePage()],
-      [t('Seite löschen'), '', () => ed.deletePage()],
+      [t('Seite duplizieren'), '', () => ed.duplicatePage(), _, _, _, 'addpage'],
+      [t('Seite löschen'), '', () => ed.deletePage(), _, _, _, 'addpage'],
       'sep',
       [t('Vorherige Seite'), 'prevpage', () => ed.setPage(ed.doc.page - 1)],
       [t('Nächste Seite'), 'nextpage', () => ed.setPage(ed.doc.page + 1)],
       'sep',
       { sub: t('Auswahl verschieben'), items: [
-        [t('Auswahl auf vorherige Seite'), '', () => ed.moveToPage(ed.sel, ed.doc.page - 1)],
-        [t('Auswahl auf nächste Seite'), '', () => ed.moveToPage(ed.sel, ed.doc.page + 1)],
+        [t('Auswahl auf vorherige Seite'), '', () => ed.moveToPage(ed.sel, ed.doc.page - 1), _, _, _, 'addpage'],
+        [t('Auswahl auf nächste Seite'), '', () => ed.moveToPage(ed.sel, ed.doc.page + 1), _, _, _, 'addpage'],
       ] },
     ]],
     [t('Laser'), [
       [t('Konstruktion prüfen'), 'check', () => openCheck()],
       [t('Vorschau …'), 'preview', () => openPreview(ed)],
-      [t('Laser-Ablauf …'), '', () => void import('../jobGraphDialog').then((m) => m.openJobGraphDialog(ed))],
+      [t('Laser-Ablauf …'), '', () => void import('../jobGraphDialog').then((m) => m.openJobGraphDialog(ed)), _, _, _, 'jobgraph'],
       [t('G-Code speichern …'), 'gcode', () => saveGCode(ed)],
       'sep',
       [t('Start'), 'start', () => startJob(ed)],
@@ -277,10 +283,10 @@ export function buildMenu(ed: Editor) {
         [t('Achsen kalibrieren …'), 'axiscal', () => openAxisCalDialog(ed)],
       ] },
       { sub: t('Fernsteuerung'), items: [
-        [t('Host-Modus …'), '', () => openRemoteHostDialog(ed)],
-        [t('Fernaufträge …'), '', () => openRemoteJobsDialog(ed)],
+        [t('Host-Modus …'), '', () => openRemoteHostDialog(ed), _, _, _, 'remote'],
+        [t('Fernaufträge …'), '', () => openRemoteJobsDialog(ed), _, _, _, 'remote'],
         'sep',
-        [t('Vom Host übernehmen …'), '', () => void openHostSyncDialog(ed)],
+        [t('Vom Host übernehmen …'), '', () => void openHostSyncDialog(ed), _, _, _, 'remote'],
       ] },
       { sub: t('Gerät'), items: [
         [t('Geräte …'), 'devices', () => openDevicesDialog(ed)],
@@ -288,8 +294,8 @@ export function buildMenu(ed: Editor) {
         [t('Drehachse (Rotary) …'), 'rotary', () => openRotaryDialog()],
       ] },
       { sub: 'FluidNC', items: [
-        [t('Konfiguration …'), '', () => import('../fluidncDialog').then((m) => m.openFluidConfig())],
-        [t('Dateien auf der Steuerung …'), '', () => import('../fluidncDialog').then((m) => m.openFluidFiles(ed))],
+        [t('Konfiguration …'), '', () => import('../fluidncDialog').then((m) => m.openFluidConfig()), _, _, _, 'fluidnc'],
+        [t('Dateien auf der Steuerung …'), '', () => import('../fluidncDialog').then((m) => m.openFluidFiles(ed)), _, _, _, 'fluidnc'],
       ] },
     ]],
     [t('Ansicht'), [
@@ -301,21 +307,21 @@ export function buildMenu(ed: Editor) {
       'sep',
       [t('Drahtgitter / Gefüllt'), 'wire', () => ed.setFilled(!ed.filled)],
       { sub: t('Mittelpunkte zeigen'), items: [
-        [t('Aus|Mittelpunkte'), '', () => ed.setSnap({ centers: 'off' }), () => ed.centerMarks === 'off'],
-        [t('Bei Auswahl und unter dem Mauszeiger'), '', () => ed.setSnap({ centers: 'auto' }), () => ed.centerMarks === 'auto'],
-        [t('Immer|Mittelpunkte'), '', () => ed.setSnap({ centers: 'all' }), () => ed.centerMarks === 'all'],
+        [t('Aus|Mittelpunkte'), '', () => ed.setSnap({ centers: 'off' }), () => ed.centerMarks === 'off', _, _, 'centermarks'],
+        [t('Bei Auswahl und unter dem Mauszeiger'), '', () => ed.setSnap({ centers: 'auto' }), () => ed.centerMarks === 'auto', _, _, 'centermarks'],
+        [t('Immer|Mittelpunkte'), '', () => ed.setSnap({ centers: 'all' }), () => ed.centerMarks === 'all', _, _, 'centermarks'],
       ] },
       'sep',
-      [t('Gruppierte Tabs'), '', () => { saveGroupedTabs(!loadGroupedTabs()); ed.onTabsChange?.(); }, () => loadGroupedTabs()],
-      [t('Seiten in Tabs'), '', () => { saveTabPages(!loadTabPages()); ed.onTabsChange?.(); }, () => loadTabPages()],
+      [t('Gruppierte Tabs'), '', () => { saveGroupedTabs(!loadGroupedTabs()); ed.onTabsChange?.(); }, () => loadGroupedTabs(), _, _, 'tabsopts'],
+      [t('Seiten in Tabs'), '', () => { saveTabPages(!loadTabPages()); ed.onTabsChange?.(); }, () => loadTabPages(), _, _, 'tabsopts'],
       { sub: t('Gitter'), items: [
         [t('Gitter anzeigen'), 'grid', () => ed.setGrid({ show: !ed.grid.show }), () => ed.grid.show],
         [t('Gitter einstellen …'), 'gridsettings', () => openGridDialog(ed)],
       ] },
       { sub: t('Hilfslinien'), items: [
-        [t('Hilfslinien anzeigen'), '', () => ed.setGuideLayer({ hidden: ed.guidesShown() }), () => ed.guidesShown()],
-        [t('Hilfslinien sperren'), '', () => ed.setGuideLayer({ locked: !ed.guidesLocked() }), () => ed.guidesLocked()],
-        [t('Alle Hilfslinien löschen'), '', () => ed.clearGuides()],
+        [t('Hilfslinien anzeigen'), '', () => ed.setGuideLayer({ hidden: ed.guidesShown() }), () => ed.guidesShown(), _, _, 'guides'],
+        [t('Hilfslinien sperren'), '', () => ed.setGuideLayer({ locked: !ed.guidesLocked() }), () => ed.guidesLocked(), _, _, 'guides'],
+        [t('Alle Hilfslinien löschen'), '', () => ed.clearGuides(), _, _, _, 'guides'],
       ] },
       'sep',
       { sub: t('Design'), items: [
@@ -337,9 +343,14 @@ export function buildMenu(ed: Editor) {
         [t('Funktionsleisten anpassen …'), '', () => openToolbarDialog()],
       ] },
       'sep',
+      { sub: t('Arbeitsbereich'), items: [
+        [t('Arbeitsbereich wechseln …'), 'workspaces', () => openWorkspaceDialog()],
+        [t('Als neuen Arbeitsbereich speichern …'), '', () => void saveWorkspaceAsAsk(), _, _, _, 'workspaces'],
+        [t('Arbeitsbereich zurücksetzen'), '', () => void resetWorkspaceAsk(), _, _, _, 'workspaces'],
+      ] },
       [t('Fenster und Leisten zurücksetzen'), '', () => (resetLayout(), showAllBars())],
     ]],
-    [t('Hilfe'), [[t('Tastenkürzel'), 'help', () => showHelp()], 'sep', [t('Nach Updates suchen …'), '', () => openUpdateDialog()], [t('Über KizamuBeam …'), '', () => showAbout()]]],
+    [t('Hilfe'), [[t('Befehl suchen …'), 'cmdsearch', () => openCommandSearch()], [t('Lernpfad „Erste Gravur“'), 'learnpath', () => showLearnPath()], [t('Tastenkürzel'), 'help', () => showHelp()], 'sep', [t('Nach Updates suchen …'), '', () => openUpdateDialog()], [t('Über KizamuBeam …'), '', () => showAbout()]]],
   ];
   const bar = $('#menubar');
   const brand = h('img', { class: 'menubar-brand', alt: 'KizamuBeam', title: 'KizamuBeam', onclick: () => showAbout() }) as HTMLImageElement;
@@ -354,13 +365,13 @@ export function buildMenu(ed: Editor) {
   };
   // Einträge (auch Untermenüs, die beim Überfahren aufklappen) in eine Liste füllen;
   // Häkchen und Verfügbarkeit werden beim Öffnen des Hauptmenüs aktualisiert
-  const fill = (list: HTMLElement, items: MenuItem[], checks: (() => void)[]) => {
+  const fill = (list: HTMLElement, items: MenuItem[], checks: (() => void)[], path: string[]) => {
     let hasChecks = false;
     for (const it of items) {
       if (it === 'sep') list.append(h('hr'));
       else if (!Array.isArray(it)) {
         const subList = h('div', { class: 'menu-items' });
-        fill(subList, it.items, checks);
+        fill(subList, it.items, checks, [...path, it.sub]);
         const sub = h('div', { class: 'submenu' }, h('button', { class: 'submenu-head' }, h('span', {}, it.sub), h('span', { class: 'submenu-arrow' }, '▸')), subList);
         // Untermenü links aufklappen, wenn rechts kein Platz ist
         sub.addEventListener('mouseenter', () => {
@@ -378,7 +389,10 @@ export function buildMenu(ed: Editor) {
         const b = h('button', { onclick: () => { if (!enabled || enabled()) { close(); it[2](); } } }, h('span', {}, it[0]), kbd);
         if (enabled) checks.push(() => { b.disabled = !enabled(); });
         const visible = it[5];
-        if (visible) checks.push(() => { b.hidden = !visible(); });
+        // Workspace: functions it does not show are hidden (the command search still finds them)
+        const key = it[6] ?? it[1];
+        if (visible || key) checks.push(() => { b.hidden = (!!visible && !visible()) || (!!key && !isVisible(key)); });
+        registerCommand({ key: key || undefined, command: it[1] || undefined, label: it[0], path, run: it[2], enabled, available: visible });
         const checked = it[3];
         if (checked) {
           const mark = h('span', { class: 'check-mark' });
@@ -391,14 +405,37 @@ export function buildMenu(ed: Editor) {
     }
     list.classList.toggle('with-checks', hasChecks);
   };
+  // After the workspace filter: no empty submenus, no separators at the edges or next to each other
+  const tidy = (list: HTMLElement): boolean => {
+    let any = false;
+    let lastSep: HTMLElement | null = null;
+    let lastWasItem = false;
+    for (const el of [...list.children] as HTMLElement[]) {
+      if (el.tagName === 'HR') {
+        el.hidden = !lastWasItem;
+        if (!el.hidden) lastSep = el;
+        lastWasItem = false;
+        continue;
+      }
+      if (el.classList.contains('submenu')) el.hidden = !tidy(el.querySelector<HTMLElement>(':scope > .menu-items')!);
+      if (!el.hidden) {
+        any = true;
+        lastWasItem = true;
+        lastSep = null;
+      }
+    }
+    if (lastSep) lastSep.hidden = true;
+    return any;
+  };
   for (const [title, items] of menus) {
     const box = h('div', { class: 'menu' });
     const btn = h('button', {}, title);
     const list = h('div', { class: 'menu-items' });
     const checks: (() => void)[] = [];
-    fill(list, items, checks);
+    fill(list, items, checks, [title]);
     const open = () => {
       checks.forEach((f) => f());
+      tidy(list);
       box.classList.add('open');
       openMenu = box;
     };

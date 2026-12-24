@@ -16,7 +16,7 @@ export const SETTINGS_KEYS = [
 /** Schlüssel mit diesem Anfang zählen auch zu den Einstellungen (letzte Werte der Generatoren, Werkzeuge und gespeicherte Bibliotheken aus Erweiterungen) */
 export const SETTINGS_PREFIXES = [PRE + 'gen.', PRE + 'tool.', PRE + 'pluginData.'];
 /** Oberfläche: Fenster, Leisten, Werkzeugkasten */
-export const UI_KEYS = ['layout', 'toolbars', 'objectsPanel', 'apps', 'groupedTabs', 'tabPages'].map((k) => PRE + k);
+export const UI_KEYS = ['layout', 'toolbars', 'objectsPanel', 'apps', 'groupedTabs', 'tabPages', 'workspaces', 'learnPath'].map((k) => PRE + k);
 export const CAMERA_KEYS = [PRE + 'camera'];
 /** Bereiche mit eigenem Speicherort */
 export const DEVICES_KEY = PRE + 'devices';
@@ -28,7 +28,7 @@ const PACKS_STORE = PRE + 'packs';
  * Sicherungen der FluidNC-Konfiguration, altes Einzelgerät, Abgleich selbst, Dialogpositionen und -größen (hängen am Bildschirm), ausgeschaltete und geprüfte Erweiterungen und ihre Netzwerk-Freigaben (je Rechner). Jeder Schlüssel im Code muss in
  * einer dieser Listen stehen (npm run test:sync prüft das).
  */
-export const LOCAL_KEYS = ['autosave', 'autosaveBig', 'autosaveInterval', 'tabs', 'updateLastCheck', 'setupOffered', 'fluidBackups', 'materialtest.last', 'device', 'sync', 'syncKnown', 'syncFp', 'syncExport', 'dialogPos', 'dialogSize', 'previewSidebarWidth', 'packs.disabled', 'packs.verified', 'pluginNet', 'pluginNetOff', 'firePending', 'fireOverlayInPanel', 'keepAwake', 'spellPromptDismissed', 'defaultOpenDir', 'defaultSaveDir', 'alwaysDefaultDirs', 'openFavorites', 'openShowHidden', 'openCollapsed'].map(
+export const LOCAL_KEYS = ['autosave', 'autosaveBig', 'autosaveInterval', 'tabs', 'updateLastCheck', 'setupOffered', 'fluidBackups', 'materialtest.last', 'device', 'sync', 'syncKnown', 'syncFp', 'syncExport', 'dialogPos', 'dialogSize', 'previewSidebarWidth', 'packs.disabled', 'packs.verified', 'pluginNet', 'pluginNetOff', 'firePending', 'fireOverlayInPanel', 'keepAwake', 'spellPromptDismissed', 'defaultOpenDir', 'defaultSaveDir', 'alwaysDefaultDirs', 'openFavorites', 'openShowHidden', 'openCollapsed', 'workspaceAsked'].map(
   (k) => PRE + k,
 );
 export const BROWSER_STORES = [TEMPLATES_STORE, PACKS_STORE];

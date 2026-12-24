@@ -2,6 +2,7 @@
 // nachladen lassen. Alles wird beim Lesen gegen das Format geprüft und auf erlaubte Felder beschränkt. Since format
 // version 2 a pack may also bring plugins (program code, issue #205); they run only in the sandbox of src/plugins. Gespeichert wird in der Desktop-App im Einstellungsordner (Rust: packs.rs),
 // im Browser im lokalen Speicher. Die Prüflogik wird mit `npm run test:packs` getestet.
+import { parseWorkspaceFile, type WorkspaceFile } from './workspaces/model';
 import { Device, Firmware, FIRMWARES, LASER_TYPES, LaserModule, LaserType, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS } from './gcode';
 import { builtinPresetFiles } from './builtinPresets';
 import { library, MaterialEntry, sanitizeEntry } from './materials';
@@ -86,6 +87,8 @@ export interface Pack {
   assets: (AssetData & { id: string })[];
   /** Plugins (program code, run in the sandbox); only in format version 2 */
   plugins: PluginManifest[];
+  /** Shared workspaces (Window → Workspace → Manage); data only, the user adds them as their own */
+  workspaces?: WorkspaceFile[];
 }
 
 export class PackError extends Error {}
@@ -326,8 +329,14 @@ export function parsePack(text: string, appVersion: string = APP_VERSION): Pack 
     }
   });
   if (new Set(plugins.map((x) => x.id)).size !== plugins.length) throw new PackError(t('Plugins mit doppelter Kennung'));
-  if (!devices.length && !templates.length && !materials.length && !assets.length && !plugins.length) throw new PackError(t('Die Erweiterung ist leer'));
+  const workspaces = list('workspaces').map((w, i) => {
+    const f = parseWorkspaceFile(w);
+    if (!f) throw new PackError(t('Arbeitsbereich {n}: Name oder Grundlage fehlt', { n: i + 1 }));
+    return f;
+  });
+  if (!devices.length && !templates.length && !materials.length && !assets.length && !plugins.length && !workspaces.length) throw new PackError(t('Die Erweiterung ist leer'));
   const pack: Pack = { id, version, name, devices, templates, materials, assets, plugins };
+  if (workspaces.length) pack.workspaces = workspaces;
   if (minApp) pack.minApp = minApp;
   const description = str(localText(raw.description), 1000);
   if (description) pack.description = description;
@@ -339,15 +348,16 @@ export function parsePack(text: string, appVersion: string = APP_VERSION): Pack 
 }
 
 /** Kurzbeschreibung des Inhalts, z. B. „3 Gerätevorlagen · 1 Vorlage“ */
-export const packSummary = (p: Pack) => countSummary(p.devices.length, p.templates.length, p.materials.length, p.assets.length, p.plugins.length);
+export const packSummary = (p: Pack) => countSummary(p.devices.length, p.templates.length, p.materials.length, p.assets.length, p.plugins.length, p.workspaces?.length ?? 0);
 
-export function countSummary(devices: number, templates: number, materials: number, assets = 0, plugins = 0): string {
+export function countSummary(devices: number, templates: number, materials: number, assets = 0, plugins = 0, workspaces = 0): string {
   const parts: string[] = [];
   if (devices) parts.push(tn('{n} Gerätevorlage', '{n} Gerätevorlagen', devices));
   if (templates) parts.push(tn('{n} Vorlage', '{n} Vorlagen', templates));
   if (materials) parts.push(tn('{n} Material', '{n} Materialien', materials));
   if (assets) parts.push(tn('{n} Bibliotheks-Eintrag', '{n} Bibliotheks-Einträge', assets));
   if (plugins) parts.push(tn('{n} Plugin', '{n} Plugins', plugins));
+  if (workspaces) parts.push(tn('{n} Arbeitsbereich', '{n} Arbeitsbereiche', workspaces));
   return parts.join(' · ');
 }
 
@@ -460,6 +470,11 @@ export function groupPresets(list: PresetListEntry[], lang?: string): { vendor: 
 /** Bibliotheks-Einträge aus Erweiterungen; key = „Paket-Kennung/Eintrag“ */
 export function packAssets(): { asset: AssetData; key: string; pack: string }[] {
   return installed.flatMap(({ pack }) => pack.assets.map((asset) => ({ asset, key: `${pack.id}/${asset.id}`, pack: pack.name })));
+}
+
+/** Workspaces from extensions; key = „pack id/number“ */
+export function packWorkspaces(): { ws: WorkspaceFile; key: string; pack: string }[] {
+  return installed.flatMap(({ pack }) => (pack.workspaces ?? []).map((ws, i) => ({ ws, key: `${pack.id}/${i + 1}`, pack: pack.name })));
 }
 
 /** Vorlagen aus Erweiterungen; key = „Paket-Kennung/Nummer“ */

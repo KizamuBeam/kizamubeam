@@ -39,7 +39,7 @@ Install a pack with File → Extensions … → Install …, or drag the `.kzp` 
 | `name` | yes | Name shown in the app, at most 80 characters |
 | `description`, `author` | no | Shown in the Extensions window |
 | `homepage` | no | An `https://` address, shown as text |
-| `devices`, `templates`, `materials`, `assets`, `plugins` | at least one entry in total | The content, described below |
+| `devices`, `templates`, `materials`, `assets`, `plugins`, `workspaces` | at least one entry in total | The content, described below |
 
 Texts marked as *localised* may be a plain string or an object with one string per language code (`"en"`, `"de"`, …). KizamuBeam shows the interface language, then English, then German, then the first one given.
 
@@ -120,6 +120,10 @@ Every object is checked: known shape kinds only, valid numbers, layers and paths
 Each entry is a plugin with its parameters, texts and program code. Stage 1 knows generator plugins: the toolbox shows them in the group “From extensions”, and they open the usual generator dialog. The fields, the call protocol and the limits are described in [docs/plugins.md](plugins.md); the example [`plugins/hole-plate`](../plugins/hole-plate) is built into a pack with `npm run plugin:pack plugins/hole-plate`.
 
 Installing a pack with plugins from a file asks the user to confirm that they trust its source, because the file is not signed. A plugin may not use the id of a generator built into the app or of a plugin from another installed pack. Parts made by a plugin remember the name of the extension: when it is missing, they keep their outline, can still be lasered, and the app names the extension that is needed to change their parameters.
+
+### Workspaces (`workspaces`)
+
+Each entry is the content of a `.kzw` file, as written by the Export … button in Window → Workspace → Switch workspace …: `name` (at most 60 characters), `base` (`beginner`, `deco`, `tech` or `all`), optional `show` and `hide` (lists of function keys that differ from the base), `layout`, `toolbars` and `apps` (saved window, toolbar and toolbox state) and `simple` (fold rare options in large dialogs). The workspaces of installed packs are listed in the workspace dialog; “add” copies one into your own workspaces, so changing it never changes the pack. Workspaces contain no code and never hide plugins the user installed.
 
 ### Managing installed packs
 

@@ -179,6 +179,7 @@ test('default bindings reproduce the keys from before #453', () => {
   for (const ctx of CONTEXTS) ADDED[caseId(ctx, 's', 'KeyS', 'Ctrl+Shift')] = { calls: ['run:saveas'], prevented: true };
   for (const ctx of CONTEXTS) ADDED[caseId(ctx, 'x', 'KeyX', 'Ctrl+Shift')] = { calls: ['run:tool:extend'], prevented: true };
   for (const ctx of CONTEXTS) for (const mods of ['Ctrl', 'Meta']) ADDED[caseId(ctx, 'p', 'KeyP', mods)] = { calls: ['run:print'], prevented: true };
+  for (const ctx of CONTEXTS) for (const mods of ['Ctrl+Shift', 'Meta+Shift']) ADDED[caseId(ctx, 'p', 'KeyP', mods)] = { calls: ['run:cmdsearch'], prevented: true };
   const dropped: string[] = [], gained: string[] = [], unavailable: string[] = [];
   for (const ctx of CONTEXTS) for (const [key, code] of KEYS) for (const mods of MODS) {
     const id = caseId(ctx, key, code, mods);

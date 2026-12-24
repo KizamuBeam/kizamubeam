@@ -30,6 +30,10 @@ Offline regressions: `npm run test:camera`. No hardware is acquired by the tests
 ## Interface and workspace
 
 - **UI font sizes** (Edit → Settings → Appearance): independently set controls and menus, supporting text, technical values and output, and workspace labels to 80%, 100%, 125% or 150%. A local sample previews changes; OK applies them, Cancel discards them. 100% restores a group's original sizes; documents and exports stay unchanged.
+- **Workspaces** (menu bar, top right, or Window → Workspace): *Beginner*, *Decor*, *Technical* and *Everything* decide which built-in functions the menus, toolbars and toolbox show; each workspace also remembers its windows, toolbars and toolbox. Own workspaces can be saved, reset, renamed, duplicated, exported as `.kzw` and shared in extension packs. Hidden functions stay reachable through the command search, files that use them still open and laser, and plugins you installed yourself are never hidden. New users choose a workspace on first start; existing users stay on *Everything*.
+- **Command search** (Help → Search command …, Ctrl+Shift+P): finds menu commands, toolbar actions, toolbox tools and settings, including hidden ones, and can show a hidden function permanently.
+- **Learning path “First engraving”** (Help): a small card that ticks off connecting, drawing, layer settings, preview, frame and start as you do them, with a link to the matching manual page.
+- **Simple dialogs**: in the Beginner workspace (or Edit → Settings → Appearance) the layer settings fold rare options under “Advanced”; a dot marks the section when one of them is in use.
 
 ### Extended vector editing
 

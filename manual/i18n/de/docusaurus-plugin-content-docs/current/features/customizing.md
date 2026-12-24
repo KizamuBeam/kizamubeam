@@ -38,6 +38,35 @@ Unter **Bearbeiten → Einstellungen → Darstellung** stellst du die Schriftgr�
 - **Ansicht → Sprache**: Deutsch, Englisch, Italienisch, Spanisch oder brasilianisches Portugiesisch. Standardmäßig folgt sie der Systemsprache.
 - **Ansicht → Design** (oder die Schaltfläche ganz rechts in der Hauptleiste): hell oder dunkel. Standardmäßig folgt es dem System.
 
+## Arbeitsbereiche {#workspaces}
+
+Ein Arbeitsbereich legt fest, welche mitgelieferten Funktionen Menüs, Leisten und Werkzeugkasten zeigen, und merkt sich die Anordnung von Fenstern, Leisten und Werkzeugkasten. Umschalten lässt er sich mit dem Knopf oben rechts in der Menüleiste oder unter **Fenster → Arbeitsbereich**.
+
+| Arbeitsbereich | Zeigt |
+|---|---|
+| **Einstieg** | Die Grundwerkzeuge: zeichnen, Text, Bilder, Layer und der Weg zum ersten Auftrag. Große Dialoge starten einfach. |
+| **Deko** | Bilder, Effekte, Muster und Schrift für Schilder, Geschenke und Deko. |
+| **Technik** | Konstruieren, Verbindungen, Boxen, Mechanik, 3D-Ansicht und Prüfen. |
+| **Alles** | Alle Funktionen wie bisher. |
+
+Beim ersten Start fragt KizamuBeam, welcher Arbeitsbereich passt; nach einem Update bleibt **Alles** eingestellt. Durch das Ausblenden geht nichts verloren: Eine Datei mit einer ausgeblendeten Funktion öffnet und lasert wie bisher, jede ausgeblendete Funktion bleibt über die [Befehlssuche](#command-search) erreichbar, und selbst installierte Plugins sind immer zu sehen.
+
+**Fenster → Arbeitsbereich → Arbeitsbereich wechseln …** öffnet den Dialog für Arbeitsbereiche. Dort wählst du für jede Funktion, ob sie zu sehen ist, stellst Grundlage und **Einfache Dialoge** ein, und:
+
+- **Duplizieren …** macht aus jedem Arbeitsbereich einen eigenen; **Fenster → Arbeitsbereich → Als neuen Arbeitsbereich speichern …** tut das für den aktuellen.
+- Änderungen an Fenstern, Leisten und Werkzeugkasten merkt sich der Arbeitsbereich von selbst. **Stand speichern** macht den aktuellen Stand zu dem, auf den **Zurücksetzen** zurückgeht.
+- **Exportieren …** schreibt eine `.kzw`-Datei, **Aus Datei importieren …** fügt eine hinzu. Auch Erweiterungspakete können Arbeitsbereiche mitbringen; „übernehmen“ kopiert einen zu den eigenen.
+
+Der aktuelle Arbeitsbereich wird mit den [Einstellungen synchronisiert](#keeping-computers-in-sync).
+
+## Befehlssuche {#command-search}
+
+**Hilfe → Befehl suchen …** oder **Ctrl+Shift+P** findet Menübefehle, Leistenaktionen, Werkzeuge im Werkzeugkasten und Einstellungen nach Namen, auch ausgeblendete. **↑ ↓** wählen, **Enter** führt aus, **Esc** schließt. Eine ausgeblendete Funktion trägt ein Abzeichen und einen Knopf **Einblenden**, der sie im aktuellen Arbeitsbereich dauerhaft zeigt. Nach dreimaliger Nutzung über die Suche bietet KizamuBeam das von selbst an.
+
+## Lernpfad „Erste Gravur“ {#learning-path}
+
+Im Arbeitsbereich Einstieg führt eine kleine Karte auf der Arbeitsfläche in sechs Schritten zum ersten Auftrag: Laser verbinden, Form, Text oder Bild anlegen, Material und Layer einstellen, Vorschau ansehen, Rahmen fahren und starten. Jeder Schritt hakt sich ab, sobald er erledigt ist; **Wie geht das?** öffnet die passende Handbuchseite. × schließt die Karte, **Hilfe → Lernpfad „Erste Gravur“** öffnet sie wieder.
+
 ## Fenster anordnen
 
 Die Werkzeugfenster (Schnitte / Layer, Objekte, Laser, Verschieben, Konsole, Material, Kamera und weitere) lassen sich frei anordnen:
@@ -74,7 +103,7 @@ Zoomen mit dem Mausrad, Verschieben mit der Leertaste oder der mittleren Maustas
 
 **Datei → Einstellungen übertragen …** exportiert Einstellungen, Geräte, Material-Bibliothek, Bibliothek, Vorlagen, Erweiterungen und Fensteranordnung (jeweils auswählbar) in eine `.kzs`-Datei. Bewahre sie als Sicherung auf oder importiere sie auf einem anderen Rechner und wähle, ob zusammengeführt oder ersetzt wird. Kamera-Kalibrierungen kommen nur mit, wenn du sie auswählst.
 
-## Rechner synchron halten
+## Rechner synchron halten {#keeping-computers-in-sync}
 
 Die Desktop-App kann diese Einstellungen auch **über einen Ordner** deiner Wahl synchronisieren, etwa iCloud Drive, Dropbox, Nextcloud, OneDrive oder ein Netzlaufwerk. Jeder Rechner schreibt nur seine eigene Datei in den Unterordner „KizamuBeam“, so entstehen keine Konfliktkopien. Für jeden Eintrag gewinnt die neueste Änderung, und auch Löschungen werden übertragen.
 

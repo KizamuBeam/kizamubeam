@@ -38,6 +38,35 @@ In **Modifica → Impostazioni → Aspetto** puoi impostare separatamente le dim
 - **Visualizza → Lingua**: italiano, inglese, tedesco, spagnolo o portoghese brasiliano. Per impostazione predefinita segue la lingua del sistema.
 - **Visualizza → Tema** (o il pulsante all’estrema destra della barra principale): chiaro o scuro. Per impostazione predefinita segue il sistema.
 
+## Aree di lavoro {#workspaces}
+
+Un'area di lavoro stabilisce quali funzioni integrate mostrano menu, barre e cassetta degli attrezzi, e ricorda la disposizione di finestre, barre e cassetta. Si cambia con il pulsante in alto a destra nella barra dei menu oppure da **Finestra → Area di lavoro**.
+
+| Area di lavoro | Mostra |
+|---|---|
+| **Principiante** | Gli strumenti di base: disegno, testo, immagini, livelli e la strada verso il primo lavoro. I dialoghi grandi partono semplici. |
+| **Decorazione** | Immagini, effetti, motivi e scritte per insegne, regali e decorazioni. |
+| **Tecnica** | Progettazione, giunzioni, scatole, meccanica, vista 3D e verifica. |
+| **Tutto** | Tutte le funzioni come finora. |
+
+Al primo avvio KizamuBeam chiede quale area di lavoro fa per te; dopo un aggiornamento resti su **Tutto**. Nascondere non toglie nulla: un file che usa una funzione nascosta si apre e si incide come prima, ogni funzione nascosta resta raggiungibile con la [ricerca comandi](#command-search) e i plugin installati da te sono sempre visibili.
+
+**Finestra → Area di lavoro → Cambia area di lavoro …** apre il dialogo delle aree di lavoro. Lì scegli per ogni funzione se mostrarla, imposti la base e **Dialoghi semplici**, e:
+
+- **Duplica …** crea un'area personale da qualsiasi area; **Finestra → Area di lavoro → Salva come nuova area di lavoro …** fa lo stesso con quella attuale.
+- Le modifiche a finestre, barre e cassetta vengono ricordate da sole. **Salva stato** rende lo stato attuale quello a cui torna **Ripristina**.
+- **Esporta …** scrive un file `.kzw`; **Importa da file …** ne aggiunge uno. Anche i pacchetti di estensioni possono portare aree di lavoro; “aggiungi” ne copia una tra le tue.
+
+L'area di lavoro attuale fa parte della [sincronizzazione delle impostazioni](#keeping-computers-in-sync).
+
+## Ricerca comandi {#command-search}
+
+**Aiuto → Cerca comando …** o **Ctrl+Shift+P** trova per nome comandi dei menu, azioni delle barre, strumenti della cassetta e impostazioni, anche nascosti. **↑ ↓** scelgono, **Invio** esegue, **Esc** chiude. Una funzione nascosta ha un contrassegno e un pulsante **Mostra** che la rende visibile in modo permanente nell'area attuale. Dopo tre usi tramite la ricerca, KizamuBeam propone di mostrarla.
+
+## Percorso “Prima incisione” {#learning-path}
+
+Nell'area Principiante una piccola scheda sull'area di lavoro porta al primo lavoro in sei passi: collegare il laser, creare una forma, un testo o un'immagine, impostare materiale e livello, guardare l'anteprima, eseguire il frame e avviare. Ogni passo si spunta da solo quando lo fai; **Come si fa?** apre la pagina del manuale. × chiude la scheda, **Aiuto → Percorso «Prima incisione»** la riapre.
+
 ## Disporre le finestre
 
 Le finestre degli strumenti (Tagli / Livello, Oggetti, Laser, Sposta, Console, Materiale, Fotocamera e altre) si possono disporre liberamente:
@@ -74,7 +103,7 @@ Zoom con la rotellina del mouse, spostamento della vista con la barra spaziatric
 
 **File → Trasferisci impostazioni …** esporta impostazioni, dispositivi, libreria dei materiali, libreria, modelli, estensioni e disposizione dell’interfaccia (ognuno selezionabile) in un unico file `.kzs`. Conservalo come backup o importalo su un altro computer, scegliendo se unire o sostituire. Le calibrazioni della fotocamera sono incluse solo se le scegli.
 
-## Tenere sincronizzati i computer
+## Tenere sincronizzati i computer {#keeping-computers-in-sync}
 
 L’app desktop può anche sincronizzare queste impostazioni **tramite una cartella** a tua scelta, come iCloud Drive, Dropbox, Nextcloud, OneDrive o un disco di rete. Ogni computer scrive solo il proprio file nella sottocartella “KizamuBeam”, così non nascono copie in conflitto. Per ogni voce vince la modifica più recente, e anche le eliminazioni vengono sincronizzate.
 

@@ -67,7 +67,8 @@
         "Array a griglia e circolari con anteprima dal vivo, progetti su più pagine e una cronologia in cui tornare indietro",
         "Importa SVG, DXF, PDF, Illustrator (.ai), immagini e progetti LightBurn (.lbrn2) – i colori finiscono direttamente sul livello corrispondente",
         "Esporta in SVG, DXF, PDF e Illustrator (.ai) – le curve restano curve, i livelli restano separati, il testo può restare testo vero con il font incorporato; stampa 1:1 con righelli per controllare le misure",
-        "Finestre agganciabili, barre degli strumenti personalizzabili, griglia completamente regolabile, tema chiaro e scuro"
+        "Finestre agganciabili, barre degli strumenti personalizzabili, griglia completamente regolabile, tema chiaro e scuro",
+        "Aree di lavoro per principianti, decorazione e tecnica mostrano solo gli strumenti che ti servono; tutto il resto è a una ricerca di distanza (Ctrl+Shift+P), con un percorso guidato verso la prima incisione"
       ]
     },
     "image": {

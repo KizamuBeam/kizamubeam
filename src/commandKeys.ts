@@ -19,7 +19,7 @@ const DEFAULTS: Readonly<Record<string, readonly string[]>> = {
   alignl: ['L'], alignhc: ['C'], alignr: ['R'], alignt: ['T'], alignvc: ['E'], alignb: ['B'],
   'tool:node': ['Ctrl+`'], 'tool:line': ['Ctrl+L'], 'tool:rect': ['Ctrl+R'], 'tool:ellipse': ['Ctrl+E'], 'tool:text': ['Ctrl+T'], 'tool:trim': ['Ctrl+K'], 'tool:extend': ['Ctrl+Shift+X'],
   union: ['Alt++'], subtract: ['Alt+-'], intersect: ['Alt+*'], offset: ['Alt+O'], gridarray: ['Ctrl+Shift+A'],
-  trace: ['Alt+T'], prevpage: ['PageUp'], nextpage: ['PageDown'], preview: ['Alt+P'], help: ['F1'],
+  trace: ['Alt+T'], prevpage: ['PageUp'], nextpage: ['PageDown'], preview: ['Alt+P'], help: ['F1'], cmdsearch: ['Ctrl+Shift+P'],
 };
 
 /** Keys with a fixed meaning in the editor (cancel, confirm, pan, nudge, delete, switch tabs); they cannot be assigned */
