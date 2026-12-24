@@ -94,7 +94,7 @@ Texte stehen im Code auf Deutsch in `t('…')` (Platzhalter in geschweiften Klam
 | `src/vecexport.ts` | DXF-, PDF- und Illustrator-Export (`.ai`) |
 | `src/lbrn.ts` | Einlesen von LightBurn-Projekten (`.lbrn2`) |
 | `src/fit.ts` | Kurvenrückführung: Linienzüge in Bézierpfade (Ecken erkennen, Schneider-Verfahren) |
-| `src/gcode.ts` | Maschinenausgabe: Job aus dem Dokument (Linie, Füllen, Bilder, Reihenfolge), G-Code, Laufzeitschätzung, Rahmen, Start Here, Start-/End-Skripte, Geräteeinstellungen. Tests: `npm run test:gcode` |
+| `src/gcode.ts`, `src/gcode/` | Maschinenausgabe: Job aus dem Dokument (Linie, Füllen, Bilder, Reihenfolge), G-Code, Laufzeitschätzung, Rahmen, Start Here, Start-/End-Skripte, Geräteeinstellungen. Tests: `npm run test:gcode`. Code in `src/gcode/`: `device` (Firmware-Profile, Geräteeinstellungen, Drehachse), `moves`, `order`, `kerf`, `scan`, `cutpath`, `job`, `build` (`buildJob`), `estimate`, `output` (G-Code-Schreiber), `frame`; `src/gcode.ts` exportiert sie weiter, importiert wird aus `./gcode` oder, innerhalb von `src/gcode/` und in leichten Modulen, aus dem Untermodul. |
 | `src/camera.ts` | Kamera: Zugriff, Kalibriermodell (Homographie und radiale Verzeichnung, Levenberg-Marquardt), Entzerrung aufs Bett |
 | `src/cameraui.ts` | Kamera-Reiter, Kamerabild auf der Arbeitsfläche, Kalibrier-Assistent mit Markierungen |
 | `src/workpieces.ts`, `src/workpieceDialog.ts` | Auf Werkstücke übertragen: Werkstücke im Kamerabild trennen, Umrisse, Drehung per Formvergleich (Kern), Dialog mit Vorschau |

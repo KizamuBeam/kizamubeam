@@ -2,7 +2,7 @@
 // from the Move tab or the console. Pure helpers (parsing, placeholders, laser check, runner)
 // stay free of DOM and machine imports so scripts/macros-test.ts can cover them.
 import { t } from './i18n';
-import { noGcode, type Device, type Firmware } from './gcode';
+import { noGcode, type Device, type Firmware } from './gcode/device';
 
 export interface Macro {
   id: string;

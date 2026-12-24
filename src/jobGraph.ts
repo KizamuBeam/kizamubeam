@@ -4,7 +4,7 @@
 // it defines the stored format, cleans it on load, builds the default graph from the layers and compiles a
 // graph into steps for the G-code build (src/gcode.ts). No DOM here.
 import { t } from './i18n';
-import type { Firmware } from './gcode';
+import type { Firmware } from './gcode/device';
 
 export type OrderPreset = 'device' | 'shortest' | 'innerFirst' | 'ltr' | 'rtl' | 'ttb' | 'btt' | 'manual';
 export const ORDER_PRESETS: OrderPreset[] = ['device', 'shortest', 'innerFirst', 'ltr', 'rtl', 'ttb', 'btt', 'manual'];

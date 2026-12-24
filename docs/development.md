@@ -94,7 +94,7 @@ UI texts are written in German in the code inside `t('…')` (placeholders in cu
 | `src/vecexport.ts` | DXF, PDF and Illustrator (`.ai`) export |
 | `src/lbrn.ts` | Reading LightBurn projects (`.lbrn2`) |
 | `src/fit.ts` | Curve refitting: polylines to Bézier paths (corner detection, Schneider’s algorithm) |
-| `src/gcode.ts` | Machine output: job from the document (line, fill, images, order), G-code, runtime estimate, frame, Start Here, start/end scripts, device settings. Tests: `npm run test:gcode` |
+| `src/gcode.ts`, `src/gcode/` | Machine output: job from the document (line, fill, images, order), G-code, runtime estimate, frame, Start Here, start/end scripts, device settings. Tests: `npm run test:gcode`. Code in `src/gcode/`: `device` (firmware profiles, device settings, rotary settings), `moves`, `order`, `kerf`, `scan`, `cutpath`, `job`, `build` (`buildJob`), `estimate`, `output` (G-code writer), `frame`; `src/gcode.ts` re-exports them, so import from `./gcode` or, inside `src/gcode/` and in light modules, from the submodule. |
 | `src/camera.ts` | Camera: access, calibration model (homography and radial distortion, Levenberg-Marquardt), undistortion onto the bed |
 | `src/cameraui.ts` | Camera tab, camera image on the workspace, calibration wizard with markers |
 | `src/workpieces.ts`, `src/workpieceDialog.ts` | Place on workpieces: separating workpieces in the camera image, outlines, rotation by shape comparison (core), dialog with preview |
