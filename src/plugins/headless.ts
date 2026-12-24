@@ -447,7 +447,7 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       const r = x as Record<string, unknown>;
       return isHex(r.send ?? '') && ['replyBytes', 'replyMs', 'delayMs'].every((k) => r[k] === undefined || (Number.isInteger(r[k]) && (r[k] as number) >= 0)) && epOk(r.ep, false) && epOk(r.replyEp, true);
     };
-    if (o.program !== undefined) return name === 'frame' ? programShape(o.program) : 'program is only allowed in the answer to frame (and in encodeJob)';
+    if (o.program !== undefined) return ['frame', 'jog', 'move', 'home', 'pause', 'resume', 'jobEnd'].includes(name) ? programShape(o.program) : 'program is only allowed in the answer to frame, jog, move, home, pause, resume, jobEnd (and in encodeJob)';
     const max = name === 'connect' || name === 'jobEnd' ? 8192 : 16;
     if (o.steps !== undefined) return Array.isArray(o.steps) && o.steps.length >= 1 && o.steps.length <= max && o.steps.every(step) ? null : `steps: 1 … ${max} entries of { send: "hex", replyBytes?, replyMs? }`;
     return step(o) ? null : 'expected { send: "hex" }, { steps: [...] } or null';

@@ -146,6 +146,9 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
   const caps = { capabilities: ['status', 'job', 'frame'] };
   const good = await checkPlugin(parse(plugin(PROG, { driver: section(caps) })));
   assert.deepEqual(good.errors, []);
+  // jobEnd (like jog, move, home, pause and resume) may answer with a program
+  const jobEndProgram = await checkPlugin(parse(plugin(PROG.replace("c.ok ? { send: 'aa' } : null", "{ program: [{ send: 'aa' }, { read: 6 }] }"), { driver: section(caps) })));
+  assert.deepEqual(jobEndProgram.errors, []);
   const swap = (a: string, b: string) => PROG.replace(a, b);
   for (const [code, re] of [
     [swap("{ read: 8 }", "{ read: 8, x: 1 }"), /frame: program\[1\]/],
@@ -161,7 +164,8 @@ await test('plugin:check accepts job programs, frames and jobEnd, like in Rust',
     [swap("{ read: 12, ep: '88' }", "{ read: 12, ep: '08' }"), /encodeJob: program\[8\]/],
     [swap("if (job.device.transport === 'file') return { data: body };", ''), /file: encodeJob: a file needs/],
     [swap('length: 300', 'length: 9000'), /connect: steps: 1 … 8192/],
-    [swap("c.ok ? { send: 'aa' } : null", "{ program: [{ send: 'aa' }] }"), /jobEnd: program is only allowed/],
+    [swap("if (c.cmd === 'status') return { send: 'a1', replyBytes: 4 };", "if (c.cmd === 'status') return { program: [{ send: 'a1' }] };"), /status: program is only allowed/],
+    [swap("c.ok ? { send: 'aa' } : null", "{ program: [{ send: 'aa', x: 1 }] }"), /jobEnd: program\[0\]/],
   ] as [string, RegExp][]) {
     const r = await checkPlugin(parse(plugin(code, { driver: section(caps) })));
     assert.ok(r.errors.some((e) => re.test(e)), `${re}: ${r.errors.join(' | ')}`);

@@ -158,7 +158,12 @@ struct Encoded {
     steps: Vec<Step>,
     multi: bool,
     session: Option<Value>,
+    /// A program instead of steps (jog, move, home, pause, resume, jobEnd), e.g. packets the controller confirms
+    program: Option<Vec<Op>>,
 }
+
+/// Live commands that may answer with a `program` (frame has its own path)
+const PROGRAM_COMMANDS: [&str; 6] = ["jog", "move", "home", "pause", "resume", "jobEnd"];
 
 /// Most steps one command may have
 const MAX_STEPS: usize = 16;
@@ -329,6 +334,14 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                 delay: delay.min(MAX_STEP_DELAY),
             })
         };
+        if out.get("program").is_some() {
+            let name = cmd.get("cmd").and_then(|c| c.as_str()).unwrap_or("");
+            if !PROGRAM_COMMANDS.contains(&name) {
+                return Err(Self::driver_err_str(format!("program is not allowed in the answer to {name}")));
+            }
+            let ops = program::parse(&out).map_err(Self::driver_err_str)?;
+            return Ok(Some(Encoded { steps: Vec::new(), multi: true, session: None, program: ops }));
+        }
         let max = match cmd.get("cmd").and_then(|c| c.as_str()) {
             Some("connect" | "jobEnd") => MAX_CONNECT_STEPS,
             _ => MAX_STEPS,
@@ -338,7 +351,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
             Some(_) => return Err(Self::driver_err_str(format!("steps: 1 … {max} entries expected"))),
             None => (vec![step(&out)?], false),
         };
-        Ok(Some(Encoded { steps, multi, session: out.get("session").cloned() }))
+        Ok(Some(Encoded { steps, multi, session: out.get("session").cloned(), program: None }))
     }
 
     fn driver_err_str(e: String) -> String {
@@ -350,6 +363,16 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
     fn command(&mut self, cmd: Value) -> Result<Option<Value>, String> {
         let Some(enc) = self.encode(&cmd)? else { return Ok(None) };
         let name = cmd.get("cmd").and_then(|c| c.as_str());
+        if let Some(ops) = &enc.program {
+            // Runs to its end: Stop arrives through the command queue and is acted on afterwards (live commands are
+            // short; a job's own program is the one that checks for Stop)
+            let (_keep, none) = std::sync::mpsc::channel();
+            return match self.run_program(ops, &none, false) {
+                Ok(()) => Ok(Some(Value::Null)),
+                Err(End::Failed(e)) => Err(e),
+                Err(End::Stopped | End::Closed) => Err("abgebrochen".into()),
+            };
+        }
         if let Some(v) = &enc.session {
             if name != Some("connect") {
                 return Err(Self::driver_err_str("session only in the answer to connect".into()));

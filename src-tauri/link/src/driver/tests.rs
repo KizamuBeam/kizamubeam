@@ -1057,6 +1057,8 @@ globalThis.plugin = {
   encodeCommand(c) {
     if (c.cmd === 'connect') return { steps: [{ send: '0b', ep: '06', replyBytes: 2, replyEp: '88', delayMs: 1 }] };
     if (c.cmd === 'status') return { send: 'a0', replyBytes: 6 };
+    if (c.cmd === 'move') return { program: [pk('ee' + Math.round(c.x).toString(16).padStart(2, '0'))] };
+    if (c.cmd === 'home') return { program: [{ send: '12' }, { expect: '99', ms: 50, error: 'no home' }] };
     return null;
   },
   decode(d) {
@@ -1071,7 +1073,7 @@ globalThis.plugin = {
 "#;
 
 fn board_streamer(board: &FakeBoard) -> (DriverStreamer<FakeBoard, Log>, Log) {
-    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"pollMs":50,"stopSequence":"00ff","capabilities":["status","job"]}"#).unwrap();
+    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"pollMs":50,"stopSequence":"00ff","capabilities":["status","job","move","home"]}"#).unwrap();
     let log = Log::default();
     let s = DriverStreamer::connect(js(PACKET_DRIVER), m, board.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
     (s, log)
@@ -1150,4 +1152,31 @@ fn a_job_without_status_waits_for_the_drivers_estimate() {
     s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
     assert_eq!(log.last(), "done true ");
     assert!(start.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn live_commands_may_answer_with_a_program() {
+    let board = FakeBoard::default();
+    board.0.lock().unwrap().bad_left = 1;
+    let (mut s, log) = board_streamer(&board);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("G0 X20 Y10".into()), &rx);
+    assert_eq!(log.last(), "ok");
+    let sent: Vec<String> = board.0.lock().unwrap().sent.iter().map(|b| to_hex(b)).collect();
+    assert_eq!(sent, ["ee14", "ee14"], "a damaged move packet is written again");
+    // A failed program reaches the console as an error
+    s.handle_cmd(Cmd::Line("$H".into()), &rx);
+    assert_eq!(log.last(), "error: no home");
+}
+
+#[test]
+fn status_may_not_answer_with_a_program() {
+    let src = JS_DRIVER.replace("case 'status': return { send: 'b1', replyBytes: 9 };", "case 'status': return { program: [{ send: 'b1' }] };");
+    let (mut s, _ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Realtime(b'?'), &rx);
+    for _ in 0..3 {
+        let _ = s.poll();
+    }
+    assert!(log.has("program is not allowed in the answer to status"), "{:?}", log.0.lock().unwrap());
 }

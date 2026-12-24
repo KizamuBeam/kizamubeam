@@ -88,6 +88,10 @@ transport (Ruida: scrambled with the magic byte; a checksum and an acknowledgeme
 them for the whole connection and uses them without calling the driver again; `session` in any other answer is an
 error.
 
+`jog`, `move`, `home`, `pause`, `resume` and `jobEnd` may also answer with a `program` (see `encodeJob`), for
+controllers that take even a single move only as a packet they confirm through their status (K40). The host runs it
+to its end and answers `ok`, or the program's error; no reply is decoded. `connect` and `status` keep to `send`/`steps`.
+
 | `cmd` | Fields | Capability |
 | --- | --- | --- |
 | `connect` | `device`: `{ name, bedW, bedH, baud, laser, transport, settings }`; `transport` is `serial`, `tcp`, `udp` or `usb` (`file` when encoding a job for saving), `settings` the values of `driver.settings` | always asked once on connect; `null` = no handshake |
