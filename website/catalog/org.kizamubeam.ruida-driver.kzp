@@ -2,7 +2,7 @@
  "format": "kizamubeam-pack",
  "formatVersion": 2,
  "id": "org.kizamubeam.ruida-driver",
- "version": "1.0.0",
+ "version": "1.1.0",
  "name": {
   "en": "Ruida driver (reference)",
   "de": "Ruida-Treiber (Referenz)",
@@ -42,6 +42,15 @@
     },
     "pollMs": 250,
     "stopSequence": "d209",
+    "discover": {
+     "transport": "udp",
+     "send": "0261d4890df7",
+     "expect": [
+      "c6",
+      "d4090df7"
+     ],
+     "waitMs": 600
+    },
     "capabilities": [
      "status",
      "jog",

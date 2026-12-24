@@ -1,7 +1,7 @@
 {
  "format": "kizamubeam-catalog",
  "version": 1,
- "generated": "2026-12-24T15:42:28.516Z",
+ "generated": "2026-12-24T16:46:09.093Z",
  "packs": [
   {
    "id": "org.kizamubeam.box-composer",
@@ -221,7 +221,7 @@
   },
   {
    "id": "org.kizamubeam.ruida-driver",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "name": {
     "en": "Ruida driver (reference)",
     "de": "Ruida-Treiber (Referenz)",
@@ -244,10 +244,31 @@
    ],
    "pluginApi": 1,
    "codeSize": 8547,
+   "drivers": [
+    {
+     "id": "org.kizamubeam.driver.ruida",
+     "name": {
+      "en": "Ruida (reference driver)",
+      "de": "Ruida (Referenztreiber)",
+      "it": "Ruida (driver di riferimento)"
+     },
+     "discover": {
+      "transport": "udp",
+      "port": 50200,
+      "localPort": 40200,
+      "send": "0261d4890df7",
+      "expect": [
+       "c6",
+       "d4090df7"
+      ],
+      "waitMs": 600
+     }
+    }
+   ],
    "source": "https://github.com/KizamuBeam/kizamubeam/tree/main/plugins/ruida-driver",
    "file": "org.kizamubeam.ruida-driver.kzp",
-   "sha256": "6878766fa86b5fd7c3420317f066ebc9c4d47ed913c9ad3f7f7c178b8799870f",
-   "size": 12722
+   "sha256": "fe993802fdfc6c27d67278f66645d9a4640788518eccf5c0fae9f379be7a4a07",
+   "size": 12874
   },
   {
    "id": "org.kizamubeam.ruler",
