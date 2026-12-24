@@ -9,6 +9,7 @@ import ClipperLib, { EndType, JoinType } from 'clipper-lib';
 import { shownText } from './vartext';
 import { t } from './i18n';
 import { isStrokeOpentype, loadStrokeFont } from './strokeFonts';
+import { placedCenterline } from './textCenterline';
 import roboto400 from '@fontsource/roboto/files/roboto-latin-400-normal.woff?inline';
 import roboto700 from '@fontsource/roboto/files/roboto-latin-700-normal.woff?inline';
 import roboto400i from '@fontsource/roboto/files/roboto-latin-400-italic.woff?inline';
@@ -339,10 +340,12 @@ export function textGlyphSubs(t: TextShape, font: opentype.Font): SubPath[][] {
   const offset = emboldenOffset(t.embolden, t.size);
   t = fitText(t, font);
   const scale = t.size / font.unitsPerEm;
+  const centre = !!t.centerline && !isStrokeOpentype(font);
   const glyphs: PlacedGlyph[] = [];
   for (const ln of textLines(t, font))
     ln.glyphs.forEach((g, i) => {
-      let subs = commandsToSubs(g.getPath(ln.xs[i], ln.y, t.size).commands);
+      // Centre line: an outline font drawn as single strokes (glyph skeleton); single-line fonts already are
+      let subs = centre ? placedCenterline(font, g, ln.xs[i], ln.y, t.size) : commandsToSubs(g.getPath(ln.xs[i], ln.y, t.size).commands);
       // Gestauchte Zeile (Höchstbreite): Glyphe um ihren Anfang waagerecht zusammenschieben
       if (ln.sx !== 1) for (const sp of subs) for (const n of sp.nodes) squeezeNode(n, ln.xs[i], ln.sx);
       if (offset) subs = offsetContours(subs, offset);
@@ -352,7 +355,7 @@ export function textGlyphSubs(t: TextShape, font: opentype.Font): SubPath[][] {
   const placed = t.path && t.path.sub.nodes.length > 1 ? placeOnPath(glyphs, t.path, t.align) : glyphs.map((g) => g.subs);
   // Unite overlapping expanded glyphs so even-odd filling does not punch holes at intersections.
   // Single-line strokes have no area to weld; only their widened outlines (offset) are united.
-  const weld = isStrokeOpentype(font) ? !!offset : t.weld || (offset && placed.length > 1);
+  const weld = isStrokeOpentype(font) || centre ? !!offset : t.weld || (offset && placed.length > 1);
   return weld ? [weldGlyphs(placed)] : placed;
 }
 
@@ -369,7 +372,7 @@ export interface GlyphRun {
  */
 export function textGlyphRuns(t: TextShape, font: opentype.Font): GlyphRun[] | null {
   // Single-line glyphs are open strokes: a PDF font cannot hold them, they are exported as paths
-  if (isStrokeOpentype(font)) return null;
+  if (isStrokeOpentype(font) || t.centerline) return null;
   if (t.weld || emboldenOffset(t.embolden, t.size)) return null;
   t = fitText(t, font);
   const size = t.size;

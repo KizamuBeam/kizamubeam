@@ -143,6 +143,46 @@ await test('Design check warns about single-line text on a fill layer, not on a 
   }
 });
 
+await test('Raster fill: nonzero rule keeps counters open and fills overlapping contours', async () => {
+  const { fillNonzero } = await import('../src/textCenterline');
+  const sq = (x0: number, y0: number, x1: number, y1: number, rev = false) => {
+    const p = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    return rev ? p.reverse() : p;
+  };
+  const ringG = fillNonzero([sq(0, 0, 10, 10), sq(3, 3, 7, 7, true)], 10, 10);
+  assert.equal(ringG[5 * 10 + 5], 255, 'counter stays empty');
+  assert.equal(ringG[1 * 10 + 1], 0, 'stroke is ink');
+  const overlap = fillNonzero([sq(0, 0, 6, 6), sq(4, 4, 10, 10)], 10, 10);
+  assert.equal(overlap[5 * 10 + 5], 0, 'overlap of two same-direction contours is ink');
+});
+
+await test('Centre line turns outline letters into single strokes', async () => {
+  const opentype = (await import('opentype.js')).default;
+  const buf = readFileSync('node_modules/@fontsource/roboto/files/roboto-latin-400-normal.woff');
+  const font = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+  const outline = textToSubs(text('Roboto', 'l'), font);
+  assert.ok(outline.every((sp) => sp.closed));
+  const l = textToSubs(text('Roboto', 'l', { centerline: true }), font);
+  assert.equal(l.length, 1);
+  assert.ok(!l[0].closed);
+  const ox = outline.flatMap((sp) => sp.nodes.map((n) => n.x));
+  const oy = outline.flatMap((sp) => sp.nodes.map((n) => n.y));
+  const mid = (Math.min(...ox) + Math.max(...ox)) / 2;
+  for (const n of l[0].nodes) assert.ok(Math.abs(n.x - mid) < 0.1, `on the stem centre: ${n.x} vs ${mid}`);
+  const ly = l[0].nodes.map((n) => n.y);
+  // Ends reach close to the letter's ends (thinning alone stops half a stroke short)
+  assert.ok(Math.min(...ly) - Math.min(...oy) < 0.25 && Math.max(...oy) - Math.max(...ly) < 0.25, `ends ${Math.min(...ly)}..${Math.max(...ly)} vs ${Math.min(...oy)}..${Math.max(...oy)}`);
+  // o becomes one closed loop; the dot of i stays as a small ring
+  const o = textToSubs(text('Roboto', 'o', { centerline: true }), font);
+  assert.equal(o.length, 1);
+  assert.ok(o[0].closed);
+  const i = textToSubs(text('Roboto', 'i', { centerline: true }), font);
+  assert.equal(i.length, 2, 'stem and dot');
+  // Widened centre lines are closed outlines; PDF real text is off
+  assert.ok(textToSubs(text('Roboto', 'l', { centerline: true, embolden: { value: 0.3, unit: 'mm' } }), font).every((sp) => sp.closed));
+  assert.equal(textGlyphRuns(text('Roboto', 'l', { centerline: true }), font), null);
+});
+
 if (failed) {
   console.log(`\n${failed} test(s) failed`);
   process.exit(1);

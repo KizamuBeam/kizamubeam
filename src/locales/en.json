@@ -6551,5 +6551,8 @@
   "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "For engravings with one line per stroke: put on a line layer",
   "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Single-line font “{font}” on a fill layer is not lasered: put the text on a line layer.",
   "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Bundled single-line fonts ({n}) and their licences",
-  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "These fonts draw every stroke as one line and are listed under “Single-line fonts” in every font selection. They may be used freely, also for laser work you sell."
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "These fonts draw every stroke as one line and are listed under “Single-line fonts” in every font selection. They may be used freely, also for laser work you sell.",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "Centerline: draw every letter as a single line (turns any font into a single-line font, for line layers)",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Text with centerline on a fill layer is not lasered: put the text on a line layer.",
+  "Mittellinie|Text": "Centerline"
 }

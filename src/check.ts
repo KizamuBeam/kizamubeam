@@ -277,14 +277,15 @@ export function checkFallbackFonts(
     });
 }
 
-/** Single-line fonts are open strokes: on a fill layer nothing would be lasered (unless embolden widens them) */
+/** Single-line fonts and centre-line text are open strokes: on a fill layer nothing would be lasered (unless embolden widens them) */
 export function checkStrokeTextOnFill(inp: CheckInput, out: CheckIssue[]) {
   const parked = parkedObjs(inp.objs, inp.bed, inp.layer);
   for (const top of inp.objs) {
     if (parked.has(top)) continue;
     for (const [o, m] of outputLeaves([top])) {
       const s = o.shape;
-      if (s.kind !== 'text' || !isStrokeFont(s.font)) continue;
+      const stroke = s.kind === 'text' && isStrokeFont(s.font);
+      if (s.kind !== 'text' || (!stroke && !s.centerline)) continue;
       const L = inp.layer(o.layer);
       if (!L.output || L.mode !== 'fill') continue;
       try {
@@ -297,7 +298,9 @@ export function checkStrokeTextOnFill(inp: CheckInput, out: CheckIssue[]) {
         key: `stroke-fill:${o.id}`,
         kind: 'font',
         level: 'warn',
-        msg: t('Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.', { font: s.font }),
+        msg: stroke
+          ? t('Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.', { font: s.font })
+          : t('Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.'),
         objs: [top],
         lines: b ? [boxLine(b)] : [],
         pts: [],

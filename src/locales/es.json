@@ -6551,5 +6551,8 @@
   "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "Para grabados con una línea por trazo: colocar en una capa de línea",
   "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "La fuente de una línea «{font}» en una capa de relleno no se graba: pon el texto en una capa de línea.",
   "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Fuentes de una línea incluidas ({n}) y sus licencias",
-  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Estas fuentes dibujan cada trazo como una sola línea y aparecen en cada selector de fuentes en «Fuentes de una línea». Se pueden usar libremente, también para trabajos láser que vendas."
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Estas fuentes dibujan cada trazo como una sola línea y aparecen en cada selector de fuentes en «Fuentes de una línea». Se pueden usar libremente, también para trabajos láser que vendas.",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "Línea central: dibujar cada letra como una sola línea (convierte cualquier fuente en una de una línea, para capas de línea)",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "El texto con línea central en una capa de relleno no se graba: pon el texto en una capa de línea.",
+  "Mittellinie|Text": "Línea central"
 }

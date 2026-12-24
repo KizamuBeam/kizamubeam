@@ -15,6 +15,7 @@ La **barra del testo** sotto la barra delle modifiche numeriche contiene tutte l
 | Opzione | Effetto |
 |---|---|
 | **Unisci** | Fonde le lettere sovrapposte in un unico contorno, per font corsivi o spaziatura stretta. |
+| **Linea centrale** | Disegna ogni lettera lungo il centro dei suoi tratti, così qualsiasi font funziona come un font a linea singola (vedi sotto). |
 | **Ispessisci contorno** | Ispessisce i contorni del testo selezionato, che rimane modificabile. Inserisci il valore per bordo in millimetri o in percentuale della dimensione del carattere. Puoi usarlo anche con il grassetto; imposta `0` per disattivarlo. Il cambio di unità converte ogni testo selezionato con la sua dimensione, così la geometria resta invariata. |
 | **A capo** / **Larghezza massima** | Manda a capo alle parole alla larghezza della casella; la casella cresce verso il basso. Trascinando le maniglie laterali il testo si ridistribuisce. |
 | **Altezza max.** | Riduce in modo uniforme un blocco che diventa troppo alto. |
@@ -46,8 +47,10 @@ KizamuBeam ne include dodici, in ogni elenco dei font sotto **Font a linea singo
 
 - Metti il testo su un livello **Linea**. Su un livello di riempimento non verrebbe inciso nulla; il controllo del progetto lo segnala.
 - **Grassetto** sceglie il taglio più marcato dove la famiglia ne ha uno (Hershey Sans, Serif e Script); **Corsivo** sceglie il taglio corsivo (Hershey Serif, EMS Readability, EMS Nixish) oppure inclina le lettere.
-- L’**ispessimento del contorno** trasforma le linee in contorni chiusi larghi il doppio dell’ispessimento, con estremità arrotondate, per esempio per riempirli.
-- **Salda** non ha effetto e l’esportazione PDF scrive questi testi come tracciati.
+- **Ispessisci contorno** trasforma le linee in contorni chiusi larghi il doppio dell’ispessimento, con estremità arrotondate, per esempio per riempirli.
+- **Unisci** non ha effetto e l’esportazione PDF scrive questi testi come tracciati.
+
+**Qualsiasi font come font a linea singola:** attiva **Linea centrale** nella barra del testo. Ogni lettera del testo selezionato viene allora disegnata lungo il centro dei suoi tratti, come con un font a linea singola, e resta modificabile. Funziona meglio con font senza grazie di peso normale; le grazie diventano brevi monconi e i punti di i, ä o del punto fermo diventano piccoli anelli. La prima volta ogni lettera richiede un attimo, poi è immediato.
 
 I font si possono usare liberamente, anche per lavori laser venduti (SIL Open Font License; i font Hershey con una propria licenza libera). **File → Font …** mostra le loro licenze.
 

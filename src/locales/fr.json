@@ -6551,5 +6551,8 @@
   "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "Pour des gravures avec une seule ligne par trait : placer sur un calque de ligne",
   "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "La police monoligne « {font} » sur un calque de remplissage n’est pas gravée : place le texte sur un calque de ligne.",
   "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Polices monoligne fournies ({n}) et leurs licences",
-  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Ces polices tracent chaque trait d’une seule ligne et figurent dans chaque choix de police sous « Polices monoligne ». Elles peuvent être utilisées librement, y compris pour des travaux laser vendus."
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Ces polices tracent chaque trait d’une seule ligne et figurent dans chaque choix de police sous « Polices monoligne ». Elles peuvent être utilisées librement, y compris pour des travaux laser vendus.",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "Ligne médiane : tracer chaque lettre d’une seule ligne (transforme toute police en police monoligne, pour les calques de ligne)",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Un texte en ligne médiane sur un calque de remplissage n’est pas gravé : place le texte sur un calque de ligne.",
+  "Mittellinie|Text": "Ligne médiane"
 }

@@ -15,6 +15,7 @@ The **text toolbar** below the numeric edits toolbar holds all text options: fon
 | Option | What it does |
 |---|---|
 | **Weld** | Merges overlapping letters into one outline, for script fonts or tight letter spacing. |
+| **Centerline** | Draws every letter along the middle of its strokes, so any font works like a single-line font (see below). |
 | **Bold offset** | Thickens the outlines of the selected text while keeping it editable. Enter the offset per edge in millimetres or as a percentage of the font size. It works with the Bold font style; set it to `0` to turn it off. Switching the unit converts each selected text with its own font size, so the geometry stays the same. |
 | **Wrap** / **Max width** | Breaks lines at word boundaries at the box width; the box grows downward. Dragging the side handles reflows the text. |
 | **Max. height** | Scales a block that gets too tall down evenly. |
@@ -48,6 +49,8 @@ KizamuBeam ships twelve of them, in every font list under **Single-line fonts** 
 - **Bold** picks the heavier cut where the family has one (Hershey Sans, Serif and Script); **Italic** picks the italic cut (Hershey Serif, EMS Readability, EMS Nixish) or slants the letters.
 - **Bold offset** turns the lines into closed outlines of twice the offset in width, with round ends, for example to fill them.
 - **Weld** has no effect, and PDF export writes these texts as paths.
+
+**Any font as a single-line font:** turn on **Centerline** in the text toolbar. Every letter of the selected text is then drawn along the middle of its strokes, as with a single-line font, and stays editable. It works best with sans-serif fonts of regular weight; serifs become short stubs, and the dots of i, ä or a period become small rings. The first use of each letter takes a moment, after that it is instant.
 
 The fonts are free to use, also for laser work you sell (SIL Open Font License; the Hershey fonts with a free licence of their own). **File → Fonts …** lists their licences.
 

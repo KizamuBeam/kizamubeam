@@ -349,6 +349,8 @@ export interface TextShape {
   rtl?: boolean;
   /** Buchstaben schweißen: überlappende Glyphen zu einer Kontur verschmelzen */
   weld?: boolean;
+  /** Centre line: draw each glyph as its skeleton (open single strokes) instead of its outline */
+  centerline?: boolean;
   /** Text auf Pfad: die Grundlinie folgt dieser Kurve */
   path?: TextPath;
   /** Variabler Text: Platzhalter wie %# (Seriennummer), %Y (Jahr) oder %0 (CSV-Spalte) werden ersetzt */

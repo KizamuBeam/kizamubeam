@@ -6551,5 +6551,8 @@
   "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "用于每笔一条线的雕刻：放在线条图层上",
   "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "填充图层上的单线字体“{font}”不会被激光加工：请将文字放到线条图层上。",
   "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "内置单线字体（{n}）及其许可证",
-  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "这些字体将每一笔画绘制为一条线，可在每个字体选择中的“单线字体”下找到。可自由使用，包括用于出售的激光作品。"
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "这些字体将每一笔画绘制为一条线，可在每个字体选择中的“单线字体”下找到。可自由使用，包括用于出售的激光作品。",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "中心线：将每个字母绘制为单条线（把任意字体变为单线字体，用于线条图层）",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "填充图层上的中心线文字不会被激光加工：请将文字放到线条图层上。",
+  "Mittellinie|Text": "中心线"
 }

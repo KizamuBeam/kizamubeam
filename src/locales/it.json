@@ -6551,5 +6551,8 @@
   "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "Per incisioni con una linea per tratto: mettere su un livello linea",
   "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Il font a linea singola «{font}» su un livello di riempimento non viene inciso: metti il testo su un livello linea.",
   "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Font a linea singola inclusi ({n}) e le loro licenze",
-  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Questi font disegnano ogni tratto come una sola linea e si trovano in ogni selezione dei font sotto «Font a linea singola». Si possono usare liberamente, anche per lavori laser venduti."
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Questi font disegnano ogni tratto come una sola linea e si trovano in ogni selezione dei font sotto «Font a linea singola». Si possono usare liberamente, anche per lavori laser venduti.",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "Linea centrale: disegna ogni lettera come una sola linea (trasforma qualsiasi font in un font a linea singola, per livelli linea)",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Il testo con linea centrale su un livello di riempimento non viene inciso: metti il testo su un livello linea.",
+  "Mittellinie|Text": "Linea centrale"
 }

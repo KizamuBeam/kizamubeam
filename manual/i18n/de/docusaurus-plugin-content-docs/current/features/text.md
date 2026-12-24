@@ -15,6 +15,7 @@ Die **Textleiste** unter der Eigenschaftenleiste enthält alle Textoptionen: Sch
 | Option | Wirkung |
 |---|---|
 | **Vereinen** | Verschmilzt überlappende Buchstaben zu einer Kontur, für Schreibschriften oder engen Zeichenabstand. |
+| **Mittellinie** | Zeichnet jeden Buchstaben entlang der Mitte seiner Striche, so wirkt jede Schrift wie eine Einlinienschrift (siehe unten). |
 | **Konturverstärkung** | Verstärkt die Konturen des ausgewählten Texts. Der Text bleibt editierbar. Gib den Versatz pro Kante in Millimetern oder als Prozentsatz der Schriftgröße ein. Die Verstärkung lässt sich mit dem Fettschnitt kombinieren; `0` schaltet sie aus. Der Einheitenwechsel rechnet jeden ausgewählten Text mit seiner eigenen Schriftgröße um, die Geometrie bleibt also gleich. |
 | **Umbrechen** / **Max. Breite** | Bricht Zeilen an Wortgrenzen bei der Rahmenbreite um; der Rahmen wächst nach unten. Ziehen an den seitlichen Griffen bricht den Text neu um. |
 | **Max. Höhe** | Verkleinert einen zu hohen Block gleichmäßig. |
@@ -47,7 +48,9 @@ KizamuBeam liefert zwölf davon mit, in jeder Schriftauswahl unter **Einliniensc
 - Lege den Text auf einen **Linien**-Layer. Auf einem Füll-Layer würde nichts gelasert; die Konstruktionsprüfung warnt davor.
 - **Fett** nimmt den kräftigeren Schnitt, wo die Familie einen hat (Hershey Sans, Serif und Script); **Kursiv** nimmt den kursiven Schnitt (Hershey Serif, EMS Readability, EMS Nixish) oder neigt die Buchstaben.
 - Die **Konturverstärkung** macht aus den Linien geschlossene Umrisse mit der doppelten Verstärkung als Breite und runden Enden, etwa zum Füllen.
-- **Verschweißen** wirkt nicht, und der PDF-Export schreibt diese Texte als Pfade.
+- **Vereinen** wirkt nicht, und der PDF-Export schreibt diese Texte als Pfade.
+
+**Jede Schrift als Einlinienschrift:** Schalte **Mittellinie** in der Textleiste ein. Jeder Buchstabe des gewählten Texts wird dann entlang der Mitte seiner Striche gezeichnet, wie bei einer Einlinienschrift, und bleibt bearbeitbar. Am besten klappt das mit serifenlosen Schriften in normaler Stärke; Serifen werden zu kurzen Stummeln, die Punkte von i, ä oder einem Satzpunkt zu kleinen Ringen. Beim ersten Mal braucht jeder Buchstabe einen Moment, danach geht es sofort.
 
 Die Schriften dürfen frei verwendet werden, auch für verkaufte Laserarbeiten (SIL Open Font License; die Hershey-Schriften mit einer eigenen freien Lizenz). **Datei → Schriften …** zeigt ihre Lizenzen.
 
