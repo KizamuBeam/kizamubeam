@@ -37,6 +37,7 @@ Questo capitolo descrive ogni parte di KizamuBeam, una pagina per argomento. Se 
 | [Asse rotante](rotary.md) | Incidere tazze, bicchieri e altri oggetti rotondi |
 | [Fotocamera](camera.md) | Immagine della fotocamera, calibrazione, fotocamera sulla testa, posizionare progetti sui pezzi |
 | [Stampa e taglia e maschere](print-and-cut.md) | Ritagliare fogli stampati, piastre di supporto per le serie |
+| [Modalità passante](pass-through.md) | Incidere a sezioni pezzi più lunghi dell'area di lavoro |
 | [Controllo remoto](remote-control.md) | Usare un laser collegato a un altro computer |
 | [Macchina virtuale](virtual-machine.md) | Un laser simulato per provare senza hardware |
 | [Plugin driver](driver-plugins.md) | Controller che KizamuBeam non conosce ancora, collegati con un driver da un'estensione |

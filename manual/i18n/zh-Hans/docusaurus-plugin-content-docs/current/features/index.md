@@ -37,6 +37,7 @@ description: KizamuBeam 功能概览，从绘图到机器控制，每个主题�
 | [旋转轴](rotary.md) | 雕刻杯子、玻璃杯和其他圆形物体 |
 | [摄像头](camera.md) | 摄像头叠加、校准、激光头摄像头、在工件上放置设计 |
 | [打印后切割和治具](print-and-cut.md) | 切割打印好的纸张，用于批量加工的固定板 |
+| [穿透模式](pass-through.md) | 分段雕刻长于工作区的工件 |
 | [远程控制](remote-control.md) | 使用连接在另一台电脑上的激光机 |
 | [虚拟机](virtual-machine.md) | 无需硬件即可试验的模拟激光机 |
 | [驱动插件](driver-plugins.md) | 通过扩展中的驱动连接 KizamuBeam 尚不认识的控制器 |

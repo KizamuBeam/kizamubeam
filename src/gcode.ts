@@ -972,6 +972,8 @@ export interface JobInput {
   overlay?: boolean;
   /** Scan-Versatz des Geräts anwenden; Standard: nur im echten Job, die Vorschau zeigt den Entwurf */
   scanOffset?: boolean;
+  /** Keep parts outside the work area (pass-through mode cuts the job into sections afterwards) */
+  noPark?: boolean;
 }
 
 // ---------- Geometrie ----------
@@ -2595,7 +2597,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
   let roots = inp.only ?? doc.objs;
   // Parts parked completely outside the work area are not lasered. Only with absolute coordinates: relative jobs
   // ignore the bed position, and with a rotary y is the circumference
-  const parked = device.startFrom !== 'absolute' || rotaryOn(device) ? new Set<Obj>() : jobParkedObjs(roots, doc.bed, layerOf);
+  const parked = inp.noPark || device.startFrom !== 'absolute' || rotaryOn(device) ? new Set<Obj>() : jobParkedObjs(roots, doc.bed, layerOf);
   if (parked.size) {
     roots = roots.filter((o) => !parked.has(o));
     warnings.push(tn('{n} Objekt liegt ganz außerhalb des Arbeitsbereichs (geparkt) und wird nicht gelasert.', '{n} Objekte liegen ganz außerhalb des Arbeitsbereichs (geparkt) und werden nicht gelasert.', parked.size));

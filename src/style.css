@@ -7306,3 +7306,9 @@ div.jg-warn, div.jg-error { background: color-mix(in srgb, currentColor 9%, tran
   fill: var(--accent);
   cursor: grab;
 }
+
+/* Pass-through mode (passThroughDialog.ts) */
+.pt-dialog select { min-width: 14em; }
+.pt-dialog .pt-len { width: 7em; }
+.pt-dialog .pt-sketch { display: block; margin: 6px 0; color: var(--muted, #888); }
+.pt-dialog .pt-list .conn-row { margin: 4px 0; }

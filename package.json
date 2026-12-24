@@ -115,6 +115,7 @@
     "test:vecformats": "node scripts/run-ts.mjs scripts/vecformats-test.ts",
     "test:close-tab": "node scripts/run-ts.mjs scripts/close-tab-test.ts",
     "test:printcut": "node scripts/run-ts.mjs scripts/printcut-test.ts",
+    "test:passthrough": "node scripts/run-ts.mjs scripts/passthrough-test.ts",
     "test:print": "node scripts/run-ts.mjs scripts/print-test.ts",
     "test:jig": "node scripts/run-ts.mjs scripts/jig-test.ts",
     "test:arcs": "node scripts/run-ts.mjs scripts/arcs-test.ts",
