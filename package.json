@@ -98,6 +98,7 @@
     "test:notes": "node scripts/run-ts.mjs scripts/notes-test.ts",
     "test:guides": "node scripts/run-ts.mjs scripts/guides-test.ts",
     "test:fonts": "node scripts/run-ts.mjs scripts/fonts-test.ts",
+    "test:stroke-fonts": "node scripts/run-ts.mjs scripts/stroke-fonts-test.ts",
     "test:testphoto": "node scripts/run-ts.mjs scripts/testphoto-test.ts",
     "test:workpieces": "node scripts/run-ts.mjs scripts/workpieces-test.ts",
     "test:bgremove": "node scripts/run-ts.mjs scripts/bgremove-test.ts",

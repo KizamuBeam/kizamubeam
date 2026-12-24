@@ -61,6 +61,7 @@
         "Boolean operations, offset, node editing across several objects at once, trimming, and snapping to nodes, midpoints and intersections",
         "Simplify and smooth paths with a live preview, right-click menus that offer what fits the object, and isolating a selection to work on it undisturbed",
         "Text on a path, welded letters and true outlines from your system fonts",
+        "Twelve single-line engraving fonts built in (Hershey, EMS, Relief SingleLine): every stroke is lasered once as a line",
         "Font manager: search all Google Fonts with preview and install them in one click, add your own TTF/OTF files, favorites – missing fonts in a project are downloaded for you",
         "Warp text, shapes and images into an arc, bulge, flag or perspective, as clean Bézier curves",
         "Grid and circular arrays with live preview, multi-page projects and a history you can jump back through",

@@ -6546,5 +6546,13 @@
   "Steuerung lehnt ab: {bytes}": "O controlador recusa: {bytes}",
   "Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.": "Driver experimental, ainda não testado em uma máquina. O laser está liberado para este dispositivo.",
   "Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.": "Driver experimental, ainda não testado em uma máquina. Até a liberação, só é possível conectar, mover e enquadrar.",
-  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "Este plugin de driver é experimental e ainda não foi testado em uma máquina. Um driver com defeito pode disparar o laser com a potência errada ou no lugar errado."
+  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "Este plugin de driver é experimental e ainda não foi testado em uma máquina. Um driver com defeito pode disparar o laser com a potência errada ou no lugar errado.",
+  "Einlinienschriften": "Fontes de linha única",
+  "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "Para gravações com uma linha por traço: colocar em uma camada de linha",
+  "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "A fonte de linha única “{font}” em uma camada de preenchimento não é gravada: coloque o texto em uma camada de linha.",
+  "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Fontes de linha única incluídas ({n}) e suas licenças",
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "Estas fontes desenham cada traço como uma única linha e aparecem em toda seleção de fontes em “Fontes de linha única”. Podem ser usadas livremente, inclusive em trabalhos a laser vendidos.",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "Linha central: desenhar cada letra como uma única linha (transforma qualquer fonte em fonte de linha única, para camadas de linha)",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Texto com linha central em uma camada de preenchimento não é gravado: coloque o texto em uma camada de linha.",
+  "Mittellinie|Text": "Linha central"
 }

@@ -6546,5 +6546,13 @@
   "Steuerung lehnt ab: {bytes}": "The controller refuses: {bytes}",
   "Experimenteller Treiber, noch nicht an der Maschine getestet. Der Laser ist für dieses Gerät freigegeben.": "Experimental driver, not yet tested on a machine. The laser is unlocked for this device.",
   "Experimenteller Treiber, noch nicht an der Maschine getestet. Bis zur Freigabe sind nur Verbinden, Fahren und Rahmen möglich.": "Experimental driver, not yet tested on a machine. Until it is unlocked, only connecting, moving and framing are possible.",
-  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "This driver plugin is experimental and has not been tested on a machine yet. A faulty driver can fire the laser with the wrong power or in the wrong place."
+  "Dieses Treiber-Plugin ist experimentell und wurde noch nicht an einer Maschine getestet. Ein fehlerhafter Treiber kann den Laser mit falscher Leistung oder an der falschen Stelle feuern.": "This driver plugin is experimental and has not been tested on a machine yet. A faulty driver can fire the laser with the wrong power or in the wrong place.",
+  "Einlinienschriften": "Single-line fonts",
+  "Für Gravuren mit einer Linie je Strich: auf einen Linien-Layer legen": "For engravings with one line per stroke: put on a line layer",
+  "Einlinienschrift „{font}“ auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Single-line font “{font}” on a fill layer is not lasered: put the text on a line layer.",
+  "Mitgelieferte Einlinienschriften ({n}) und ihre Lizenzen": "Bundled single-line fonts ({n}) and their licences",
+  "Diese Schriften zeichnen jeden Strich als eine Linie und sind in jeder Schriftauswahl unter „Einlinienschriften“ zu finden. Sie dürfen frei verwendet werden, auch für verkaufte Laserarbeiten.": "These fonts draw every stroke as one line and are listed under “Single-line fonts” in every font selection. They may be used freely, also for laser work you sell.",
+  "Mittellinie: jeden Buchstaben als einzelne Linie zeichnen (macht aus jeder Schrift eine Einlinienschrift, für Linien-Layer)": "Centerline: draw every letter as a single line (turns any font into a single-line font, for line layers)",
+  "Text mit Mittellinie auf einem Füll-Layer wird nicht gelasert: Lege den Text auf einen Linien-Layer.": "Text with centerline on a fill layer is not lasered: put the text on a line layer.",
+  "Mittellinie|Text": "Centerline"
 }

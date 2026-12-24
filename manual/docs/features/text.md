@@ -15,6 +15,7 @@ The **text toolbar** below the numeric edits toolbar holds all text options: fon
 | Option | What it does |
 |---|---|
 | **Weld** | Merges overlapping letters into one outline, for script fonts or tight letter spacing. |
+| **Centerline** | Draws every letter along the middle of its strokes, so any font works like a single-line font (see below). |
 | **Bold offset** | Thickens the outlines of the selected text while keeping it editable. Enter the offset per edge in millimetres or as a percentage of the font size. It works with the Bold font style; set it to `0` to turn it off. Switching the unit converts each selected text with its own font size, so the geometry stays the same. |
 | **Wrap** / **Max width** | Breaks lines at word boundaries at the box width; the box grows downward. Dragging the side handles reflows the text. |
 | **Max. height** | Scales a block that gets too tall down evenly. |
@@ -37,6 +38,21 @@ When a project uses a font that is missing on this computer, KizamuBeam offers t
 In the browser version, Chromium-based browsers can use the fonts installed on your computer after you allow it once; otherwise Roboto is used when converting text to paths.
 
 The default font and size for new texts are set under **Edit → Settings → Appearance → Text tool**.
+
+## Single-line fonts
+
+Normal fonts are outlines: on a line layer the laser traces the edge of every letter, and a fill layer fills it in. **Single-line fonts** draw every stroke as one open line instead, so each stroke is lasered once. They are made for fine engraving with a line layer, for scoring, and for pens and drag knives.
+
+KizamuBeam ships twelve of them, in every font list under **Single-line fonts** (also in the browser version, without installing anything): Relief SingleLine, Hershey Sans, Hershey Serif, Hershey Script, Hershey Gothic English, EMS Readability, EMS Nixish, EMS Tech, EMS Allure, EMS Felix, EMS Elfin and EMS Osmotron. They cover the Latin-1 letters including umlauts, ß and €.
+
+- Put the text on a **Line** layer. On a fill layer nothing would be lasered; the design check warns about it.
+- **Bold** picks the heavier cut where the family has one (Hershey Sans, Serif and Script); **Italic** picks the italic cut (Hershey Serif, EMS Readability, EMS Nixish) or slants the letters.
+- **Bold offset** turns the lines into closed outlines of twice the offset in width, with round ends, for example to fill them.
+- **Weld** has no effect, and PDF export writes these texts as paths.
+
+**Any font as a single-line font:** turn on **Centerline** in the text toolbar. Every letter of the selected text is then drawn along the middle of its strokes, as with a single-line font, and stays editable. It works best with sans-serif fonts of regular weight; serifs become short stubs, and the dots of i, ä or a period become small rings. The first use of each letter takes a moment, after that it is instant.
+
+The fonts are free to use, also for laser work you sell (SIL Open Font License; the Hershey fonts with a free licence of their own). **File → Fonts …** lists their licences.
 
 ## Text on a path
 
