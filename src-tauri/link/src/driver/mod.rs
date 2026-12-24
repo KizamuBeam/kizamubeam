@@ -6,6 +6,7 @@
 //! calling the plugin lives in `manifest`. The contract is described in docs/driver-plugins.md.
 
 pub mod manifest;
+pub mod program;
 pub mod runtime;
 pub mod streamer;
 pub mod usb;

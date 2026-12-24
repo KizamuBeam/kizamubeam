@@ -6540,5 +6540,8 @@
   "Gefunden: {devices}": "已找到：{devices}",
   "Kein passendes USB-Gerät angeschlossen ({ids}).": "未连接匹配的 USB 设备（{ids}）。",
   "USB-Geräte konnten nicht gelesen werden: {error}": "无法读取 USB 设备：{error}",
-  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "搜索驱动支持的已连接 USB 设备"
+  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "搜索驱动支持的已连接 USB 设备",
+  "Steuerung antwortet nicht wie erwartet": "控制器的应答与预期不符",
+  "Steuerung wird nicht bereit": "控制器一直未就绪",
+  "Steuerung lehnt ab: {bytes}": "控制器拒绝：{bytes}"
 }

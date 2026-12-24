@@ -6540,5 +6540,8 @@
   "Gefunden: {devices}": "Encontrado: {devices}",
   "Kein passendes USB-Gerät angeschlossen ({ids}).": "No hay ningún dispositivo USB compatible conectado ({ids}).",
   "USB-Geräte konnten nicht gelesen werden: {error}": "No se pudieron leer los dispositivos USB: {error}",
-  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Buscar dispositivos USB conectados que admite el controlador"
+  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Buscar dispositivos USB conectados que admite el controlador",
+  "Steuerung antwortet nicht wie erwartet": "El controlador no responde como se esperaba",
+  "Steuerung wird nicht bereit": "El controlador no está listo",
+  "Steuerung lehnt ab: {bytes}": "El controlador rechaza: {bytes}"
 }

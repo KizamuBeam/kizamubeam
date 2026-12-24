@@ -759,10 +759,30 @@ export type DriverCommand =
   | { cmd: 'move'; x: number; y: number; feed: number }
   | { cmd: 'home' }
   | { cmd: 'pause' }
-  | { cmd: 'resume' };
+  | { cmd: 'resume' }
+  /** Capability "frame": the frame's corners in one command (e.g. a red-light preview); null: one move per corner */
+  | { cmd: 'frame'; path: [number, number][]; feed: number; device: DriverDevice }
+  /** After every job and driver-encoded frame, also after a stop (ok false): clean up, e.g. source and pointer off */
+  | { cmd: 'jobEnd'; ok: boolean };
 
-/** Answer to a command: one write, several (steps), or null when the driver doesn't support it */
-export type DriverEncoded = ((DriverStep | { steps: DriverStep[] }) & { session?: DriverSession }) | null;
+/**
+ * One operation of a job program, run by the app in order; Stop works between any two and inside every wait.
+ * send: write; read: read up to n bytes and drop them; expect: read until the bytes arrive (fail on a reject or
+ * after ms); poll: write and read until reply[at] & mask == value; delayMs: wait.
+ */
+export type DriverOp =
+  | { send: string }
+  | { read: number; ms?: number }
+  | { expect: string; ms: number; reject?: string[]; error?: string }
+  | { poll: DriverStep & { replyBytes: number }; at: number; mask?: number; value: number; everyMs?: number; ms: number; error?: string };
+export type DriverOpDelay = { delayMs: number };
+export type DriverProgram = { program: (DriverOp | DriverOpDelay)[] };
+
+/**
+ * Answer to a command: one write, several (steps), or null when the driver doesn't support it. connect and jobEnd
+ * may have up to 8192 steps, the others 16; frame may also answer with a program.
+ */
+export type DriverEncoded = ((DriverStep | { steps: DriverStep[] }) & { session?: DriverSession }) | DriverProgram | null;
 
 /** A reply to decode: rx all bytes read, rxs the bytes of each step */
 export interface DriverReply {
@@ -811,8 +831,11 @@ export interface DriverJob {
 export interface Driver {
   encodeCommand(c: DriverCommand): DriverEncoded;
   decode?(r: DriverReply): DriverStatus | null;
-  /** The whole job as one byte string, or as packets the app writes one by one (each acknowledged) */
-  encodeJob?(job: DriverJob): { data: string } | { packets: string[] };
+  /**
+   * The whole job as one byte string, as packets the app writes one by one (each acknowledged), or as a program
+   * for controllers that take a job through a conversation (not for transport "file": that wants data)
+   */
+  encodeJob?(job: DriverJob): { data: string } | { packets: string[] } | DriverProgram;
 }
 
 /** Register a driver's functions with the app */

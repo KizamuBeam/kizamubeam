@@ -52,7 +52,7 @@ Lo sblocco vale solo per questo dispositivo. Viene annullato quando scegli un al
 Cosa può fare un driver dipende dal controller e dal driver. KizamuBeam offre solo ciò che il driver dichiara di supportare:
 
 - **Connessione** e **stato** con posizione (la testa nell'area di lavoro), **spostamento a passi**, **spostamento a una posizione**, **azzeramento**, **Pausa** e **Riprendi**.
-- **Frame** e **Frame del contorno**, angolo per angolo e a laser spento.
+- **Frame** e **Frame del contorno**, angolo per angolo e a laser spento. Alcuni driver lasciano che sia il controller a tracciare il frame, per esempio con il puntatore rosso di un laser galvo o con l'anteprima di un LaserPecker.
 - **Avvia** un lavoro. KizamuBeam lo controlla prima rispetto all'area di lavoro, poi lo passa al driver e osserva lo stato finché il controller ha finito.
 - **Salvare il lavoro come file**: se il driver sa codificare i lavori, il pulsante **Salva** nella finestra Laser mostra il tipo di file del controller invece di “G-Code” e scrive un file da copiare sulla chiavetta USB del controller o da aprire nel suo software.
 

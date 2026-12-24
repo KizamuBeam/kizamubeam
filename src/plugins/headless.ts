@@ -405,7 +405,8 @@ export async function runTool(m: PluginManifest, params: Record<string, unknown>
 /**
  * Driver plugins (#616) run in the machine link (Rust), not here; this check runs the same code in the editor's
  * engines, which share the ABI, with the answers the host accepts: per transport, `connect` (with an optional
- * `session`), every declared capability, `decode` without a reply, and a two-point job as `data` or `packets`.
+ * `session`), every declared capability, `decode` without a reply, `jobEnd`, and a two-point job as `data`,
+ * `packets` or a `program`.
  */
 async function checkDriver(m: PluginManifest, errors: string[], warnings: string[]) {
   const { createEngine, unwrap } = await import('./engine');
@@ -435,8 +436,36 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       }
     }
     const step = (x: unknown) => !!x && typeof x === 'object' && isHex((x as Record<string, unknown>).send ?? '') && ['replyBytes', 'replyMs'].every((k) => (x as Record<string, unknown>)[k] === undefined || (Number.isInteger((x as Record<string, unknown>)[k]) && ((x as Record<string, unknown>)[k] as number) >= 0));
-    if (o.steps !== undefined) return Array.isArray(o.steps) && o.steps.length >= 1 && o.steps.length <= 16 && o.steps.every(step) ? null : 'steps: 1 … 16 entries of { send: "hex", replyBytes?, replyMs? }';
+    if (o.program !== undefined) return name === 'frame' ? programShape(o.program) : 'program is only allowed in the answer to frame (and in encodeJob)';
+    const max = name === 'connect' || name === 'jobEnd' ? 8192 : 16;
+    if (o.steps !== undefined) return Array.isArray(o.steps) && o.steps.length >= 1 && o.steps.length <= max && o.steps.every(step) ? null : `steps: 1 … ${max} entries of { send: "hex", replyBytes?, replyMs? }`;
     return step(o) ? null : 'expected { send: "hex" }, { steps: [...] } or null';
+  };
+  /** A job program as the host reads it (src-tauri/link/src/driver/program.rs); null when it is fine */
+  const programShape = (list: unknown): string | null => {
+    if (!Array.isArray(list) || !list.length || list.length > 1_000_000) return 'program: 1 … 1000000 operations expected';
+    const int = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+    const opt = (v: unknown, max: number) => v === undefined || v === null || int(v, max);
+    const keys = (o: Record<string, unknown>, allowed: string[]) => Object.keys(o).every((k) => allowed.includes(k));
+    const W = 600_000;
+    let bytes = 0;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i] as Record<string, unknown>;
+      let ok = false;
+      if (!o || typeof o !== 'object') ok = false;
+      else if (o.send !== undefined) {
+        ok = keys(o, ['send']) && isHex(o.send, 1);
+        if (ok) bytes += (o.send as string).length / 2;
+      } else if (o.read !== undefined) ok = keys(o, ['read', 'ms']) && int(o.read, 65536) && opt(o.ms, W);
+      else if (o.expect !== undefined) ok = keys(o, ['expect', 'reject', 'ms', 'error']) && isHex(o.expect, 1) && int(o.ms, W) && (o.reject === undefined || (Array.isArray(o.reject) && o.reject.length <= 16 && o.reject.every((r) => isHex(r, 1)))) && (o.error === undefined || typeof o.error === 'string');
+      else if (o.poll !== undefined) {
+        const p = o.poll as Record<string, unknown>;
+        ok = keys(o, ['poll', 'at', 'mask', 'value', 'everyMs', 'ms', 'error']) && !!p && typeof p === 'object' && keys(p, ['send', 'replyBytes', 'replyMs']) && isHex(p.send, 1) && int(p.replyBytes, 65536) && (p.replyBytes as number) > 0 && opt(p.replyMs, W) && int(o.at, 65536) && (o.at as number) < (p.replyBytes as number) && opt(o.mask, 255) && int(o.value, 255) && opt(o.everyMs, W) && int(o.ms, W) && (o.error === undefined || typeof o.error === 'string');
+      } else if (o.delayMs !== undefined) ok = keys(o, ['delayMs']) && int(o.delayMs, W);
+      if (!ok) return `program[${i}]: expected one of { send }, { read, ms? }, { expect, ms, reject?, error? }, { poll: { send, replyBytes, replyMs? }, at, mask?, value, everyMs?, ms, error? }, { delayMs }`;
+    }
+    if (!bytes) return 'program: writes nothing';
+    return bytes > 64 * 1024 * 1024 ? 'program: more than 64 MiB' : null;
   };
   try {
     const settings = driverSettingValues(drv.settings, undefined);
@@ -448,9 +477,11 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
       if (caps.has('move')) cmds.push(['move', { cmd: 'move', x: 10, y: 10, feed: 3000 }]);
       if (caps.has('home')) cmds.push(['home', { cmd: 'home' }]);
       if (caps.has('pause')) cmds.push(['pause', { cmd: 'pause' }], ['resume', { cmd: 'resume' }]);
+      if (caps.has('frame')) cmds.push(['frame', { cmd: 'frame', path: [[10, 10], [50, 10], [50, 30], [10, 30], [10, 10]], feed: 6000, device }]);
       for (const [name, cmd] of cmds) {
         const r = call('encodeCommand', cmd, 2000);
-        const bad = r.ok ? commandShape(r.out, name) : r.err;
+        // A frame the driver leaves to the host (null) runs as moves
+        const bad = r.ok ? (name === 'frame' && r.out === null ? (caps.has('move') ? null : 'null, but there is no move capability to fall back on') : commandShape(r.out, name)) : r.err;
         if (bad) errors.push(`${via}: encodeCommand ${name}: ${bad}`);
       }
       if (caps.has('status')) {
@@ -458,6 +489,14 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
         const r = call('decode', { cmd: 'status', rx: '', rxs: [''] }, 2000);
         if (!r.ok) errors.push(`${via}: decode without a reply: ${r.err}`);
         else if (r.out !== null && typeof r.out !== 'object') errors.push(`${via}: decode: expected an object or null`);
+      }
+      if (caps.has('job') || caps.has('frame')) {
+        // Optional clean-up after a job: null is fine
+        for (const ok of [true, false]) {
+          const r = call('encodeCommand', { cmd: 'jobEnd', ok }, 2000);
+          const bad = r.ok ? (r.out === null ? null : commandShape(r.out, 'jobEnd')) : r.err;
+          if (bad) errors.push(`${via}: encodeCommand jobEnd: ${bad}`);
+        }
       }
     }
     if (caps.has('job')) {
@@ -470,8 +509,13 @@ async function checkDriver(m: PluginManifest, errors: string[], warnings: string
         const device = { name: 'Check', bedW: 400, bedH: 300, baud: drv.transport.baud ?? 115200, laser: null, settings, transport: via };
         const r = call('encodeJob', { ...job, device }, 10000);
         const out = r.ok ? (r.out as Record<string, unknown> | null) : null;
+        if (r.ok && out && out.program !== undefined) {
+          const bad = via === 'file' ? 'a file needs { data: "hex" }, not a program' : programShape(out.program);
+          if (bad) errors.push(`${via}: encodeJob: ${bad}`);
+          continue;
+        }
         const ok = !!out && (Array.isArray(out.packets) ? out.packets.length > 0 && out.packets.every((x) => isHex(x, 1)) : isHex(out.data, 1));
-        if (!ok) errors.push(`${via}: encodeJob: ${r.ok ? 'expected { data: "hex" } or { packets: ["hex", …] } with at least one byte' : r.err}`);
+        if (!ok) errors.push(`${via}: encodeJob: ${r.ok ? 'expected { data: "hex" }, { packets: ["hex", …] } or { program: [...] } with at least one byte' : r.err}`);
       }
     }
     if (!caps.has('status')) warnings.push('no status capability: the app cannot see when a job ends or where the head is');

@@ -52,7 +52,7 @@ The unlock applies to this one device. It is reset when you choose a different d
 What a driver can do depends on the controller and on the driver. KizamuBeam only offers what the driver says it supports:
 
 - **Connect** and **status** with position (the head on the workspace), **jog**, **move to a position**, **home**, **pause** and **resume**.
-- **Frame** and **Contour Frame**, run corner by corner with the laser off.
+- **Frame** and **Contour Frame**, run corner by corner with the laser off. Some drivers let the controller trace the frame itself, for example with a galvo's red pointer or a LaserPecker's preview.
 - **Start** a job. KizamuBeam checks the job against the work area first, then hands it to the driver and watches the status until the controller is done.
 - **Save job as a file**: if the driver can encode jobs, the **Save** button in the Laser window shows the controller's file type instead of “G-Code”, and writes a file you can copy to the controller's USB stick or load in its own software.
 

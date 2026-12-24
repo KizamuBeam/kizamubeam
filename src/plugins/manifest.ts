@@ -100,7 +100,7 @@ export interface DriverUsb {
   in: string;
   readBytes?: number;
 }
-export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload'] as const;
+export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload', 'frame'] as const;
 export type DriverCapability = (typeof DRIVER_CAPABILITIES)[number];
 
 export interface DriverSection {

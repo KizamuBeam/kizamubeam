@@ -173,6 +173,9 @@ pub enum Capability {
     Job,
     /// Upload a job into the controller memory without starting it
     Upload,
+    /// Frames the driver encodes itself (`encodeCommand({cmd: "frame"})`), e.g. a red-light preview, instead of
+    /// one `move` per corner
+    Frame,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]

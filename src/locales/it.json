@@ -6540,5 +6540,8 @@
   "Gefunden: {devices}": "Trovato: {devices}",
   "Kein passendes USB-Gerät angeschlossen ({ids}).": "Nessun dispositivo USB compatibile collegato ({ids}).",
   "USB-Geräte konnten nicht gelesen werden: {error}": "Impossibile leggere i dispositivi USB: {error}",
-  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Cerca i dispositivi USB collegati supportati dal driver"
+  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Cerca i dispositivi USB collegati supportati dal driver",
+  "Steuerung antwortet nicht wie erwartet": "Il controller non risponde come previsto",
+  "Steuerung wird nicht bereit": "Il controller non diventa pronto",
+  "Steuerung lehnt ab: {bytes}": "Il controller rifiuta: {bytes}"
 }

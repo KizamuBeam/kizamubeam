@@ -6540,5 +6540,8 @@
   "Gefunden: {devices}": "Found: {devices}",
   "Kein passendes USB-Gerät angeschlossen ({ids}).": "No matching USB device connected ({ids}).",
   "USB-Geräte konnten nicht gelesen werden: {error}": "Could not read USB devices: {error}",
-  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Search connected USB devices the driver supports"
+  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Search connected USB devices the driver supports",
+  "Steuerung antwortet nicht wie erwartet": "The controller does not answer as expected",
+  "Steuerung wird nicht bereit": "The controller does not become ready",
+  "Steuerung lehnt ab: {bytes}": "The controller refuses: {bytes}"
 }

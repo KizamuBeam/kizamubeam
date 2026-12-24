@@ -6540,5 +6540,8 @@
   "Gefunden: {devices}": "Trouvé : {devices}",
   "Kein passendes USB-Gerät angeschlossen ({ids}).": "Aucun périphérique USB compatible branché ({ids}).",
   "USB-Geräte konnten nicht gelesen werden: {error}": "Impossible de lire les périphériques USB : {error}",
-  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Rechercher les périphériques USB branchés que le pilote prend en charge"
+  "Angeschlossene USB-Geräte suchen, die der Treiber unterstützt": "Rechercher les périphériques USB branchés que le pilote prend en charge",
+  "Steuerung antwortet nicht wie erwartet": "Le contrôleur ne répond pas comme prévu",
+  "Steuerung wird nicht bereit": "Le contrôleur ne devient pas prêt",
+  "Steuerung lehnt ab: {bytes}": "Le contrôleur refuse : {bytes}"
 }
