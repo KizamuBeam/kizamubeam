@@ -474,6 +474,20 @@ await test('CutOrder: ohne UIPrefs kein CutOrder, Mapping lässt das Preset gelt
   assert.equal(loadCutOrderApply(), true);
 });
 
+await test('Air assist: runBlower of the CutSetting is taken over', async () => {
+  const xml = `<LightBurnProject AppVersion="2.2.01" FormatVersion="1">
+    <CutSetting type="Cut"><index Value="2"/><speed Value="8.3333"/><runBlower Value="1"/></CutSetting>
+    <CutSetting type="Cut"><index Value="3"/><speed Value="8.3333"/><runBlower Value="0"/></CutSetting>
+    <CutSetting type="Scan"><index Value="4"/><speed Value="80"/><runBlower Value="1"/></CutSetting>
+    <CutSetting type="Cut"><index Value="5"/><speed Value="8.3333"/></CutSetting>
+</LightBurnProject>`;
+  const { layers } = await convertLbrn(xml, { bedH: 400 } as never);
+  assert.equal(layers[2].air, true);
+  assert.equal(layers[3].air, false);
+  assert.equal(layers[4].air, true);
+  assert.equal(layers[5].air, false);
+});
+
 await test('Keine LightBurn-Datei', async () => {
   await assert.rejects(convertLbrn('<svg/>', { bedH: BED, assetId: async () => 'x' }));
 });

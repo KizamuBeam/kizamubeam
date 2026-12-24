@@ -269,7 +269,7 @@ export function lbCutSetting(type: string, imgTag: boolean, val: (...names: stri
     power: num(d.power, 'maxPower'),
     minPower: num(d.minPower, 'minPower'),
     passes: Math.max(1, Math.round(num(d.passes, 'numPasses'))),
-    air: bool(d.air, 'enableAir', 'airAssist', 'air'),
+    air: bool(d.air, 'runBlower', 'enableAir', 'airAssist', 'air'),
     kerf: num(d.kerf, 'kerf'),
     tabs: {
       ...dt,
