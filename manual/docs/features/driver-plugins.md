@@ -16,13 +16,23 @@ The driver only translates: it turns KizamuBeam's commands and jobs into the byt
 2. Open **Laser → Device → Device Settings …** (or create a new device first).
 3. Set **Firmware** to **Driver plugin**.
 4. Pick the driver under **Driver**. The list shows every installed driver with the name of its extension. Choosing a driver fills in its usual **Baud rate** and **Network port**.
-5. Choose the connection: a serial port (USB) or **Network** with the controller's address. Over the network the driver decides whether TCP or UDP is used.
+5. Choose the connection: a serial port (USB), **USB (direct, driver plugin)** for controllers without a serial port (see below) or **Network** with the controller's address. Over the network the driver decides whether TCP or UDP is used.
 6. If the driver has settings of its own (for example the corner where the machine origin is), they appear below the port. They are stored with this device.
 7. Check the work area, then connect in the Laser window.
 
 The note at the bottom of the driver section tells you where the driver comes from and whether the laser may fire.
 
 If the device says that the driver is not installed or is switched off, install or switch on its extension again under **File → Extensions …**. The device keeps its settings in the meantime.
+
+## USB devices without a serial port
+
+Some controllers, for example the boards in many galvo markers, don't show up as a serial port. A driver for them talks to the USB device directly. For such a driver, **Connection** offers **USB (direct, driver plugin)**, and the Laser window lists the connected devices the driver supports by name.
+
+- **USB device** in the device settings stays empty to use the first connected device the driver supports. With several identical devices, pick one with **Search …**: it is stored with its serial number.
+- **Windows:** the device needs the WinUSB driver. Install it once with [Zadig](https://zadig.akeo.ie/) (choose the device, then *WinUSB*). While the manufacturer's driver is installed for it (for example the one from EZCAD), KizamuBeam can't open the device, and after switching to WinUSB the manufacturer's software can't either, until you put its driver back.
+- **Linux:** normal users often may not open USB devices. Add a udev rule with the device's vendor and product id (shown in the device settings), for example `/etc/udev/rules.d/70-kizamubeam.rules` with `SUBSYSTEM=="usb", ATTR{idVendor}=="9588", ATTR{idProduct}=="9899", MODE="0666"`, then run `sudo udevadm control --reload` and plug the device in again.
+- **macOS** needs no setup. Close any other program that uses the device.
+- Direct USB is available in the desktop app only, not in KizamuBeam Mobile.
 
 ## The laser lock
 
@@ -78,6 +88,8 @@ You can also try a driver without a laser: the [Virtual Machine](virtual-machine
 | Problem | What to do |
 |---|---|
 | **Driver plugin** offers no driver | No driver is installed, or its extension is switched off. Check **File → Extensions …**. |
+| **USB: no matching device found** | The device is off, not plugged in, or it isn't one the driver supports. On Windows also check that it uses the WinUSB driver (see above). |
+| A USB device can't be opened | Windows: install WinUSB with Zadig. Linux: add the udev rule. All systems: close the manufacturer's software. |
 | The connection is refused right away | Wrong port, baud rate or address, or another program holds the port. Close the manufacturer's software and check the values the driver suggested. |
 | Connected, but no position is shown | The driver doesn't read the status, or the controller doesn't answer. Without status, KizamuBeam cannot tell when a job ends. Ask the driver's author. |
 | A job is refused because the laser is locked | The driver isn't from the signed catalogue. Unlock the laser in the device settings (see above). |

@@ -166,7 +166,7 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   if (accel !== undefined) p.accel = accel;
   const junction = numIn(r.junction, 0.001, 1);
   if (junction !== undefined) p.junction = junction;
-  if (r.conn === 'serial' || r.conn === 'tcp' || r.conn === 'ws') p.conn = r.conn;
+  if (r.conn === 'serial' || r.conn === 'tcp' || r.conn === 'ws' || (r.conn === 'usb' && fw === 'plugin')) p.conn = r.conn;
   const tcpPort = numIn(r.tcpPort, 1, 65535);
   if (tcpPort !== undefined) p.tcpPort = Math.round(tcpPort);
   const wsPort = numIn(r.wsPort, 1, 65535);

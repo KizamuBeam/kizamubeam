@@ -175,6 +175,25 @@ fn manifest_rejects_newer_api_and_bad_framing() {
     assert!(DriverManifest::from_json(r#"{"api":2,"transport":{"kinds":["serial"]},"capabilities":[],"stopSequence":"18"}"#).is_err());
 }
 
+#[test]
+fn manifest_usb_needs_ids_and_bulk_endpoints() {
+    let m = |kinds: &str, usb: &str| DriverManifest::from_json(&format!(r#"{{"api":1,"transport":{{"kinds":[{kinds}]{usb}}},"capabilities":["status"],"stopSequence":"18"}}"#));
+    let ok = r#","usb":{"ids":[{"vid":"9588","pid":"9899"}],"out":"02","in":"88"}"#;
+    let man = m(r#""usb""#, ok).unwrap();
+    let u = man.transport.usb.as_ref().unwrap();
+    assert_eq!(u.id_pairs(), vec![(0x9588, 0x9899)]);
+    assert_eq!((u.out_endpoint(), u.in_endpoint(), u.interface, u.read_bytes), (0x02, 0x88, 0, 512));
+    assert!(m(r#""usb""#, "").is_err(), "kind usb without transport.usb");
+    assert!(m(r#""serial""#, ok).is_err(), "transport.usb without the kind");
+    assert!(m(r#""usb""#, r#","usb":{"ids":[],"out":"02","in":"88"}"#).is_err());
+    assert!(m(r#""usb""#, r#","usb":{"ids":[{"vid":"95","pid":"9899"}],"out":"02","in":"88"}"#).is_err());
+    assert!(m(r#""usb""#, r#","usb":{"ids":[{"vid":"9588","pid":"9899"}],"out":"88","in":"02"}"#).is_err(), "directions swapped");
+    assert!(m(r#""usb""#, r#","usb":{"ids":[{"vid":"9588","pid":"9899"}],"out":"00","in":"88"}"#).is_err(), "control endpoint");
+    assert!(m(r#""usb""#, r#","usb":{"ids":[{"vid":"9588","pid":"9899"}],"out":"02","in":"88","readBytes":0}"#).is_err());
+    assert!(m(r#""usb""#, r#","usb":{"ids":[{"vid":"9588","pid":"9899"}],"out":"02","in":"88","alt":1}"#).is_err(), "unknown field");
+    assert!(m(r#""usb","serial""#, r#","baud":115200,"usb":{"ids":[{"vid":"9588","pid":"9899"}],"interface":1,"out":"01","in":"81","readBytes":64}"#).is_ok());
+}
+
 // ---------- streamer ----------
 
 #[derive(Default)]

@@ -739,6 +739,7 @@ pub fn run() {
             spell::spell_check_words,
             spell::spell_suggest,
             machine::machine_ports,
+            machine::usb_devices,
             machine::machine_connect,
             machine::machine_disconnect,
             machine::machine_send,

@@ -186,9 +186,10 @@ export interface Device {
   bedH: number;
   /**
    * Verbindung: USB-Seriell oder Netzwerk (Telnet, z. B. FluidNC Port 23, oder WebSocket, FluidNC Port 81),
-   * or 'remote': another KizamuBeam on the network (host) runs the laser (see remote.ts)
+   * or 'remote': another KizamuBeam on the network (host) runs the laser (see remote.ts),
+   * or 'usb': USB bulk endpoints of a driver plugin with the transport `usb` (#616, e.g. galvo boards)
    */
-  conn: 'serial' | 'tcp' | 'ws' | 'remote';
+  conn: 'serial' | 'tcp' | 'ws' | 'remote' | 'usb';
   port: string;
   baud: number;
   host: string;
@@ -344,6 +345,11 @@ export interface Device {
   driverLaser?: boolean;
   /** Values of the driver's device settings (manifest driver.settings), by key */
   driverSettings?: Record<string, number | string | boolean>;
+  /**
+   * USB device of a driver plugin with conn 'usb': `vvvv:pppp` or `vvvv:pppp:serial` (hex ids);
+   * empty = the first connected device the driver supports
+   */
+  usbDevice?: string;
   /**
    * Scan-Versatz: jede Füll- und Bildzeile wird in ihrer Fahrtrichtung um einen Versatz (mm) verschoben,
    * gegen doppelte Kanten beim bidirektionalen Scannen. Tabelle Geschwindigkeit → Versatz, siehe scanOffsetAt.

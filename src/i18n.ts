@@ -130,6 +130,14 @@ const BACKEND_PATTERNS: [RegExp, string, string?][] = [
   [/^Zertifikat: (.*)$/s, 'Zertifikat: {error}'],
   [/^TLS: (.*)$/s, 'TLS: {error}'],
   [/^Falscher Code, noch (\d+) Versuche?\.$/, 'Falscher Code, noch {n} Versuche.', 'Falscher Code, noch {n} Versuch.'],
+  [/^USB-Gerät (\S+) nicht gefunden\. Ist der Laser eingeschaltet und angeschlossen\?$/, 'USB-Gerät {device} nicht gefunden. Ist der Laser eingeschaltet und angeschlossen?'],
+  [/^USB-Gerät (\S+) wird von diesem Treiber nicht unterstützt$/, 'USB-Gerät {device} wird von diesem Treiber nicht unterstützt'],
+  [/^USB-Gerät „(.*)“: erwartet vvvv:pppp oder vvvv:pppp:Seriennummer$/, 'USB-Gerät „{device}“: erwartet vvvv:pppp oder vvvv:pppp:Seriennummer'],
+  [/^USB (\S+): (.*)\. Unter Windows braucht das Gerät den WinUSB-Treiber \(z\. B\. mit Zadig installieren\); solange der Treiber des Herstellers \(z\. B\. EZCAD\) gebunden ist, kann KizamuBeam es nicht öffnen\.$/s,
+    'USB {device}: {error}. Unter Windows braucht das Gerät den WinUSB-Treiber (z. B. mit Zadig installieren); solange der Treiber des Herstellers (z. B. EZCAD) gebunden ist, kann KizamuBeam es nicht öffnen.'],
+  [/^USB (\S+): (.*)\. Unter Linux fehlt oft die Berechtigung: eine udev-Regel für das Gerät anlegen \(siehe Handbuch, Treiber-Plugins\)\.$/s,
+    'USB {device}: {error}. Unter Linux fehlt oft die Berechtigung: eine udev-Regel für das Gerät anlegen (siehe Handbuch, Treiber-Plugins).'],
+  [/^USB (\S+): (.*)\. Läuft noch ein anderes Programm, das das Gerät benutzt\?$/s, 'USB {device}: {error}. Läuft noch ein anderes Programm, das das Gerät benutzt?'],
   [/^Host und dieser Rechner verwenden verschiedene Protokollversionen \((\d+) statt (\d+)\)\. Bitte beide KizamuBeam auf dieselbe Version bringen\.$/,
     'Host und dieser Rechner verwenden verschiedene Protokollversionen ({theirs} statt {ours}). Bitte beide KizamuBeam auf dieselbe Version bringen.'],
 ];
@@ -166,6 +174,7 @@ const BACKEND_MESSAGES = [
   'Verbindung zum Host verloren',
   'Verbindung zum Host getrennt',
   'Keine Kopplung begonnen',
+  'Kein passendes USB-Gerät gefunden. Ist der Laser eingeschaltet und angeschlossen?',
 ];
 // i18n-keys-end
 

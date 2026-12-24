@@ -90,6 +90,23 @@ export interface PortInfo {
   description: string;
 }
 
+/** A USB device a driver plugin can talk to (Rust: driver::usb::UsbDeviceInfo) */
+export interface UsbDeviceInfo {
+  /** Stored in Device.usbDevice: `vvvv:pppp` or `vvvv:pppp:serial` */
+  id: string;
+  vid: number;
+  pid: number;
+  serial: string | null;
+  product: string | null;
+  manufacturer: string | null;
+}
+
+/** Label of a USB device in lists */
+export function usbLabel(u: UsbDeviceInfo): string {
+  const name = [u.manufacturer, u.product].filter(Boolean).join(' ');
+  return name ? `${name} (${u.id})` : u.id;
+}
+
 /** Klartext für FluidNC-/GRBL-Alarme und häufige Fehler */
 const ALARMS: Record<string, string> = {
   '1': t('Endschalter ausgelöst, Position unsicher. Neu referenzieren (Home).'),
@@ -429,6 +446,13 @@ class Machine {
     return invoke<PortInfo[]>('machine_ports');
   }
 
+  /** Connected USB devices a driver plugin supports (its transport.usb.ids); empty in the browser and on mobile */
+  async usbDevices(ids: readonly { vid: string; pid: string }[]): Promise<UsbDeviceInfo[]> {
+    if (!isTauri() || !ids.length) return [];
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<UsbDeviceInfo[]>('usb_devices', { ids: ids.map((i) => [i.vid, i.pid]) });
+  }
+
   private async listen() {
     if (this.unlisten.length) return;
     const { listen } = await import('@tauri-apps/api/event');
@@ -533,7 +557,7 @@ class Machine {
       const { invoke } = await import('@tauri-apps/api/core');
       if (d.conn === 'remote') return await this.connectRemote(d);
       const netPort = d.fw === 'ruida' ? (d.ruidaPort || 50200) : d.conn === 'ws' ? d.wsPort : d.tcpPort;
-      const where = d.conn === 'serial' ? d.port : `${d.fw === 'ruida' ? 'udp://' : d.conn === 'ws' ? 'ws://' : ''}${d.host}:${netPort}`;
+      const where = d.conn === 'serial' ? d.port : d.conn === 'usb' ? `usb://${d.usbDevice || t('erstes passendes Gerät')}` : `${d.fw === 'ruida' ? 'udp://' : d.conn === 'ws' ? 'ws://' : ''}${d.host}:${netPort}`;
       this.log(t('Verbinde mit {where} …', { where }));
       const fw = FIRMWARES[d.fw];
       this.fw = fw;
@@ -547,6 +571,7 @@ class Machine {
         ruidaMagic: d.ruidaMagic || 'auto', ruidaOrigin: d.ruidaOrigin || 'top-right',
         dtr: d.dtr ?? null,
         driver,
+        usbDevice: d.usbDevice ?? '',
       });
       this.connected = true;
       ++this.connectionGeneration;
