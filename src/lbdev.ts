@@ -87,10 +87,10 @@ function lbDevice(d: Json): LbDevice {
   const baud = num(s, 'BaudRate');
   const sMax = num(s, 'S_Scale');
   const rapid = num(s, 'Sim_RapidSpeed');
-  // Scanning offsets: `ScanOffsets: [{ Speed (mm/s), LineShift (mm), StartAdjust }]`, the list LightBurn also
-  // exports as a .lbso file. `StartAdjust` has no counterpart here and is not read.
-  const soList = Array.isArray(s.ScanOffsets) ? s.ScanOffsets : Array.isArray(d.ScanOffsets) ? d.ScanOffsets : [];
-  const scanOffsets = soList.filter(isObj).flatMap((q) => {
+  // Scanning offsets: `ReverseIntervals: [{ Speed (mm/s), LineShift (mm), StartAdjust }]` on the device; `ScanOffsets`
+  // is the name of the same list in a .lbso export. `StartAdjust` has no counterpart here and is not read.
+  const soList = [d.ReverseIntervals, d.ScanOffsets, s.ScanOffsets].find((v) => Array.isArray(v)) as unknown[] | undefined;
+  const scanOffsets = (soList ?? []).filter(isObj).flatMap((q) => {
     const speed = num(q, 'Speed');
     const offset = num(q, 'LineShift');
     return speed !== undefined && speed > 0 && offset !== undefined && Math.abs(offset) <= SCAN_OFFSET_MAX ? [{ speed: speed * 60, offset }] : [];
@@ -188,7 +188,7 @@ export function lbDeviceToPreset(lb: LbDevice): { preset: Partial<Device> & { fw
     if (lb.airM7) preset.airCmd = 'M7';
     if (lb.macros.length) preset.macros = lb.macros.map((m): Macro => ({ id: newMacroId(), name: m.label, gcode: m.gcode }));
   }
-  // Brought over switched off: the file doesn't say whether LightBurn had the table enabled.
+  // Brought over switched off even if LightBurn had it on (`ReverseIntervalCompensation`): the user checks the values first.
   if (lb.scanOffsets.length) {
     preset.scanOffset = { enabled: false, rows: lb.scanOffsets.map((r) => ({ ...r })) };
     notes.push('scanOffset');
