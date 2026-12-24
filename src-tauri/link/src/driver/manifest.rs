@@ -173,6 +173,9 @@ pub enum Capability {
     Job,
     /// Upload a job into the controller memory without starting it
     Upload,
+    /// Frames the driver encodes itself (`encodeCommand({cmd: "frame"})`), e.g. a red-light preview, instead of
+    /// one `move` per corner
+    Frame,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -199,6 +202,10 @@ pub struct DriverManifest {
     /// Device settings the dialog shows for this driver (checked by the app; passed in `device.settings`)
     #[serde(default)]
     pub settings: Vec<serde_json::Value>,
+    /// Not yet tested on hardware; the app keeps the laser locked until the per-device unlock even when the driver
+    /// comes from the signed catalog (the host only gets `laser_enabled`)
+    #[serde(default)]
+    pub experimental: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]

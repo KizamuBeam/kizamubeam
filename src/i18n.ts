@@ -131,6 +131,7 @@ const BACKEND_PATTERNS: [RegExp, string, string?][] = [
   [/^TLS: (.*)$/s, 'TLS: {error}'],
   [/^Falscher Code, noch (\d+) Versuche?\.$/, 'Falscher Code, noch {n} Versuche.', 'Falscher Code, noch {n} Versuch.'],
   [/^USB-Gerät (\S+) nicht gefunden\. Ist der Laser eingeschaltet und angeschlossen\?$/, 'USB-Gerät {device} nicht gefunden. Ist der Laser eingeschaltet und angeschlossen?'],
+  [/^Steuerung lehnt ab: ([0-9a-f]+)$/, 'Steuerung lehnt ab: {bytes}'],
   [/^USB-Gerät (\S+) wird von diesem Treiber nicht unterstützt$/, 'USB-Gerät {device} wird von diesem Treiber nicht unterstützt'],
   [/^USB-Gerät „(.*)“: erwartet vvvv:pppp oder vvvv:pppp:Seriennummer$/, 'USB-Gerät „{device}“: erwartet vvvv:pppp oder vvvv:pppp:Seriennummer'],
   [/^USB (\S+): (.*)\. Unter Windows braucht das Gerät den WinUSB-Treiber \(z\. B\. mit Zadig installieren\); solange der Treiber des Herstellers \(z\. B\. EZCAD\) gebunden ist, kann KizamuBeam es nicht öffnen\.$/s,
@@ -175,6 +176,8 @@ const BACKEND_MESSAGES = [
   'Verbindung zum Host getrennt',
   'Keine Kopplung begonnen',
   'Kein passendes USB-Gerät gefunden. Ist der Laser eingeschaltet und angeschlossen?',
+  'Steuerung antwortet nicht wie erwartet',
+  'Steuerung wird nicht bereit',
 ];
 // i18n-keys-end
 

@@ -11,6 +11,7 @@
 //! - A driver error during a job sends the stop sequence and ends the job.
 
 use super::manifest::{parse_hex, to_hex, Capability, DriverManifest, Session};
+use super::program::{self, Op, Until};
 use super::runtime::{DriverError, DriverRuntime};
 use crate::stream::{Cmd, Events};
 use kizamubeam_core::ruida::{parse_feed, parse_jog_or_move};
@@ -38,6 +39,13 @@ const POLL_ERRORS_REPORTED: u32 = 3;
 const STATELESS_POLLS_FATAL: u32 = 20;
 /// Distance (mm) within which a frame corner counts as reached
 const REACHED_MM: f64 = 0.1;
+/// After the stop sequence: how long replies still arriving are read and dropped, so the next command's
+/// reply isn't one meant for the stop or for the job it ended
+const STOP_DRAIN: Duration = Duration::from_millis(60);
+/// Slice of a long wait in a job program between two checks for Stop
+const WAIT_SLICE: Duration = Duration::from_millis(50);
+/// Longest a driver-encoded frame may take (it is traced by the controller, the host only waits for Idle)
+const FRAME_LIMIT: Duration = Duration::from_secs(600);
 
 /// The port, owned by the host. Implementations read with a short timeout of their own.
 pub trait DriverTransport: Send {
@@ -132,6 +140,8 @@ struct Encoded {
 
 /// Most steps one command may have
 const MAX_STEPS: usize = 16;
+/// Most steps of `connect` and `jobEnd` (a galvo board takes its 65 × 65 correction table line by line)
+const MAX_CONNECT_STEPS: usize = 8192;
 
 enum End {
     Stopped,
@@ -268,6 +278,7 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         if let Err(e) = self.port.send(&bytes) {
             self.events.line(&format!("[Treiber] Stopp konnte nicht gesendet werden: {e}"));
         }
+        let _ = self.port.recv(0, STOP_DRAIN);
         self.busy.store(false, Ordering::SeqCst);
         self.state = "Idle".into();
         self.emit_status();
@@ -292,9 +303,13 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                 reply_wait: reply_ms.map(Duration::from_millis).unwrap_or(REPLY_WAIT).min(MAX_REPLY_WAIT),
             })
         };
+        let max = match cmd.get("cmd").and_then(|c| c.as_str()) {
+            Some("connect" | "jobEnd") => MAX_CONNECT_STEPS,
+            _ => MAX_STEPS,
+        };
         let (steps, multi) = match out.get("steps") {
-            Some(Value::Array(list)) if !list.is_empty() && list.len() <= MAX_STEPS => (list.iter().map(step).collect::<Result<Vec<_>, _>>()?, true),
-            Some(_) => return Err(Self::driver_err_str(format!("steps: 1 … {MAX_STEPS} entries expected"))),
+            Some(Value::Array(list)) if !list.is_empty() && list.len() <= max => (list.iter().map(step).collect::<Result<Vec<_>, _>>()?, true),
+            Some(_) => return Err(Self::driver_err_str(format!("steps: 1 … {max} entries expected"))),
             None => (vec![step(&out)?], false),
         };
         Ok(Some(Encoded { steps, multi, session: out.get("session").cloned() }))
@@ -421,6 +436,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
             }
             Cmd::Frame(lines, return_at) => {
                 let lines = lines[..return_at.min(lines.len())].to_vec();
+                if self.manifest.can(Capability::Frame) {
+                    return self.run_frame(&lines, rx);
+                }
                 return self.run_lines(&lines, rx);
             }
             Cmd::Job(lines) => return self.run_lines(&lines, rx),
@@ -500,12 +518,9 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         self.events.line(&format!("error: Der Treiber unterstützt diesen Befehl nicht: {line}"));
     }
 
-    /// Frames and other laser-off G-code (G0/G1 without power): one absolute move at a time, each waited for
-    fn run_lines(&mut self, lines: &[String], rx: &Receiver<Cmd>) -> bool {
-        if !self.manifest.can(Capability::Move) {
-            self.events.done(false, "Der Treiber unterstützt Fahren zu einer Position nicht");
-            return true;
-        }
+    /// The absolute targets (x, y, feed) of a frame's laser-off G-code; an error for anything else or a target
+    /// outside the work area
+    fn frame_targets(&self, lines: &[String]) -> Result<Vec<(f64, f64, f64)>, String> {
         let mut targets = Vec::new();
         let [mut x, mut y] = self.mpos.unwrap_or([0.0, 0.0]);
         let mut rel = false;
@@ -522,22 +537,35 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
                 continue;
             }
             if fires_laser(l) {
-                self.events.done(false, "Treiber-Plugins fahren Rahmen nur mit ausgeschaltetem Laser");
-                return true;
+                return Err("Treiber-Plugins fahren Rahmen nur mit ausgeschaltetem Laser".into());
             }
             let Some((r, tx, ty)) = parse_jog_or_move(l) else {
-                self.events.done(false, &format!("Der Treiber unterstützt diesen Befehl nicht: {l}"));
-                return true;
+                return Err(format!("Der Treiber unterstützt diesen Befehl nicht: {l}"));
             };
             let r = r || rel;
             x = if r { x + tx.unwrap_or(0.0) } else { tx.unwrap_or(x) };
             y = if r { y + ty.unwrap_or(0.0) } else { ty.unwrap_or(y) };
             if x < -BOUNDS_EPS || y < -BOUNDS_EPS || x > self.cfg.bed_w + BOUNDS_EPS || y > self.cfg.bed_h + BOUNDS_EPS {
-                self.events.done(false, "Rahmen liegt außerhalb der Arbeitsfläche");
-                return true;
+                return Err("Rahmen liegt außerhalb der Arbeitsfläche".into());
             }
             targets.push((x, y, parse_feed(l).unwrap_or(DEFAULT_FEED)));
         }
+        Ok(targets)
+    }
+
+    /// Frames and other laser-off G-code (G0/G1 without power): one absolute move at a time, each waited for
+    fn run_lines(&mut self, lines: &[String], rx: &Receiver<Cmd>) -> bool {
+        if !self.manifest.can(Capability::Move) {
+            self.events.done(false, "Der Treiber unterstützt Fahren zu einer Position nicht");
+            return true;
+        }
+        let targets = match self.frame_targets(lines) {
+            Ok(t) => t,
+            Err(e) => {
+                self.events.done(false, &e);
+                return true;
+            }
+        };
         self.busy.store(true, Ordering::SeqCst);
         let total = targets.len();
         for (i, (tx, ty, feed)) in targets.into_iter().enumerate() {
@@ -559,23 +587,192 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         true
     }
 
+    /// A frame the driver encodes itself (capability `frame`): the path of corners as one command, e.g. a
+    /// red-light preview traced by the controller. Answered like a job: with `send`/`steps` or a `program`,
+    /// then the host waits for Idle. A driver that answers null gets the frame as one move per corner.
+    fn run_frame(&mut self, lines: &[String], rx: &Receiver<Cmd>) -> bool {
+        let targets = match self.frame_targets(lines) {
+            Ok(t) => t,
+            Err(e) => {
+                self.events.done(false, &e);
+                return true;
+            }
+        };
+        if targets.is_empty() {
+            self.events.done(true, "");
+            return true;
+        }
+        let path: Vec<[f64; 2]> = targets.iter().map(|t| [t.0, t.1]).collect();
+        let feed = targets.iter().map(|t| t.2).fold(0.0, f64::max);
+        let cmd = json!({ "cmd": "frame", "path": path, "feed": feed, "device": self.cfg.device.clone() });
+        let ops = match self.rt.call("encodeCommand", &cmd) {
+            Ok(Value::Null) => return self.run_lines(lines, rx),
+            Ok(out) => match command_ops(&out) {
+                Ok(ops) => ops,
+                Err(e) => {
+                    self.events.done(false, &Self::driver_err_str(e));
+                    return true;
+                }
+            },
+            Err(e) => {
+                self.events.done(false, &Self::driver_err(e));
+                return true;
+            }
+        };
+        self.busy.store(true, Ordering::SeqCst);
+        self.state = "Run".into();
+        if let Err(e) = self.run_program(&ops, rx, false) {
+            return self.end(e);
+        }
+        match self.wait_idle(rx, FRAME_LIMIT, None) {
+            Ok(()) => self.finish(true),
+            Err(e) => self.end(e),
+        }
+    }
+
+    /// Runs a job program (see `program`): Stop or Close end it between any two operations and inside every
+    /// wait; other commands wait until it is through (they would land in the middle of the upload)
+    fn run_program(&mut self, ops: &[Op], rx: &Receiver<Cmd>, report: bool) -> Result<(), End> {
+        let total = ops.iter().filter(|o| o.sends()).count();
+        let mut sent = 0;
+        let mut shown = 0;
+        for op in ops {
+            if let Some(e) = self.interrupted(rx, false) {
+                return Err(e);
+            }
+            match op {
+                Op::Send(b) => {
+                    self.port.send(b).map_err(End::Failed)?;
+                    sent += 1;
+                    // At most ~200 progress events per job
+                    if report && (sent == total || sent * 200 / total.max(1) > shown) {
+                        shown = sent * 200 / total.max(1);
+                        self.events.progress(sent, sent, total, 0);
+                    }
+                }
+                Op::Read { bytes, wait } => {
+                    self.port.recv(*bytes, *wait).map_err(End::Failed)?;
+                }
+                Op::Delay(d) => self.pause_for(*d, rx)?,
+                Op::Expect { want, reject, wait, error } => {
+                    let deadline = Instant::now() + *wait;
+                    let mut got: Vec<u8> = Vec::new();
+                    loop {
+                        if let Some(e) = self.interrupted(rx, false) {
+                            return Err(e);
+                        }
+                        let left = deadline.saturating_duration_since(Instant::now());
+                        got.extend(self.port.recv(1, left.min(WAIT_SLICE)).map_err(End::Failed)?);
+                        if program::contains(&got, want) {
+                            break;
+                        }
+                        if reject.iter().any(|r| program::contains(&got, r)) {
+                            return Err(End::Failed(error.clone().unwrap_or_else(|| format!("Steuerung lehnt ab: {}", to_hex(&got[got.len().saturating_sub(32)..])))));
+                        }
+                        if left.is_zero() {
+                            return Err(End::Failed(error.clone().unwrap_or_else(|| "Steuerung antwortet nicht wie erwartet".into())));
+                        }
+                        if got.len() > 64 * 1024 {
+                            got.drain(..got.len() - 1024);
+                        }
+                    }
+                }
+                Op::Poll { send, reply_bytes, reply_wait, until, not, live, every, wait, error } => {
+                    let deadline = Instant::now() + *wait;
+                    loop {
+                        if *live {
+                            // Between two parts of a job nothing is half written: pause and resume may go out
+                            if let Some(e) = self.interrupted(rx, true) {
+                                return Err(e);
+                            }
+                        }
+                        self.port.send(send).map_err(End::Failed)?;
+                        let r = self.port.recv(*reply_bytes, *reply_wait).map_err(End::Failed)?;
+                        // A live poll, or one that waits for a state, is a status request: decoded and shown
+                        let mut decoded: Option<String> = None;
+                        if *live || matches!(until, Until::State(_)) {
+                            let rx_hex = to_hex(&r);
+                            match self.rt.call("decode", &json!({ "cmd": "status", "rx": rx_hex, "rxs": [rx_hex] })) {
+                                Ok(d) => {
+                                    decoded = d.get("state").and_then(|s| s.as_str()).filter(|s| is_state(s)).map(String::from);
+                                    self.apply(&d);
+                                }
+                                Err(e) => return Err(End::Failed(Self::driver_err(e))),
+                            }
+                            self.emit_status();
+                        }
+                        let hit = match until {
+                            Until::Byte { at, mask, value } => r.get(*at).map(|b| b & mask == *value),
+                            // A reply without a state (garbled, none) is neither
+                            Until::State(st) => decoded.as_ref().map(|d| d == st),
+                        };
+                        if hit.is_some_and(|h| h != *not) {
+                            break;
+                        }
+                        if decoded.as_deref() == Some("Alarm") {
+                            return Err(End::Failed("Steuerung meldet Alarm".into()));
+                        }
+                        if Instant::now() >= deadline {
+                            return Err(End::Failed(error.clone().unwrap_or_else(|| "Steuerung wird nicht bereit".into())));
+                        }
+                        if *live {
+                            std::thread::sleep(*every);
+                        } else {
+                            self.pause_for(*every, rx)?;
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Sleeps, checking for Stop every few milliseconds
+    fn pause_for(&mut self, d: Duration, rx: &Receiver<Cmd>) -> Result<(), End> {
+        let end = Instant::now() + d;
+        loop {
+            if let Some(e) = self.interrupted(rx, false) {
+                return Err(e);
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(());
+            }
+            std::thread::sleep(left.min(WAIT_SLICE));
+        }
+    }
+
+    /// After a job or a driver-encoded frame, however it ended: the driver's `jobEnd` (e.g. turn the source and
+    /// the pointer off). Errors only reach the console: the job's own result stands.
+    fn job_end(&mut self, ok: bool) {
+        match self.command(json!({ "cmd": "jobEnd", "ok": ok })) {
+            Ok(_) => {}
+            Err(e) => self.events.line(&format!("[Treiber] jobEnd: {e}")),
+        }
+    }
+
+    /// A job or frame that went through: `jobEnd`, then done
+    fn finish(&mut self, ok: bool) -> bool {
+        self.job_end(ok);
+        self.busy.store(false, Ordering::SeqCst);
+        self.events.done(true, "");
+        true
+    }
+
     /// Reports the end of a job; false when the connection should close
     fn end(&mut self, e: End) -> bool {
         for cmd in std::mem::take(&mut self.deferred) {
             self.refuse_during_job(cmd);
         }
+        self.stop();
+        self.job_end(false);
         match e {
-            End::Closed => {
-                self.stop();
-                false
-            }
+            End::Closed => false,
             End::Stopped => {
-                self.stop();
                 self.events.done(false, "Abgebrochen");
                 true
             }
             End::Failed(msg) => {
-                self.stop();
                 self.events.done(false, &msg);
                 true
             }
@@ -702,9 +899,16 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         if let Value::Object(m) = &mut input {
             m.insert("device".into(), self.cfg.device.clone());
         }
-        let parts = match self.rt.call("encodeJob", &input) {
-            Ok(out) => match job_parts(&out, self.manifest.framing.chunk_bytes) {
-                Ok(p) => p,
+        let upload = match self.rt.call("encodeJob", &input) {
+            Ok(out) => match program::parse(&out) {
+                Ok(Some(ops)) => Upload::Program(ops),
+                Ok(None) => match job_parts(&out, self.manifest.framing.chunk_bytes) {
+                    Ok(p) => Upload::Parts(p),
+                    Err(e) => {
+                        self.events.done(false, &Self::driver_err_str(e));
+                        return true;
+                    }
+                },
                 Err(e) => {
                     self.events.done(false, &Self::driver_err_str(e));
                     return true;
@@ -717,17 +921,17 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         };
         self.busy.store(true, Ordering::SeqCst);
         self.state = "Run".into();
-        if let Err(e) = self.send_parts(&parts, rx) {
+        let sent = match &upload {
+            Upload::Parts(parts) => self.send_parts(parts, rx),
+            Upload::Program(ops) => self.run_program(ops, rx, true),
+        };
+        if let Err(e) = sent {
             return self.end(e);
         }
         // The controller runs the job on its own; wait for it like the Ruida streamer does
         let limit = Duration::from_secs(24 * 3600);
         match self.wait_idle(rx, limit, None) {
-            Ok(()) => {
-                self.busy.store(false, Ordering::SeqCst);
-                self.events.done(true, "");
-                true
-            }
+            Ok(()) => self.finish(true),
             Err(e) => self.end(e),
         }
     }
@@ -766,6 +970,42 @@ impl<T: DriverTransport, E: Events> DriverStreamer<T, E> {
         }
         Ok(())
     }
+}
+
+/// What a job writes: chunks or packets, or a program that talks with the controller
+enum Upload {
+    Parts(Vec<Vec<u8>>),
+    Program(Vec<Op>),
+}
+
+/// The operations of a live command's answer (a driver-encoded frame): its `program`, or its `send`/`steps`
+/// with their replies read and dropped
+fn command_ops(out: &Value) -> Result<Vec<Op>, String> {
+    if let Some(ops) = program::parse(out)? {
+        return Ok(ops);
+    }
+    let one = |v: &Value| -> Result<Vec<Op>, String> {
+        let send = hex_field(v, "send")?;
+        let mut ops = Vec::new();
+        if !send.is_empty() {
+            ops.push(Op::Send(send));
+        }
+        let n = v.get("replyBytes").and_then(|n| n.as_u64()).unwrap_or(0) as usize;
+        if n > 0 {
+            let ms = v.get("replyMs").and_then(|m| m.as_u64()).map(Duration::from_millis).unwrap_or(REPLY_WAIT);
+            ops.push(Op::Read { bytes: n.min(MAX_REPLY_BYTES), wait: ms.min(MAX_REPLY_WAIT) });
+        }
+        Ok(ops)
+    };
+    let ops: Vec<Op> = match out.get("steps") {
+        Some(Value::Array(l)) if !l.is_empty() && l.len() <= MAX_STEPS => l.iter().map(one).collect::<Result<Vec<_>, _>>()?.into_iter().flatten().collect(),
+        Some(_) => return Err(format!("steps: 1 … {MAX_STEPS} entries expected")),
+        None => one(out)?,
+    };
+    if !ops.iter().any(|o| o.sends()) {
+        return Err("frame: writes nothing".into());
+    }
+    Ok(ops)
 }
 
 /// The job as written: `packets` (each written whole, e.g. one UDP datagram with its own checksum) or

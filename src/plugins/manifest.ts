@@ -100,7 +100,7 @@ export interface DriverUsb {
   in: string;
   readBytes?: number;
 }
-export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload'] as const;
+export const DRIVER_CAPABILITIES = ['status', 'jog', 'move', 'home', 'pause', 'job', 'upload', 'frame'] as const;
 export type DriverCapability = (typeof DRIVER_CAPABILITIES)[number];
 
 export interface DriverSection {
@@ -108,9 +108,12 @@ export interface DriverSection {
   transport: { kinds: (typeof DRIVER_TRANSPORTS)[number][]; baud?: number; port?: number; localPort?: number; usb?: DriverUsb };
   framing?: { chunkBytes?: number; ack?: string; nak?: string; ackTimeoutMs?: number; retries?: number };
   pollMs?: number;
+  startGraceMs?: number;
   stopSequence: string;
   capabilities: DriverCapability[];
   file?: { ext: string; label: string };
+  /** Not yet tested on hardware: the laser stays locked until the per-device unlock, even from the signed catalog */
+  experimental?: boolean;
   /** Device settings shown in the device dialog (number, length, int, enum, bool); labels are text keys */
   settings?: ParamSpec[];
 }
@@ -144,7 +147,7 @@ function driverSection(v: unknown): DriverSection {
     throw new ManifestError(t('ungültige Angabe „{key}“', { key: `driver.${key}` }));
   };
   if (!isObj(v)) return bad('');
-  const known = ['api', 'transport', 'framing', 'pollMs', 'stopSequence', 'capabilities', 'file', 'settings'];
+  const known = ['api', 'transport', 'framing', 'pollMs', 'startGraceMs', 'stopSequence', 'capabilities', 'file', 'settings', 'experimental'];
   for (const k of Object.keys(v)) if (!known.includes(k)) bad(k);
   if (!isNum(v.api) || !Number.isInteger(v.api) || v.api < 1) bad('api');
   if ((v.api as number) > DRIVER_API) throw new ManifestError(t('braucht eine neuere Version von KizamuBeam'));
@@ -177,6 +180,14 @@ function driverSection(v: unknown): DriverSection {
   if (v.pollMs !== undefined) {
     if (!isNum(v.pollMs) || !Number.isInteger(v.pollMs) || v.pollMs < 50 || v.pollMs > 10000) bad('pollMs');
     out.pollMs = v.pollMs as number;
+  }
+  if (v.startGraceMs !== undefined) {
+    if (!isNum(v.startGraceMs) || !Number.isInteger(v.startGraceMs) || v.startGraceMs < 100 || v.startGraceMs > 60000) bad('startGraceMs');
+    out.startGraceMs = v.startGraceMs as number;
+  }
+  if (v.experimental !== undefined) {
+    if (typeof v.experimental !== 'boolean') bad('experimental');
+    if (v.experimental) out.experimental = true;
   }
   const stop = typeof v.stopSequence === 'string' ? v.stopSequence.replace(/\s+/g, '') : '';
   if (!HEX_BYTES.test(stop) || stop.length > 512) bad('stopSequence');

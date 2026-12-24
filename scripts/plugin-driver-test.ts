@@ -60,6 +60,15 @@ await test('manifest: driver section is read and normalized', () => {
   assert.deepEqual(m.driver?.capabilities, ['status', 'jog', 'move', 'job']);
 });
 
+await test('manifest: experimental and startGraceMs are read like in Rust', () => {
+  const m = parse(plugin(DRIVER, { driver: section({ experimental: true, startGraceMs: 4000 }) }));
+  assert.equal(m.driver?.experimental, true);
+  assert.equal(m.driver?.startGraceMs, 4000);
+  assert.equal(parse(plugin(DRIVER, { driver: section({ experimental: false }) })).driver?.experimental, undefined);
+  assert.throws(() => parse(plugin(DRIVER, { driver: section({ experimental: 'yes' }) })), /ungültige Angabe/);
+  assert.throws(() => parse(plugin(DRIVER, { driver: section({ startGraceMs: 50 }) })), /ungültige Angabe/);
+});
+
 await test('manifest: wrong driver sections and driver fields elsewhere are refused', () => {
   const bad = (p: unknown, re: RegExp = /ungültige Angabe/) => assert.throws(() => parse(p), re, JSON.stringify(p).slice(0, 200));
   bad(plugin(DRIVER, { driver: section({ stopSequence: '' }) }));
@@ -100,6 +109,49 @@ await test('plugin:check runs the declared commands and a sample job', async () 
   const broken = await checkPlugin(parse(plugin(BROKEN)));
   assert.ok(broken.errors.some((e) => /connect/.test(e)), broken.errors.join('\n'));
   assert.ok(broken.errors.some((e) => /encodeJob/.test(e)), broken.errors.join('\n'));
+});
+
+await test('plugin:check accepts job programs, frames and jobEnd, like in Rust', async () => {
+  const PROG = `globalThis.plugin = {
+  encodeCommand(c) {
+    if (c.cmd === 'connect') return { steps: Array.from({ length: 300 }, () => ({ send: '10', replyBytes: 8 })) };
+    if (c.cmd === 'status') return { send: 'a1', replyBytes: 4 };
+    if (c.cmd === 'frame') return { program: [{ send: '30' + c.path.length.toString(16).padStart(2, '0') }, { read: 8 }] };
+    if (c.cmd === 'jobEnd') return c.ok ? { send: 'aa' } : null;
+    return null;
+  },
+  decode() { return { state: 'Idle' }; },
+  encodeJob(job) {
+    const body = job.moves.x.length.toString(16).padStart(2, '0') + 'ff';
+    if (job.device.transport === 'file') return { data: body };
+    return { program: [{ send: '0501' }, { expect: '050101', ms: 3000, reject: ['050100'] },
+      { poll: { send: '07', replyBytes: 8 }, at: 6, mask: 32, value: 32, everyMs: 5, ms: 60000 }, { send: body }, { delayMs: 100 },
+      { poll: { send: 'a1', replyBytes: 4 }, state: 'Idle', live: true, ms: 86400000 }] };
+  },
+};`;
+  const caps = { capabilities: ['status', 'job', 'frame'] };
+  const good = await checkPlugin(parse(plugin(PROG, { driver: section(caps) })));
+  assert.deepEqual(good.errors, []);
+  const swap = (a: string, b: string) => PROG.replace(a, b);
+  for (const [code, re] of [
+    [swap("{ read: 8 }", "{ read: 8, x: 1 }"), /frame: program\[1\]/],
+    [swap("{ delayMs: 100 }", "{ delayMs: -1 }"), /encodeJob: program\[4\]/],
+    [swap("at: 6,", "at: 8,"), /encodeJob: program\[2\]/],
+    [swap("state: 'Idle',", "state: 'Busy',"), /encodeJob: program\[5\]/],
+    [swap("state: 'Idle',", "state: 'Idle', at: 0, value: 0,"), /encodeJob: program\[5\]/],
+    [swap("live: true, ms: 86400000", "ms: 86400000"), /encodeJob: program\[5\]/],
+    [swap("{ expect: '050101', ms: 3000, reject: ['050100'] }", "{ expect: '050101' }"), /encodeJob: program\[1\]/],
+    [swap("if (job.device.transport === 'file') return { data: body };", ''), /file: encodeJob: a file needs/],
+    [swap('length: 300', 'length: 9000'), /connect: steps: 1 … 8192/],
+    [swap("c.ok ? { send: 'aa' } : null", "{ program: [{ send: 'aa' }] }"), /jobEnd: program is only allowed/],
+  ] as [string, RegExp][]) {
+    const r = await checkPlugin(parse(plugin(code, { driver: section(caps) })));
+    assert.ok(r.errors.some((e) => re.test(e)), `${re}: ${r.errors.join(' | ')}`);
+  }
+  // A frame left to the host needs move to fall back on
+  const nullFrame = swap("if (c.cmd === 'frame')", "if (c.cmd === 'move') return { send: 'a2' }; if (c.cmd === 'nothing')");
+  assert.ok((await checkPlugin(parse(plugin(nullFrame, { driver: section(caps) })))).errors.some((e) => /frame: null, but there is no move/.test(e)));
+  assert.deepEqual((await checkPlugin(parse(plugin(nullFrame, { driver: section({ capabilities: ['status', 'job', 'frame', 'move'] }) })))).errors, []);
 });
 
 await test('job input: moves, layers in 0 … 1 and the work area', () => {

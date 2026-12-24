@@ -78,8 +78,9 @@ Encodes one live command. Returns `null` when the driver doesn't support it, oth
 to `decode`.
 
 A command that needs several exchanges (Ruida reads status, X and Y from three memory addresses) answers
-`{ steps: [{ send, replyBytes?, replyMs? }, …] }` (1 … 16 steps): the host writes and reads them in turn and calls
-`decode` once with every reply.
+`{ steps: [{ send, replyBytes?, replyMs? }, …] }` (1 … 16 steps; `connect` and `jobEnd` up to 8192, for boards that
+take a whole correction table at connect): the host writes and reads them in turn and calls `decode` once with
+every reply.
 
 The answer to `connect` may carry `session: { stop?: "hex", ack?: "hex" | null, nak?: "hex" | null }`: stop and
 acknowledgement bytes for this connection, for protocols where they depend on the device settings or the
@@ -95,6 +96,13 @@ error.
 | `move` | `x`, `y` (mm, absolute, work area: front left = 0,0), `feed` | `move` |
 | `home` | | `home` |
 | `pause`, `resume` | | `pause` |
+| `frame` | `path`: the frame's corners `[[x, y], …]` (mm, absolute, checked against the work area), `feed` (mm/min), `device` | `frame`; `null` = one `move` per corner |
+| `jobEnd` | `ok`: whether the job (or driver-encoded frame) went through; also asked after a stop or error, after the stop sequence | asked when the driver has `job` or `frame`; `null` = nothing to do |
+
+`frame` is for controllers that trace a frame themselves, for example a galvo's red-light preview or a LaserPecker's
+preview box. Its answer may be `send`/`steps` or a `program` (see `encodeJob`); then the host waits for Idle as after
+a job. `jobEnd` turns off what the job switched on (a fiber's master oscillator, the pointer); its replies are read
+and dropped.
 
 There is no `stop` and no `fire` command: stop is the manifest's `stopSequence` (or the session's), test fire
 isn't offered. The driver may keep state between calls (the Ruida driver keeps the settings from `connect`).
@@ -139,6 +147,29 @@ acknowledgement byte (manifest or session) each chunk or packet waits for it. Th
 the controller is idle again. The host checks `x`, `y` and `s` itself (work area, laser lock) before the driver
 sees the job.
 
+#### Job programs
+
+Controllers that take a job only through a conversation (announce the file and wait for the go-ahead, write a block
+once the board has room, wait for "file received") answer `{ program: [op, …] }` instead (`program.rs`). The host runs
+the operations in order, without calling the driver again:
+
+| Operation | Does |
+| --- | --- |
+| `{ send: "hex" }` | write |
+| `{ read: n, ms?: 500 }` | read up to `n` bytes (a command's reply) and drop them |
+| `{ expect: "hex", ms, reject?: ["hex", …], error?: "text" }` | read until the bytes arrive; fail on a `reject` sequence or after `ms` |
+| `{ poll: { send, replyBytes, replyMs? }, at, mask?: 255, value, not?, live?, everyMs?: 10, ms, error? }` | write and read until `reply[at] & mask == value` (`not`: until it differs); fail after `ms` |
+| `{ poll: { … }, state: "Idle", not?, live?, everyMs?, ms, error? }` | the same, until the driver's `decode` of the reply (as a `status` reply) reports this state; safer than a byte position when replies can arrive in pieces |
+| `{ delayMs: n }` | wait (at most 60 s) |
+
+A `live` poll is for waiting on one part of a job before the next is uploaded (a controller that runs one file at a
+time): each reply is also decoded as a `status` reply and shown, pause and resume reach the driver while it waits,
+`Alarm` ends the job, and `ms` may be up to 86400000 (24 h). Other waits are at most 600000 ms, a program at most 1000000 operations and 64 MiB written. Stop and Close are checked
+before every operation and every 50 ms inside a wait; pause and other commands wait until the program is through
+(they would land in the middle of the upload). A failed `expect` or `poll` ends the job like a driver error: stop
+sequence, `jobEnd`, the `error` text (or a default) in the app. Progress follows the `send` operations. Saving a job
+as a file (`transport: "file"`) still wants `data`.
+
 ## Manifest: `driver` section
 
 ```json
@@ -180,19 +211,22 @@ A driver plugin has no `params`, host functions or `network`.
 - `file`: extension (1 … 8 letters or digits) and label for *Save job as file*. Optional.
 - `settings`: up to 20 device settings, written like plugin parameters (`number`, `int`, `length`, `enum`, `bool`;
   labels from `texts`). The device dialog shows them; the driver gets the values in `device.settings`.
+- `experimental`: `true` for a driver not yet tested on real hardware. The laser then stays locked until the
+  per-device unlock even when the driver comes from the signed catalog, and the device dialog says why.
 - Unknown fields are refused, so a typo doesn't silently change behaviour.
 
 ## Safety
 
 The host does all of this itself, before or without asking the driver (`streamer.rs`):
 
-- **Stop** writes the stop sequence (manifest, or the session from `connect`) straight to the port, once. It
-  works when the driver hangs, crashed or ran out of fuel.
+- **Stop** writes the stop sequence (manifest, or the session from `connect`) straight to the port, once, then
+  reads and drops what still arrives for 60 ms (replies meant for the stop or the job). It works when the driver
+  hangs, crashed or ran out of fuel. `jobEnd` comes after it, never instead of it.
 - **Work area:** every point of a job and every `move` target is checked against the bed before the driver sees it.
 - **Laser lock:** a device whose driver isn't from the signed catalog starts with the laser locked until the
   per-device unlock (see above). While locked, any job with power > 0 is refused.
 - Live lines that would switch the laser on (`M3`, `M4`, `S` > 0) are refused; frames run laser-off, one corner at a
-  time, each waited for.
+  time, each waited for, or as the driver's `frame` command after the same work-area check.
 - A driver error during a job (encoding, or three failed status polls in a row) sends the stop sequence and ends
   the job.
 
@@ -227,6 +261,8 @@ It connects over UDP, reads status, moves, frames corner by corner and runs a sm
    Rust) in kizamubeam-plugins.
 4. Manual page (`manual/docs/features/driver-plugins.md`, en/de/it) and the driver guide in kizamubeam-plugins.
 5. Transport `usb` (bulk endpoints, desktop only) for controllers without a serial port, e.g. BJJCZ galvo boards.
+6. Job programs (`expect`, `poll`, `read`, `delayMs`), capability `frame`, `jobEnd`, up to 8192 steps at connect: what
+   the LaserPecker 2 and BJJCZ galvo drivers in kizamubeam-plugins need.
 
 Drivers for further controllers come from their authors as plugins, not as stages of #616 (for example TopWisdom,
 see #642).

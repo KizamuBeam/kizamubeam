@@ -36,7 +36,7 @@ Alcuni controller, ad esempio le schede di molti marcatori galvo, non compaiono 
 
 ## Il blocco del laser
 
-Un driver del catalogo firmato può accendere il laser subito; il dialogo del dispositivo mostra **Dal catalogo firmato: il laser è sbloccato**.
+Un driver del catalogo firmato può accendere il laser subito; il dialogo del dispositivo mostra **Dal catalogo firmato: il laser è sbloccato**. Eccezione: i driver contrassegnati come **sperimentali** non sono ancora stati provati su una macchina reale. Partono con il laser spento come un driver da file, anche dal catalogo.
 
 Qualsiasi altro driver, per esempio uno installato da un file, parte **a laser spento**. Puoi connetterti, leggere lo stato, spostare la testa a passi o a una posizione, fare l'azzeramento e il frame (i frame girano sempre a laser spento), ma ogni lavoro con potenza laser viene rifiutato. Così puoi verificare che il driver porti la testa nei punti giusti prima che possa bruciare qualcosa.
 
@@ -52,7 +52,7 @@ Lo sblocco vale solo per questo dispositivo. Viene annullato quando scegli un al
 Cosa può fare un driver dipende dal controller e dal driver. KizamuBeam offre solo ciò che il driver dichiara di supportare:
 
 - **Connessione** e **stato** con posizione (la testa nell'area di lavoro), **spostamento a passi**, **spostamento a una posizione**, **azzeramento**, **Pausa** e **Riprendi**.
-- **Frame** e **Frame del contorno**, angolo per angolo e a laser spento.
+- **Frame** e **Frame del contorno**, angolo per angolo e a laser spento. Alcuni driver lasciano che sia il controller a tracciare il frame, per esempio con il puntatore rosso di un laser galvo o con l'anteprima di un LaserPecker.
 - **Avvia** un lavoro. KizamuBeam lo controlla prima rispetto all'area di lavoro, poi lo passa al driver e osserva lo stato finché il controller ha finito.
 - **Salvare il lavoro come file**: se il driver sa codificare i lavori, il pulsante **Salva** nella finestra Laser mostra il tipo di file del controller invece di “G-Code” e scrive un file da copiare sulla chiavetta USB del controller o da aprire nel suo software.
 

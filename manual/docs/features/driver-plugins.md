@@ -36,7 +36,7 @@ Some controllers, for example the boards in many galvo markers, don't show up as
 
 ## The laser lock
 
-A driver from the signed catalogue can fire the laser right away; the device dialog says **From the signed catalog: the laser is unlocked**.
+A driver from the signed catalogue can fire the laser right away; the device dialog says **From the signed catalog: the laser is unlocked**. Exception: drivers marked **experimental** have not been tested on a real machine yet. They start with the laser off like a driver from a file, even from the catalogue.
 
 Any other driver, for example one installed from a file, starts **with the laser off**. You can connect, read the status, jog, move, home and frame (frames always run with the laser off), but every job with laser power is refused. That way you can check that the driver moves the head to the right places before it can burn anything.
 
@@ -52,7 +52,7 @@ The unlock applies to this one device. It is reset when you choose a different d
 What a driver can do depends on the controller and on the driver. KizamuBeam only offers what the driver says it supports:
 
 - **Connect** and **status** with position (the head on the workspace), **jog**, **move to a position**, **home**, **pause** and **resume**.
-- **Frame** and **Contour Frame**, run corner by corner with the laser off.
+- **Frame** and **Contour Frame**, run corner by corner with the laser off. Some drivers let the controller trace the frame itself, for example with a galvo's red pointer or a LaserPecker's preview.
 - **Start** a job. KizamuBeam checks the job against the work area first, then hands it to the driver and watches the status until the controller is done.
 - **Save job as a file**: if the driver can encode jobs, the **Save** button in the Laser window shows the controller's file type instead of “G-Code”, and writes a file you can copy to the controller's USB stick or load in its own software.
 

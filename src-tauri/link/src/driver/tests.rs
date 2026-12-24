@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::driver::manifest::{to_hex, DriverManifest};
+use crate::driver::program;
 use crate::driver::runtime::{DriverError, DriverRuntime, Limits, Runtime};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -713,3 +714,218 @@ fn js_source_needs_no_terminator_of_its_own() {
         assert!(DriverRuntime::load(Runtime::Js, src.as_bytes(), Limits::default()).is_ok());
     }
 }
+
+// ---------- job programs, driver frames, jobEnd (stage 6) ----------
+
+fn streamer_caps(src: &str, caps: &str) -> (DriverStreamer<FakeCtl, Log>, FakeCtl, Log) {
+    let m = DriverManifest::from_json(&format!(
+        r#"{{"api":1,"transport":{{"kinds":["serial"]}},"framing":{{"chunkBytes":8}},"pollMs":50,"stopSequence":"00ff","capabilities":[{caps}]}}"#
+    ))
+    .unwrap();
+    let ctl = FakeCtl::default();
+    let log = Log::default();
+    let s = DriverStreamer::connect(js(src), m, ctl.clone(), log.clone(), Arc::new(AtomicBool::new(false)), cfg(true)).unwrap();
+    (s, ctl, log)
+}
+
+const CAPS: &str = r#""status","move","pause","job""#;
+
+#[test]
+fn program_ops_are_parsed_and_checked() {
+    let ops = program::parse(&json!({ "program": [
+        { "send": "a5" }, { "read": 8, "ms": 100 }, { "expect": "5a", "ms": 1000, "reject": ["ee"], "error": "no" },
+        { "poll": { "send": "b1", "replyBytes": 9 }, "at": 0, "value": 0, "ms": 2000 }, { "delayMs": 5 },
+    ] }))
+    .unwrap()
+    .unwrap();
+    assert_eq!(ops.len(), 5);
+    assert_eq!(ops[0], program::Op::Send(vec![0xa5]));
+    assert!(matches!(&ops[3], program::Op::Poll { until: program::Until::Byte { mask: 255, at: 0, .. }, reply_bytes: 9, .. }));
+    assert_eq!(program::parse(&json!({ "data": "00" })).unwrap(), None);
+    for bad in [
+        json!({ "program": [] }),
+        json!({ "program": [{ "read": 1 }] }),
+        json!({ "program": [{ "send": "" }] }),
+        json!({ "program": [{ "send": "00", "x": 1 }] }),
+        json!({ "program": [{ "send": "00" }, { "expect": "5a" }] }),
+        json!({ "program": [{ "send": "00" }, { "expect": "5a", "ms": 600001 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 4, "value": 0, "ms": 10 }] }),
+        json!({ "program": [{ "send": "00" }, { "fly": 1 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "state": "Busy", "ms": 10 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "state": "Idle", "at": 0, "value": 0, "ms": 10 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "ms": 3600000 }] }),
+        json!({ "program": [{ "send": "00" }, { "poll": { "send": "b1", "replyBytes": 4 }, "at": 0, "value": 0, "not": 1, "ms": 10 }] }),
+    ] {
+        assert!(program::parse(&bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn job_program_talks_with_the_controller() {
+    // Handshake, wait until ready, then the job records
+    let src = JS_DRIVER.replace(
+        "return { data: hex(out) };",
+        "return { program: [{ send: 'a5' }, { expect: '5a', ms: 500 }, { poll: { send: 'b1', replyBytes: 9 }, at: 0, value: 0, ms: 500 }, { send: hex(out) }, { delayMs: 1 }] };",
+    );
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.0), (20.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    let sent = sent_hex(&ctl);
+    let i = sent.iter().rposition(|h| h == "a5").unwrap();
+    assert_eq!(&sent[i + 1], "b1");
+    assert_eq!(&sent[i + 2], "2010270000102700000020204e00001027000032");
+}
+
+#[test]
+fn job_program_fails_when_the_controller_does_not_answer() {
+    let src = JS_DRIVER.replace("return { data: hex(out) };", "return { program: [{ send: '13' }, { expect: '5a', ms: 80, error: 'Datei nicht angenommen' }, { send: hex(out) }] };");
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done false Datei nicht angenommen");
+    let sent = sent_hex(&ctl);
+    assert_eq!(sent.last().unwrap(), "00ff");
+    assert!(!sent.iter().any(|h| h.starts_with("20")), "the job was never written");
+}
+
+#[test]
+fn job_program_fails_on_a_rejected_answer() {
+    // The controller answers 5a, which this program treats as a refusal
+    let src = JS_DRIVER.replace("return { data: hex(out) };", "return { program: [{ send: 'a5' }, { expect: 'cc', reject: ['5a'], ms: 500 }, { send: hex(out) }] };");
+    let (mut s, _ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done false Steuerung lehnt ab: 5a");
+}
+
+#[test]
+fn stop_ends_a_job_program_inside_a_long_wait() {
+    let src = JS_DRIVER.replace("return { data: hex(out) };", "return { program: [{ send: '13' }, { delayMs: 60000 }, { send: hex(out) }] };");
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    let (tx, rx) = channel();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        tx.send(Cmd::Stop).unwrap();
+        tx
+    });
+    let start = Instant::now();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    let _tx = t.join().unwrap();
+    assert!(start.elapsed() < Duration::from_secs(5));
+    assert_eq!(log.last(), "done false Abgebrochen");
+    assert_eq!(sent_hex(&ctl).last().unwrap(), "00ff");
+}
+
+#[test]
+fn poll_that_never_matches_times_out() {
+    let src = JS_DRIVER.replace("return { data: hex(out) };", "return { program: [{ poll: { send: 'b1', replyBytes: 9 }, at: 0, value: 7, everyMs: 5, ms: 60 }, { send: hex(out) }] };");
+    let (mut s, _ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done false Steuerung wird nicht bereit");
+}
+
+#[test]
+fn job_end_runs_after_every_job() {
+    let src = JS_DRIVER.replace("case 'home': return { send: '12' };", "case 'home': return { send: '12' }; case 'jobEnd': return { send: c.ok ? '1401' : '1400' };");
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ");
+    assert!(sent_hex(&ctl).contains(&"1401".to_string()));
+    let (tx, rx) = channel();
+    tx.send(Cmd::Stop).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    let sent = sent_hex(&ctl);
+    // Stop first, then the driver's clean-up
+    assert_eq!(&sent[sent.len() - 2..], ["00ff", "1400"]);
+}
+
+#[test]
+fn driver_encoded_frame_gets_the_whole_path() {
+    let src = JS_DRIVER.replace(
+        "case 'home': return { send: '12' };",
+        "case 'home': return { send: '12' }; case 'frame': return { program: [{ send: hex([0x30, c.path.length, Math.round(c.path[1][0]), Math.round(c.feed / 100)]) }, { read: 1, ms: 10 }] };",
+    );
+    let (mut s, ctl, log) = streamer_caps(&src, r#""status","frame""#);
+    let (_tx, rx) = channel();
+    let lines: Vec<String> = ["G90", "G0 X10 Y10 F6000", "G0 X50 Y10", "G0 X50 Y30", "G0 X10 Y10"].iter().map(|s| s.to_string()).collect();
+    s.handle_cmd(Cmd::Frame(lines.clone(), lines.len()), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    let sent = sent_hex(&ctl);
+    assert!(sent.contains(&"3004323c".to_string()), "{sent:?}");
+    assert!(!sent.iter().any(|h| h.starts_with("11")), "no corner moves");
+    // Outside the work area: refused before the driver sees it
+    s.handle_cmd(Cmd::Frame(vec!["G0 X500 Y10".into()], 1), &rx);
+    assert_eq!(log.last(), "done false Rahmen liegt außerhalb der Arbeitsfläche");
+}
+
+#[test]
+fn frame_falls_back_to_corner_moves_when_the_driver_answers_null() {
+    let (mut s, ctl, log) = streamer_caps(JS_DRIVER, r#""status","move","frame""#);
+    let (_tx, rx) = channel();
+    let lines: Vec<String> = ["G0 X10 Y10", "G0 X50 Y10"].iter().map(|s| s.to_string()).collect();
+    s.handle_cmd(Cmd::Frame(lines.clone(), lines.len()), &rx);
+    assert_eq!(log.last(), "done true ");
+    assert_eq!(sent_hex(&ctl).iter().filter(|h| h.starts_with("11")).count(), 2);
+}
+
+#[test]
+fn connect_may_take_many_steps() {
+    // A galvo board takes thousands of commands at connect; any other command keeps the limit of 16
+    let src = JS_DRIVER
+        .replace("case 'connect': return { send: 'a5', replyBytes: 1 };", "case 'connect': return { steps: Array.from({ length: 5000 }, (_, i) => i === 4999 ? { send: 'a5', replyBytes: 1 } : { send: '12' }) };")
+        .replace("if (d.cmd === 'connect') return { ok: d.rx === '5a' };", "if (d.cmd === 'connect') return { ok: d.rxs.length === 5000 && d.rx === '5a' };")
+        .replace("case 'home': return { send: '12' };", "case 'home': return { steps: Array.from({ length: 17 }, () => ({ send: '12' })) };");
+    let (mut s, ctl, log) = streamer_caps(&src, r#""status","home""#);
+    assert_eq!(sent_hex(&ctl).len(), 5000);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::Line("$H".into()), &rx);
+    assert!(log.last().contains("steps: 1 … 16"), "{}", log.last());
+}
+
+#[test]
+fn live_poll_reports_status_and_lets_pause_through() {
+    // Wait until the controller runs (state byte not 0), then until it is idle again, as between two parts of a job
+    let src = JS_DRIVER.replace(
+        "return { data: hex(out) };",
+        "return { program: [{ send: hex(out) }, { poll: { send: 'b1', replyBytes: 9 }, at: 0, value: 0, not: true, ms: 500 }, \
+          { poll: { send: 'b1', replyBytes: 9 }, at: 0, value: 0, live: true, everyMs: 1, ms: 86400000 }, { send: '20' }] };",
+    );
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    ctl.0.lock().unwrap().pos = (5_000, 6_000);
+    let (tx, rx) = channel();
+    tx.send(Cmd::Pause).unwrap();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    assert!(log.has("<Run|MPos:5.000,6.000"), "status shown while waiting");
+    let sent = sent_hex(&ctl);
+    // The pause went out during the live wait, before the last part of the job
+    let pause = sent.iter().position(|h| h == "13").expect("pause sent");
+    let last = sent.iter().rposition(|h| h == "20").unwrap();
+    assert!(pause < last, "{sent:?}");
+}
+
+#[test]
+fn manifest_accepts_experimental() {
+    let m = DriverManifest::from_json(r#"{"api":1,"transport":{"kinds":["serial"]},"stopSequence":"00","capabilities":["frame"],"experimental":true}"#).unwrap();
+    assert!(m.experimental && m.can(Capability::Frame));
+}
+
+#[test]
+fn poll_can_wait_for_the_decoded_state() {
+    // Run first (the job arrived), then Idle; the state comes from the driver's decode, not from a byte position
+    let src = JS_DRIVER.replace(
+        "return { data: hex(out) };",
+        "return { program: [{ send: hex(out) }, { poll: { send: 'b1', replyBytes: 9 }, state: 'Idle', not: true, ms: 500 }, \
+          { poll: { send: 'b1', replyBytes: 9 }, state: 'Idle', everyMs: 1, ms: 500 }, { send: '20' }] };",
+    );
+    let (mut s, ctl, log) = streamer_caps(&src, CAPS);
+    let (_tx, rx) = channel();
+    s.handle_cmd(Cmd::DriverJob(job(&[(10.0, 10.0, 0.5)])), &rx);
+    assert_eq!(log.last(), "done true ", "{:?}", log.0.lock().unwrap());
+    assert!(log.has("<Run>") || log.has("<Run|"), "the poll showed the state");
+    assert_eq!(sent_hex(&ctl).iter().filter(|h| *h == "b1").count() >= 3, true);
+}
+
