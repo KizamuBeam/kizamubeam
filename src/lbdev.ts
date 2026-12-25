@@ -180,7 +180,11 @@ export function lbDeviceToPreset(lb: LbDevice): { preset: Partial<Device> & { fw
     preset.ruidaJogPort = 50207;
     preset.conn = network ? 'tcp' : 'serial';
   } else {
-    if (lb.mirrorX || lb.mirrorY) notes.push('origin');
+    // LightBurn's origin corner (#681): mirrored axes mean the controller's zero sits rear and/or right
+    if (lb.mirrorX || lb.mirrorY) {
+      preset.origin = `${lb.mirrorY ? 'top' : 'bottom'}-${lb.mirrorX ? 'right' : 'left'}`;
+      notes.push('origin');
+    }
     preset.conn = network ? 'tcp' : 'serial';
     if (lb.sMax) preset.sMax = lb.sMax;
     if (lb.startGcode) preset.startScript = lb.startGcode;

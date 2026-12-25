@@ -55,6 +55,8 @@ export type FinishMode = 'start' | 'origin' | 'stay' | 'custom';
 export function finishPosition(
   device: { finishMode?: FinishMode; finishX?: number; finishY?: number; returnHome?: boolean; startFrom?: StartFrom },
   start: Pt,
+  /** Controller coordinates → app coordinates, for the origin and a custom position (#681) */
+  fromMachine: (p: Pt) => Pt = (p) => p,
 ): Pt | null {
   let mode: FinishMode = device.finishMode ?? (device.returnHome === false ? 'stay' : 'start');
   // Querverweis: PR #466 führte finishMode ein und zwingt außerhalb der
@@ -66,12 +68,12 @@ export function finishPosition(
   if (mode !== 'stay' && device.startFrom !== 'absolute' && device.startFrom !== 'user') mode = 'start';
   switch (mode) {
     case 'stay': return null;
-    case 'origin': return { x: 0, y: 0 };
+    case 'origin': return fromMachine({ x: 0, y: 0 });
     case 'custom': {
       const x = Number(device.finishX);
       const y = Number(device.finishY);
       if (!Number.isFinite(x) || !Number.isFinite(y)) return { x: start.x, y: start.y };
-      return { x, y };
+      return fromMachine({ x, y });
     }
     case 'start':
     default:

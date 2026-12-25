@@ -148,6 +148,7 @@
     "test:placement": "node scripts/run-ts.mjs scripts/placement-test.ts",
     "test:calibration": "node scripts/calibration-machine-controls-test.mjs && node scripts/calibration-dialog-offline-test.mjs",
     "test:machine": "node scripts/run-ts.mjs scripts/machine-homing-test.ts",
+    "test:origin": "node scripts/run-ts.mjs scripts/machine-origin-test.ts",
     "test:scan-offset": "node scripts/run-ts.mjs scripts/scan-offset-test.ts",
     "test:ruida-scan": "node scripts/run-ts.mjs scripts/ruida-scan-test.ts",
     "test:effect-fill": "node scripts/build-core-plugins.mjs && node scripts/run-ts.mjs scripts/effect-fill-test.ts",

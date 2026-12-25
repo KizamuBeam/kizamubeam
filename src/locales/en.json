@@ -6289,7 +6289,6 @@
   "Messen|Werkzeugkasten": "Measuring",
   "LightBurn-Gerätedateien": "LightBurn device files",
   "„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.": "“{name}”: KizamuBeam does not know the controller “{driver}”, so the device was created as GRBL.",
-  "„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”: In LightBurn the origin is not at the front left. Please check the axis directions before the first job.",
   "{n} Gerät aus LightBurn importiert.": "{n} device imported from LightBurn.",
   "{n} Geräte aus LightBurn importiert.": "{n} devices imported from LightBurn.",
   "Bitte die Einstellungen vor dem ersten Job prüfen.": "Please check the settings before the first job.",
@@ -6796,5 +6795,13 @@
   "Einstieg Anfänger Deko Technik Alles Oberfläche einfach Workspace": "beginner decor technical everything interface simple workspace",
   "Welche Funktionen Menüs, Leisten und Werkzeugkasten zeigen. Fenster → Arbeitsbereich → Arbeitsbereich wechseln … stellt einzelne Funktionen ein.": "Which functions the menus, toolbars and toolbox show. Window → Workspace → Switch workspace … sets individual functions.",
   "Erweitert zuklappen Layer Anfänger": "fold advanced layer beginner",
-  "Seltene Optionen in großen Dialogen (z. B. Layer-Einstellungen) unter „Erweitert“ zuklappen. Gilt für den aktuellen Arbeitsbereich.": "Fold rarely used options in large dialogs (e.g. layer settings) under “Advanced”. Applies to the current workspace."
+  "Seltene Optionen in großen Dialogen (z. B. Layer-Einstellungen) unter „Erweitert“ zuklappen. Gilt für den aktuellen Arbeitsbereich.": "Fold rarely used options in large dialogs (e.g. layer settings) under “Advanced”. Applies to the current workspace.",
+  "Hinten rechts": "Rear right",
+  "Nullpunkt der Steuerung": "Controller origin",
+  "Vorne links (Standard)": "Front left (default)",
+  "Ecke, in der die Steuerung X0 Y0 hat (meist dort, wo die Referenzfahrt endet). KizamuBeam spiegelt Aufträge, Rahmen, Joggen und die gemeldete Position passend dazu; die Einstellungen der Steuerung bleiben unverändert.": "Corner where the controller has X0 Y0 (usually where homing ends). KizamuBeam mirrors jobs, frames, jogging and the reported position to match; the controller's settings stay unchanged.",
+  "Oder: Nullpunkt der Steuerung umstellen": "Or: change the controller origin",
+  "Soll die Steuerung so bleiben, etwa weil sie auch mit anderer Software läuft, liegt ihr Nullpunkt in einer anderen Ecke. Dann stattdessen diese Ecke in KizamuBeam einstellen: {corner}.": "If the controller should stay as it is, for example because it also runs with other software, its origin is in another corner. Then set that corner in KizamuBeam instead: {corner}.",
+  "Nullpunkt: {corner}": "Origin: {corner}",
+  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”: the controller origin is {corner}, taken over from LightBurn. Please check the travel directions before the first job."
 }

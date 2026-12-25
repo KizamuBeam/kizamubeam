@@ -1,6 +1,6 @@
 // Move tab: jogging, click-to-move, positions, and the frame view row it shares with the Laser tab.
 import { type Editor } from '../editor';
-import { anchorOf, jogHoldLines, jogHoldSupported, jogLines, moveLines, posShift, rotaryOn, zJogLines } from '../gcode';
+import { anchorOf, jogHoldLines, jogHoldSupported, jogLines, moveLines, moveToLines, posShift, rotaryOn, zJogLines } from '../gcode';
 import { dec, t } from '../i18n';
 import { fireControls } from '../fireUi';
 import { fireLockMessage } from '../fire';
@@ -93,7 +93,7 @@ export function moveTab(ed: Editor): HTMLElement {
     const a = anchorOf(box, device.jobOrigin);
     // Zeiger-Modus (#213): Je nach Stellung landet Rotpunkt oder Werkzeug auf der Auswahl.
     const po = posShift(device);
-    sendAll(moveLines(device, `X${(a.x - po.x).toFixed(3)} Y${(a.y - po.y).toFixed(3)}`));
+    sendAll(moveToLines(device, a.x - po.x, a.y - po.y));
   };
   // Laser zur Klickposition: teilt sich den Zustand mit dem Toolbar-Knopf (linke Leiste).
   posPickSpeed.set(ed, () => st.speed);

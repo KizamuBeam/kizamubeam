@@ -6190,7 +6190,6 @@
   "Messen|Werkzeugkasten": "Medición",
   "LightBurn-Gerätedateien": "Archivos de dispositivo de LightBurn",
   "„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.": "«{name}»: KizamuBeam no conoce el controlador «{driver}», así que el dispositivo se creó como GRBL.",
-  "„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "«{name}»: en LightBurn el origen no está delante a la izquierda. Comprueba las direcciones de los ejes antes del primer trabajo.",
   "{n} Gerät aus LightBurn importiert.": "{n} dispositivo importado de LightBurn.",
   "{n} Geräte aus LightBurn importiert.": "{n} dispositivos importados de LightBurn.",
   "Bitte die Einstellungen vor dem ersten Job prüfen.": "Comprueba los ajustes antes del primer trabajo.",
@@ -6796,5 +6795,13 @@
   "Einstieg Anfänger Deko Technik Alles Oberfläche einfach Workspace": "principiante decoración técnica todo interfaz sencillo workspace",
   "Welche Funktionen Menüs, Leisten und Werkzeugkasten zeigen. Fenster → Arbeitsbereich → Arbeitsbereich wechseln … stellt einzelne Funktionen ein.": "Qué funciones muestran los menús, barras y caja de herramientas. Ventana → Espacio de trabajo → Cambiar espacio de trabajo … ajusta funciones sueltas.",
   "Erweitert zuklappen Layer Anfänger": "plegar avanzado capa principiante",
-  "Seltene Optionen in großen Dialogen (z. B. Layer-Einstellungen) unter „Erweitert“ zuklappen. Gilt für den aktuellen Arbeitsbereich.": "Plegar las opciones poco usadas de los diálogos grandes (p. ej. ajustes de capa) en «Avanzado». Se aplica al espacio de trabajo actual."
+  "Seltene Optionen in großen Dialogen (z. B. Layer-Einstellungen) unter „Erweitert“ zuklappen. Gilt für den aktuellen Arbeitsbereich.": "Plegar las opciones poco usadas de los diálogos grandes (p. ej. ajustes de capa) en «Avanzado». Se aplica al espacio de trabajo actual.",
+  "Hinten rechts": "Detrás a la derecha",
+  "Nullpunkt der Steuerung": "Origen del controlador",
+  "Vorne links (Standard)": "Delante a la izquierda (predeterminado)",
+  "Ecke, in der die Steuerung X0 Y0 hat (meist dort, wo die Referenzfahrt endet). KizamuBeam spiegelt Aufträge, Rahmen, Joggen und die gemeldete Position passend dazu; die Einstellungen der Steuerung bleiben unverändert.": "Esquina en la que el controlador tiene X0 Y0 (normalmente donde termina el homing). KizamuBeam refleja trabajos, marco, jog y la posición informada en consecuencia; los ajustes del controlador no cambian.",
+  "Oder: Nullpunkt der Steuerung umstellen": "O bien: cambiar el origen del controlador",
+  "Soll die Steuerung so bleiben, etwa weil sie auch mit anderer Software läuft, liegt ihr Nullpunkt in einer anderen Ecke. Dann stattdessen diese Ecke in KizamuBeam einstellen: {corner}.": "Si el controlador debe quedarse como está, por ejemplo porque también funciona con otro software, su origen está en otra esquina. Entonces ajusta esa esquina en KizamuBeam: {corner}.",
+  "Nullpunkt: {corner}": "Origen: {corner}",
+  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”: el origen del controlador está {corner}, tomado de LightBurn. Comprueba las direcciones de movimiento antes del primer trabajo."
 }

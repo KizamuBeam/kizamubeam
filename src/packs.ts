@@ -192,6 +192,7 @@ export function sanitizeDevice(raw: unknown, where: string): PresetEntry {
   const ruidaJogPort = numIn(r.ruidaJogPort, 0, 65535);
   if (ruidaJogPort !== undefined) p.ruidaJogPort = Math.round(ruidaJogPort);
   if (r.ruidaOrigin === 'top-right' || r.ruidaOrigin === 'top-left' || r.ruidaOrigin === 'bottom-left' || r.ruidaOrigin === 'bottom-right') p.ruidaOrigin = r.ruidaOrigin;
+  if (r.origin === 'top-right' || r.origin === 'top-left' || r.origin === 'bottom-right') p.origin = r.origin;
   if (r.ruidaMagic === 'auto' || r.ruidaMagic === '88' || r.ruidaMagic === '11' || r.ruidaMagic === '38') p.ruidaMagic = r.ruidaMagic;
   if (r.ruidaLaser === '1' || r.ruidaLaser === '2' || r.ruidaLaser === 'both') p.ruidaLaser = r.ruidaLaser;
   // Driver plugin (#616) by id; the laser unlock (driverLaser) never comes from a file

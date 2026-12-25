@@ -1,5 +1,5 @@
 // Moves for rotary output and jogging commands.
-import { type Device, FIRMWARES, grblJog, rotaryOn, rotaryScale, taperOn } from './device';
+import { type Device, FIRMWARES, grblJog, originFlip, rotaryOn, rotaryScale, taperOn, toMachine } from './device';
 import { num } from './format';
 import { type Box, MOVE_TRAVEL, Moves } from './moves';
 
@@ -111,9 +111,39 @@ export function rotaryMoves(mv: Moves, d: Device, box: Box | null = null, t?: Fl
   return { mv: out, t: t ? Float64Array.from(tt) : undefined };
 }
 
+/**
+ * Moves as the controller counts them: rotary conversion, then mirrored for a machine zero in another corner
+ * (#681, originFlip). Every G-code writer (TypeScript and Rust core) and the frame take their moves from here.
+ */
+export function machineMoves(mv: Moves, d: Device, box: Box | null = null, t?: Float64Array): { mv: Moves; t?: Float64Array } {
+  const r = rotaryMoves(mv, d, box, t);
+  const [fx, fy] = originFlip(d);
+  if (!fx && !fy) return r;
+  const src = r.mv;
+  // A shallow copy: the job's own moves stay in app coordinates (preview, bounds, estimate)
+  const out: Moves = Object.assign(Object.create(Object.getPrototypeOf(src)), src);
+  out.x = Float64Array.from(src.x);
+  out.y = Float64Array.from(src.y);
+  for (let i = 0; i < src.n; i++) {
+    if (fx) out.x[i] = d.bedW - src.x[i];
+    if (fy) out.y[i] = d.bedH - src.y[i];
+  }
+  const p0 = toMachine(d, { x: src.x0, y: src.y0 });
+  out.x0 = p0.x;
+  out.y0 = p0.y;
+  return { mv: out, t: r.t };
+}
+
+/** Relative step in app directions → in the controller's directions (#681) */
+function flipStep(d: Device, dx: number, dy: number): [number, number] {
+  const [fx, fy] = originFlip(d);
+  return [fx ? -dx : dx, fy ? -dy : dy];
+}
+
 /** Relatives Verfahren um dx, dy mm (Oberfläche); mit Drehachse geht dy auf die Drehachse, f gilt für die Oberfläche */
 export function jogLines(d: Device, dx: number, dy: number, f: number): string[] {
   const fw = FIRMWARES[d.fw];
+  [dx, dy] = flipStep(d, dx, dy);
   if (!rotaryOn(d)) return fw.jog(dx, dy, f);
   const k = rotaryScale(d.rotary);
   const l = Math.hypot(dx, dy);
@@ -138,6 +168,7 @@ export function jogHoldSupported(d: Device): boolean {
 export function jogHoldLines(d: Device, dx: number, dy: number, f: number, factor = 20): string[] {
   if (!jogHoldSupported(d)) return jogLines(d, dx, dy, f);
   const fw = FIRMWARES[d.fw];
+  [dx, dy] = flipStep(d, dx, dy);
   if (!rotaryOn(d)) return fw.jog(dx * factor, dy * factor, f);
   const k = rotaryScale(d.rotary);
   const l = Math.hypot(dx, dy * k);
@@ -148,15 +179,24 @@ export function jogHoldLines(d: Device, dx: number, dy: number, f: number, facto
  *  GRBL-Familie über $J (Soft-Limits, Abbruch mit Jog-Cancel), xTool über G1 S0 mit M2 (führt Bewegungen erst nach dem Programmende aus), sonst G0 in G90. */
 export function jogToLines(d: Device, x: number, y: number | null, f: number): string[] {
   const fw = FIRMWARES[d.fw];
+  const p = toMachine(d, { x, y: y ?? 0 });
+  x = p.x;
+  if (y !== null) y = p.y;
   const axes = `X${num(x)}${y === null ? '' : ` Y${num(y)}`}`;
   if (fw.jog === grblJog) return [`$J=G90 G21 ${axes} F${Math.round(f)}`];
   if (fw.runsOnM2) return ['G90', `G1 ${axes} F${Math.round(f)} S0`, 'M2'];
   return ['G90', `G0 ${axes} F${Math.round(f)}`];
 }
 
-/** Rapid move to absolute coordinates (e.g. `X0 Y0`); xTool also needs M2 before it moves */
+/** Rapid move to absolute coordinates as the controller counts them (e.g. `X0 Y0`, its zero); xTool also needs M2 before it moves */
 export function moveLines(d: Device, axes: string): string[] {
   return FIRMWARES[d.fw].runsOnM2 ? [`G0 ${axes}`, 'M2'] : [`G0 ${axes}`];
+}
+
+/** Rapid move to a position in app coordinates (work area front left = 0, 0), mirrored for the controller's origin (#681) */
+export function moveToLines(d: Device, x: number, y: number): string[] {
+  const p = toMachine(d, { x, y });
+  return moveLines(d, `X${p.x.toFixed(3)} Y${p.y.toFixed(3)}`);
 }
 
 /** Testdrehung: das Objekt einmal ganz herumdrehen (bei Walzen hängt das vom Objektdurchmesser ab) */

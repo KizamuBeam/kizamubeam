@@ -9,7 +9,7 @@ import { loadFont, textToSubs } from '../fonts';
 import { parkedObjs } from '../parking';
 import { shapeSubs } from '../geom';
 import { t, tn } from '../i18n';
-import { FIRMWARES, minObjectDiam, noGcode, pointerShift, rotaryOn, scanOffsetAt } from './device';
+import { FIRMWARES, machineZero, minObjectDiam, noGcode, pointerShift, rotaryOn, scanOffsetAt, toMachine } from './device';
 import { num } from './format';
 import { type Poly, anchorOf, convexHull, finite, flatten } from './geometry';
 import { type CutEntry, type EffectPrepared, FLIP, countManualViolations, emitEntry, entriesOf, prepareEffect } from './job';
@@ -307,7 +307,8 @@ export async function buildJob(inp: JobInput): Promise<Job> {
   // Auch für die Vorschau: so ergibt sich dieselbe Reihenfolge wie beim Lasern (sie hängt vom Startpunkt ab)
   if (jb && device.startFrom !== 'absolute') {
     const a = anchorOf(jb, device.jobOrigin);
-    const base = device.startFrom === 'current' && inp.position ? inp.position : { x: 0, y: 0 };
+    // The user origin is the controller's work zero: in app coordinates that is the corner set as origin (#681)
+    const base = device.startFrom === 'current' && inp.position ? inp.position : machineZero(device);
     // Zeigerversatz (#213): gezielt wurde mit dem Rotpunkt, der Kopf steht um −Offset; beim Start fährt er
     // um +Offset zurück, sodass der Strahl trifft. Nur die Startreferenz verschiebt sich — Geometrie,
     // Schnitt und Export bleiben Werkzeuglaser (reine Verschiebung, keine Verzerrung).
@@ -331,7 +332,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
   }
 
   // 3. Bewegungen je Layer in Ausgabereihenfolge
-  const start: Pt = device.startFrom === 'current' && inp.position ? inp.position : { x: 0, y: 0 };
+  const start: Pt = device.startFrom === 'current' && inp.position ? inp.position : machineZero(device);
   let mv = new Moves(start.x, start.y);
   // Geplante Laserstartpunkte nur im Vorschaujob erfassen; der Frame-Schritt läuft auf einer
   // frischen Scratch-Moves (captureStarts standardmäßig false) und zeichnet daher nichts im Dry-Run auf.
@@ -550,7 +551,7 @@ export async function buildJob(inp: JobInput): Promise<Job> {
     );
   mv.zCur = 0;
   if (mv.n) {
-    const fp = finishPosition(device, start);
+    const fp = finishPosition(device, start, (p) => toMachine(device, p));
     if (fp) mv.push(fp.x, fp.y, 0, 0, -1);
   }
   // Materialhöhen-Vertrag (#14): Z-Versätze sind relativ zur Starthöhe, positiv = Fokus

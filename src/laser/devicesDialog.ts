@@ -1,5 +1,5 @@
 // Device list dialog.
-import { Device, fwLabel, newDevice } from '../gcode';
+import { Device, fwLabel, newDevice, originLabel } from '../gcode';
 import { type Editor } from '../editor';
 import { confirmAsync } from '../confirmDialog';
 import { h } from '../dom';
@@ -85,7 +85,7 @@ export function openDevicesDialog(ed: Editor) {
       last = newDevice(preset);
       store.devices.push(last);
       if (n.includes('driver')) notes.push(t('„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.', { name: lb.name, driver: lb.driver }));
-      if (n.includes('origin')) notes.push(t('„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.', { name: lb.name }));
+      if (n.includes('origin')) notes.push(t('„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.', { name: lb.name, corner: originLabel(preset.origin ?? 'bottom-left').toLowerCase() }));
       if (n.includes('scanOffset')) notes.push(t('„{name}“: Die Scan-Versatz-Tabelle aus LightBurn wurde übernommen ({n} Zeilen), ist aber ausgeschaltet. Bitte in den Geräteeinstellungen prüfen und einschalten.', { name: lb.name, n: preset.scanOffset?.rows.length ?? 0 }));
     }
     deviceChanged();
