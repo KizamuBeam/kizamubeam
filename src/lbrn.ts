@@ -264,6 +264,8 @@ function dropObj(objs: Obj[], o: Obj): boolean {
 export interface LbrnOptions {
   /** Betthöhe: LightBurn zählt y von unten, KizamuBeam von oben */
   bedH: number;
+  /** Bettbreite: nötig, wenn die Datei von einer Maschine mit Nullpunkt rechts stammt (MirrorX) */
+  bedW?: number;
   /** ID zu Bilddaten (in der App dieselbe wie im Asset-Speicher) */
   assetId: (dataUrl: string) => Promise<string>;
   /**
@@ -520,7 +522,14 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
 
   const verts = new Map<string, Vert[]>();
   const prims = new Map<string, string>();
-  const F: Mat = [1, 0, 0, -1, 0, opts.bedH];
+  // MirrorX/MirrorY: Nullpunkt der Maschine rechts bzw. oben; die Datei zählt dann x von rechts und y von oben.
+  // Ohne das stünde ein Projekt einer Maschine mit Nullpunkt oben rechts (viele Ruida-CO₂-Laser) um 180° gedreht.
+  const mirrorX = proj.attrs.MirrorX === 'True' && opts.bedW !== undefined;
+  const mirrorY = proj.attrs.MirrorY === 'True';
+  const F: Mat = [mirrorX ? -1 : 1, 0, 0, mirrorY ? 1 : -1, mirrorX ? opts.bedW! : 0, mirrorY ? 0 : opts.bedH];
+  // Text liegt in solchen Dateien in gespiegelter eigener Lage (die gespeicherten Umrisse stehen dort auf dem Kopf);
+  // TM stellt ihn wieder aufrecht, sonst stünde bearbeitbarer Text um 180° gedreht.
+  const TM: Mat = [mirrorX ? -1 : 1, 0, 0, mirrorY ? -1 : 1, 0, 0];
 
   const pathSubs = (n: XNode): SubPath[] | null => {
     const vl = child(n, 'VertList'),
@@ -604,13 +613,13 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
         // Erst die gespeicherten Umrisse (in Lage des Texts); finishLbrnTexts macht daraus bearbeitbaren Text
         const bp = child(n, 'BackupPath');
         let subs = bp ? pathSubs(bp) : null;
-        if (subs && bp) subs = transformSubs(subs, mul(S, mul(inv(X), mul(parseXForm(bp), S))));
+        if (subs && bp) subs = transformSubs(subs, mul(TM, mul(S, mul(inv(X), mul(parseXForm(bp), S)))));
         const text = lbText(n);
         if (!text.text.trim()) return null;
         const name = text.text.replace(/\s+/g, ' ').trim();
         const o: Obj = {
           id: newId(),
-          m: mul(P, mul(X, S)),
+          m: mul(P, mul(X, mul(S, TM))),
           layer: bp?.attrs.CutIndex !== undefined ? layerOf(bp) : layer,
           shape: subs?.length ? { kind: 'path', subs } : text,
           name: name.length > 40 ? name.slice(0, 39) + '…' : name,
@@ -653,6 +662,7 @@ export async function convertLbrn(text: string, opts: LbrnOptions): Promise<Lbrn
         };
         const file = (n.attrs.File ?? '').split(/[\\/]/).pop() || undefined;
         // Bildzeile 0 liegt bei LightBurn lokal unten (y = -H/2); geprüft an echten Dateien gegen das Vorschaubild
+        // Kein TM wie beim Text: Bei MirrorX/MirrorY speichert LightBurn die Pixel selbst schon entsprechend gespiegelt
         return {
           id: newId(),
           m: mul(P, mul(X, C)),
