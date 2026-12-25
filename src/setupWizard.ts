@@ -4,7 +4,7 @@
 // keine Referenzfahrt ohne Endschalter; der Testauftrag startet nur nach ausdrücklicher Freigabe.
 import type { Editor } from './editor';
 import { h, numInput } from './dom';
-import { Device, FIRMWARES, liveStatus, newDevice, rotaryOn, StartFrom } from './gcode';
+import { Device, FIRMWARES, liveStatus, newDevice, originFlip, originLabel, rotaryOn, RuidaOrigin, StartFrom } from './gcode';
 import { presetList } from './packs';
 import { presetPicker } from './packsDialog';
 import { isTauri, machine, PortInfo } from './machine';
@@ -423,7 +423,9 @@ export function openSetupWizard(ed: Editor) {
     const canMove = () => !machine.status.state.startsWith('Alarm');
     const move = (dx: number, dy: number) => {
       machine.send('M5');
-      for (const l of fw().jog(dx, dy, 1000)) machine.send(l);
+      // In app directions: with the controller's zero in another corner (#681) its axes count the other way round
+      const [fx, fy] = originFlip(device);
+      for (const l of fw().jog(fx ? -dx : dx, fy ? -dy : dy, 1000)) machine.send(l);
     };
     const alarmNote = para(t('Die Steuerung ist im Alarm. Erst im Schritt „Prüfen“ referenzieren oder entsperren.'), 'note error');
     live.push(() => (alarmNote.hidden = canMove()));
@@ -468,7 +470,17 @@ export function openSetupWizard(ed: Editor) {
                 : fix
                   ? t('Die Achse läuft verkehrt herum; Entwürfe kämen gespiegelt heraus. Die Richtung lässt sich in der Steuerung umkehren ($3). Mit Referenzfahrt wird deren Richtung ($23) mit umgekehrt.')
                   : t('Erst im Schritt „Erkennen“ die Einstellungen lesen, dann gibt es hier einen Vorschlag.');
-        box.append(findingEl({ id: 'dir', level: 'warn', title: t('{axis} fährt verkehrt herum', { axis: axis.toUpperCase() }), text, fix: fix ?? undefined }));
+        box.append(findingEl({ id: 'dir', level: 'warn', title: t('{axis} fährt verkehrt herum', { axis: axis.toUpperCase() }), text, fix: fix ?? undefined }));        // Without touching the controller (e.g. to keep it as other software expects it): set its origin corner (#681)
+        if (device.fw !== 'ruida' && device.fw !== 'plugin') {
+          const o = device.origin ?? 'bottom-left';
+          const [v, side] = o.split('-');
+          const origin = (X ? `${v}-${side === 'left' ? 'right' : 'left'}` : `${v === 'top' ? 'bottom' : 'top'}-${side}`) as RuidaOrigin;
+          box.append(findingEl({
+            id: 'origin', level: 'info', title: t('Oder: Nullpunkt der Steuerung umstellen'),
+            text: t('Soll die Steuerung so bleiben, etwa weil sie auch mit anderer Software läuft, liegt ihr Nullpunkt in einer anderen Ecke. Dann stattdessen diese Ecke in KizamuBeam einstellen: {corner}.', { corner: originLabel(origin) }),
+            fix: { label: t('Nullpunkt: {corner}', { corner: originLabel(origin) }), app: { origin } },
+          }));
+        }
       }
 
       // Weg nachmessen (Schritte je mm)

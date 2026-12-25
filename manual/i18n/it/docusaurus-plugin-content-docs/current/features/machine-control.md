@@ -134,6 +134,7 @@ Ogni laser è un **dispositivo** con connessione, area di lavoro e impostazioni 
 **Laser → Dispositivo → Impostazioni dispositivo …** contiene, tra l’altro:
 
 - area di lavoro, valore S per il 100 % di potenza, baud rate, indirizzo di rete,
+- **Origine del controller**: l'angolo in cui un controller GRBL, grblHAL, FluidNC, Marlin o Smoothieware ha X0 Y0, di solito dove finisce l'homing (predefinito davanti a sinistra). Se la tua macchina fa l'homing dietro a sinistra e vuoi tenerne le impostazioni per altri software, scegli **Dietro a sinistra**: KizamuBeam specchia lavori, cornice, jog e posizione riportata di conseguenza, e il controller resta invariato. Se al passo 4 della configurazione guidata gli assi vanno al contrario, la procedura offre anche questa impostazione. Un file dispositivo di LightBurn porta con sé la sua origine. I dispositivi Ruida hanno una propria impostazione **Origine macchina**,
 - velocità dei movimenti rapidi e accelerazione (**Leggi dalla macchina** le legge da FluidNC o GRBL),
 - dimensione del buffer di ricezione e il **segnale DTR** all'apertura della porta USB (Auto lo lascia invariato; alcuni controller si riavviano con DTR),
 - **Spostamento sul vuoto (mm/min)**: una velocità di spostamento più alta sulle aree vuote delle immagini (GRBL, grblHAL, Marlin e FluidNC; vuoto = movimenti rapidi come prima),

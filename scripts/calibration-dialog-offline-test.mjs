@@ -164,7 +164,7 @@ globalThis.__calibrationMocks = {
 const mocks = {
   './laser': ['device', 'onDeviceChange', 'runBlocker'], './machine': ['machine', 'isTauri'],
   './files': ['saveText', 'openText'], './model': ['defaultLayer', 'loadDoc', 'translate'],
-  './gcode': ['buildJob', 'estimate', 'writeGCode', 'FIRMWARES', 'jogLines', 'rotaryOn', 'moveLines'],
+  './gcode': ['buildJob', 'estimate', 'writeGCode', 'FIRMWARES', 'jogLines', 'rotaryOn', 'moveLines', 'moveToLines'],
   './i18n': ['dec', 't', 'tn', 'tBackend'], './workpieceDialog': ['openWorkpieceDialog'], './native': ['hasNative', 'native'],
   './confirmDialog': ['confirmAsync'],
 };

@@ -128,6 +128,8 @@ test('turns profiles into devices', () => {
 
   assert.deepEqual(odd.notes, ['driver', 'origin']);
   assert.equal(odd.preset.fw, 'grbl');
+  assert.equal(odd.preset.origin, 'top-left', 'MirrorY on a G-code controller = zero rear left (#681)');
+  assert.equal(diode.preset.origin, undefined, 'no mirror = front left, nothing stored');
 });
 
 test('brings over the scanning offset table, switched off', () => {

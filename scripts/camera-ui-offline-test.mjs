@@ -168,7 +168,7 @@ const mocks = {
   './calibrationMachineControls': ['calibrationMachineControls'],
   './laser': ['device', 'onDeviceChange'], './machine': ['machine'],
   './files': ['openText', 'saveText'], './model': ['defaultLayer', 'loadDoc', 'translate'],
-  './gcode': ['buildJob', 'estimate', 'writeGCode', 'FIRMWARES', 'moveLines'],
+  './gcode': ['buildJob', 'estimate', 'writeGCode', 'FIRMWARES', 'moveLines', 'moveToLines'],
   './i18n': ['dec', 't', 'tn'], './workpieceDialog': ['openWorkpieceDialog'],
   './confirmDialog': ['confirmAsync'],
 };

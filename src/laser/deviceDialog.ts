@@ -1,5 +1,5 @@
 // Device settings dialog.
-import { Device, FIRMWARES, FinishMode, Firmware, LaserModule, LaserType, RuidaLaser, RuidaMagic, RuidaOrigin, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, fwLabel, rotaryOn, LASER_TYPES } from '../gcode';
+import { Device, FIRMWARES, FinishMode, Firmware, LaserModule, LaserType, RuidaLaser, RuidaMagic, RuidaOrigin, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, fwLabel, originLabel, rotaryOn, LASER_TYPES } from '../gcode';
 import { type Editor } from '../editor';
 import { confirmAsync } from '../confirmDialog';
 import { dec, lang, t, tBackend } from '../i18n';
@@ -96,6 +96,21 @@ export function openDeviceDialog(ed: Editor, target: Device = device, onDone?: (
     sMaxRef.el = el;
     sMaxRef.lab = lab;
     nonRuidaEls.push(lab, el);
+  }
+  {
+    // #681: controllers with their zero in another corner (e.g. limit switches rear left) stay as they are
+    const title = t('Ecke, in der die Steuerung X0 Y0 hat (meist dort, wo die Referenzfahrt endet). KizamuBeam spiegelt Aufträge, Rahmen, Joggen und die gemeldete Position passend dazu; die Einstellungen der Steuerung bleiben unverändert.');
+    const lab = h('label', { title }, t('Nullpunkt der Steuerung'));
+    const cur = d.origin ?? 'bottom-left';
+    const sel = h('select', { title, onchange: (e: Event) => {
+      const v = (e.target as HTMLSelectElement).value as RuidaOrigin;
+      d.origin = v === 'bottom-left' ? undefined : v;
+    } },
+      h('option', { value: 'bottom-left', selected: cur === 'bottom-left' }, t('Vorne links (Standard)')),
+      ...(['top-left', 'top-right', 'bottom-right'] as RuidaOrigin[]).map((o) => h('option', { value: o, selected: cur === o }, originLabel(o))),
+    );
+    rows.push(lab, sel);
+    nonRuidaEls.push(lab, sel);
   }
   {
     const ruidaHead = head('Ruida DSP');

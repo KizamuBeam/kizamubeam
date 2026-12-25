@@ -6,7 +6,7 @@ import { check } from './arrayDialogs';
 import { cameraViews } from './cameraui';
 import { confirmAsync } from './confirmDialog';
 import { h } from './dom';
-import { Job, jogLines, moveLines, pointerGCode, rotaryOn } from './gcode';
+import { Job, jogLines, moveToLines, pointerGCode, rotaryOn } from './gcode';
 import { dec, t, tn } from './i18n';
 import { checkDesignBeforeRun, device, framePreparedJob, JobSource, makeJob, setStartFrom, startPreparedJob } from './laser';
 import { machine } from './machine';
@@ -247,7 +247,7 @@ export function openPassThroughDialog(ed: Editor) {
   const goTo = (p: Pt) => {
     if (!canMove()) return say(t('Nicht verbunden.'), true);
     const m = designToMachine(p, bed.h);
-    moveLines(device, `X${m.x.toFixed(3)} Y${m.y.toFixed(3)}`).forEach((l) => machine.send(l));
+    moveToLines(device, m.x, m.y).forEach((l) => machine.send(l));
     dotOn();
   };
   const here = (): Pt | null => {

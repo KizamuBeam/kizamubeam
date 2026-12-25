@@ -136,6 +136,7 @@ Jeder Laser ist ein **Gerät** mit eigener Verbindung, eigenem Arbeitsbereich un
 **Laser → Gerät → Geräteeinstellungen …** enthält unter anderem:
 
 - Arbeitsbereich, S-Wert für 100 % Leistung, Baudrate, Netzwerkadresse,
+- **Nullpunkt der Steuerung**: die Ecke, in der eine GRBL-, grblHAL-, FluidNC-, Marlin- oder Smoothieware-Steuerung X0 Y0 hat, meist dort, wo die Referenzfahrt endet (Standard vorne links). Fährt deine Maschine hinten links in die Endschalter und sollen ihre Einstellungen für andere Software so bleiben, wähle **Hinten links**: KizamuBeam spiegelt dann Aufträge, Rahmen, Joggen und die gemeldete Position passend dazu, die Steuerung bleibt unverändert. Laufen die Achsen in Schritt 4 des Einrichtungsassistenten verkehrt herum, bietet der Assistent diese Einstellung ebenfalls an. Eine LightBurn-Gerätedatei bringt ihren Nullpunkt mit. Ruida-Geräte haben eine eigene Einstellung **Maschinennullpunkt**,
 - Eilganggeschwindigkeit und Beschleunigung (**Von der Maschine lesen** holt sie von FluidNC oder GRBL),
 - Größe des Empfangspuffers und das **DTR-Signal** beim Öffnen der USB-Schnittstelle (Auto lässt es unverändert; manche Steuerungen starten bei DTR neu),
 - **Leerfahrt über Leeres (mm/min)**: eine schnellere Verfahrgeschwindigkeit über leeren Bildbereichen (GRBL, grblHAL, Marlin und FluidNC; leer = Eilgang wie bisher),

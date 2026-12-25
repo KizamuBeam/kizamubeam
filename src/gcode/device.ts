@@ -318,6 +318,12 @@ export interface Device {
   ruidaMagic?: RuidaMagic;
   /** Ruida-Maschinennullpunkt-Ecke (Standard hinten rechts) */
   ruidaOrigin?: RuidaOrigin;
+  /**
+   * Corner of the work area where a G-code controller has its machine zero (#681); absent = front left.
+   * Inside the app coordinates always start front left with Y pointing back: they are mirrored only where they
+   * go to the controller or come back from it (originFlip). Ruida uses ruidaOrigin, driver plugins get the app's coordinates.
+   */
+  origin?: RuidaOrigin;
   /** Aktive Laserröhre bei Ruida (1, 2 oder beide) */
   ruidaLaser?: RuidaLaser;
   /** Driver plugin (#616) of a device with fw 'plugin': its plugin id */
@@ -526,6 +532,32 @@ export function pointerShift(d: Device): Pt {
   const y = rotaryOn(d) || !Number.isFinite(o.y) ? 0 : (o.y as number);
   return { x, y };
 }
+
+/**
+ * Which axes a G-code controller counts the other way round than the app (#681): [x, y].
+ * The app works with the origin front left and Y pointing back; a controller with its zero in another corner
+ * (origin) gets every coordinate mirrored on the work area. Ruida (ruidaOrigin) and driver plugins handle this
+ * themselves. With a rotary, Y is the turn of the object: its direction is the rotary's own setting.
+ */
+export function originFlip(d: Device): [boolean, boolean] {
+  if (d.fw === 'ruida' || d.fw === 'plugin') return [false, false];
+  const o = d.origin ?? 'bottom-left';
+  return [o.endsWith('right'), o.startsWith('top') && !rotaryOn(d)];
+}
+
+/** App position → controller position, or back (mirroring is its own inverse) */
+export function toMachine(d: Device, p: Pt): Pt {
+  const [fx, fy] = originFlip(d);
+  return { x: fx ? d.bedW - p.x : p.x, y: fy ? d.bedH - p.y : p.y };
+}
+
+/** Name of a work-area corner as the device settings show it */
+export function originLabel(o: RuidaOrigin): string {
+  return o === 'top-left' ? t('Hinten links') : o === 'top-right' ? t('Hinten rechts') : o === 'bottom-right' ? t('Vorne rechts') : t('Vorne links');
+}
+
+/** The controller's zero (X0 Y0) in app coordinates: the corner set as origin */
+export const machineZero = (d: Device): Pt => toMachine(d, { x: 0, y: 0 });
 
 /**
  * Wirksamer Versatz fürs Positionieren (#213, Follow-up): In Stellung 'tool' fährt der Kopf

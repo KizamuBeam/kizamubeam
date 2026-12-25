@@ -1,6 +1,6 @@
 // Verbindung zur Maschine (FluidNC/GRBL). Die eigentliche Kommunikation läuft im Rust-Kern (src-tauri/src/machine.rs);
 // hier liegen Zustand, Statusauswertung und die Befehle für die Oberfläche.
-import { Device, Firmware, FIRMWARES, PreparedGCode } from './gcode';
+import { Device, Firmware, FIRMWARES, originFlip, PreparedGCode } from './gcode';
 import type { RemoteJobInfo } from './remoteBundle';
 import { t, tBackend } from './i18n';
 import { configText, FluidFs, OVERRIDE, overrideSteps, parseConfigFile, runCmd } from './fluidnc';
@@ -146,8 +146,34 @@ function statusVector(s: string): [number, number, number] | null {
   return [Number(x), Number(y), Number(z ?? 0)];
 }
 
-/** Statusbericht auswerten, z. B. <Idle|MPos:1.000,2.000,0.000|FS:0,0|WCO:0.000,0.000,0.000> */
-export function parseStatus(line: string, prev: MachineStatus, wco: WorkOffset): MachineStatus {
+/**
+ * A controller whose machine zero sits in another corner of the work area (#681): which axes it counts the other
+ * way round, and the size of the work area (mm). Positions are mirrored into app coordinates when they arrive.
+ */
+export interface AxisFlip {
+  fx: boolean;
+  fy: boolean;
+  w: number;
+  h: number;
+}
+
+/** Through a host the host's device decides; otherwise a controller with its zero in another corner is mirrored */
+function axisFlipOf(d: Device): AxisFlip | null {
+  const [fx, fy] = d.conn === 'remote' ? [false, false] : originFlip(d);
+  return fx || fy ? { fx, fy, w: d.bedW, h: d.bedH } : null;
+}
+
+/** A position as the controller reports it → app coordinates (and back: mirroring is its own inverse) */
+export function flipPosition(p: [number, number, number], f: AxisFlip | null): [number, number, number] {
+  if (!f) return p;
+  return [f.fx ? f.w - p[0] : p[0], f.fy ? f.h - p[1] : p[1], p[2]];
+}
+
+/**
+ * Statusbericht auswerten, z. B. <Idle|MPos:1.000,2.000,0.000|FS:0,0|WCO:0.000,0.000,0.000>.
+ * wco stays as the controller reports it; mpos and wpos come back in app coordinates when flip is given (#681).
+ */
+export function parseStatus(line: string, prev: MachineStatus, wco: WorkOffset, flip: AxisFlip | null = null): MachineStatus {
   const body = line.replace(/^<|>$/g, '').split('|');
   // Pn, A und SD fehlen, wenn nichts aktiv ist; Ov und Bf bleiben bis zur nächsten Meldung
   // xTool reports `<MPos:x,y,z,a>` without a state word: keep the previous state and read every field
@@ -186,16 +212,16 @@ export function parseStatus(line: string, prev: MachineStatus, wco: WorkOffset):
   const o = wco.v;
   if (mpos && wpos) {
     // z. B. Smoothieware meldet beide: daraus ergibt sich der Nullpunkt
-    st.mpos = mpos;
-    st.wpos = wpos;
+    st.mpos = flipPosition(mpos, flip);
+    st.wpos = flipPosition(wpos, flip);
     wco.v = [mpos[0] - wpos[0], mpos[1] - wpos[1], mpos[2] - wpos[2]];
     wco.known = true;
   } else if (mpos) {
-    st.mpos = mpos;
-    st.wpos = [mpos[0] - o[0], mpos[1] - o[1], mpos[2] - o[2]];
+    st.mpos = flipPosition(mpos, flip);
+    st.wpos = flipPosition([mpos[0] - o[0], mpos[1] - o[1], mpos[2] - o[2]], flip);
   } else if (wpos) {
-    st.wpos = wpos;
-    st.mpos = [wpos[0] + o[0], wpos[1] + o[1], wpos[2] + o[2]];
+    st.wpos = flipPosition(wpos, flip);
+    st.mpos = flipPosition([wpos[0] + o[0], wpos[1] + o[1], wpos[2] + o[2]], flip);
   }
   return st;
 }
@@ -335,6 +361,8 @@ class Machine {
   /** Laufender Auftrag ist eine Rahmenfahrt (keine Fortschrittsanzeige) */
   jobIsFrame = false;
   private wco: WorkOffset = { v: [0, 0, 0], known: false };
+  /** Axes the connected controller counts the other way round (#681); null = as in the app */
+  private axisFlip: AxisFlip | null = null;
   /** Firmware der aktuellen Verbindung */
   fw = FIRMWARES.fluidnc;
   /** Firmware-Schlüssel zu `fw` (für protokollabhängige Erkennung, z. B. Referenzfahrt) */
@@ -487,7 +515,7 @@ class Machine {
     // Marlin: Antwort auf M114 („X:10.00 Y:20.00 Z:0.00 E:0.00 Count …“)
     const m114 = /^X:(-?[\d.]+)\s*Y:(-?[\d.]+)(?:\s*Z:(-?[\d.]+))?/.exec(line);
     if (m114) {
-      const p: [number, number, number] = [+m114[1], +m114[2], +(m114[3] ?? 0)];
+      const p = flipPosition([+m114[1], +m114[2], +(m114[3] ?? 0)], this.axisFlip);
       // M114 meldet Werkstückkoordinaten; einen G92-Versatz verrät Marlin nicht (wco bleibt unbekannt)
       this.status = { ...this.status, mpos: p, wpos: p };
       this.framePositionAt = Number.isFinite(p[0]) && Number.isFinite(p[1]) ? performance.now() : -Infinity;
@@ -495,7 +523,7 @@ class Machine {
       return;
     }
     if (line.startsWith('<')) {
-      this.status = parseStatus(line, this.status, this.wco);
+      this.status = parseStatus(line, this.status, this.wco, this.axisFlip);
       const reported = (key: string) => statusVector(line.match(new RegExp(`(?:<|\\|)${key}:([^|>]+)`))?.[1] ?? '');
       const hasPosition = reported('WPos') || (reported('MPos') && this.wco.known);
       this.framePositionAt = this.status.state === 'Idle' && hasPosition ? performance.now() : -Infinity;
@@ -544,6 +572,7 @@ class Machine {
     this.framePositionDirty = true;
     this.wco = { v: [0, 0, 0], known: false };
     this.homed = false;
+    this.axisFlip = axisFlipOf(d);
     this.emit({ type: 'connection' });
     try {
       await this.listen();
@@ -623,9 +652,14 @@ class Machine {
     else await close();
   }
 
-  /** Werkstück-Nullpunkt (X, Y) in Maschinenkoordinaten, wie ihn die Steuerung zuletzt gemeldet hat; null = unbekannt */
+  /**
+   * Werkstück-Nullpunkt (X, Y) in Maschinenkoordinaten, wie ihn die Steuerung zuletzt gemeldet hat; null = unbekannt.
+   * In app coordinates (#681): on a mirrored axis machine = work + offset becomes machine = work − offset.
+   */
   workOffset(): { x: number; y: number } | null {
-    return this.connected && this.wco.known ? { x: this.wco.v[0], y: this.wco.v[1] } : null;
+    if (!this.connected || !this.wco.known) return null;
+    const f = this.axisFlip;
+    return { x: f?.fx ? -this.wco.v[0] : this.wco.v[0], y: f?.fy ? -this.wco.v[1] : this.wco.v[1] };
   }
 
   /** Recent idle work coordinates, never a guessed origin or a cached position after a move. */
@@ -635,7 +669,11 @@ class Machine {
     if (!this.connected || this.remote || this.running || d.id !== this.connectedDevice ||
         d.fw !== this.fwId || this.status.state !== 'Idle' || performance.now() - this.framePositionAt > maxAge || !pos) return null;
     const scale = this.frameReportScale ?? 1;
-    return { x: pos[0] * scale, y: pos[1] * scale };
+    if (scale === 1) return { x: pos[0], y: pos[1] };
+    // Reported in inches: mirror back, scale, mirror again (the work area is in mm)
+    const raw = flipPosition(pos, this.axisFlip);
+    const p = flipPosition([raw[0] * scale, raw[1] * scale, 0], this.axisFlip);
+    return { x: p[0], y: p[1] };
   }
 
   /** Fence console commands before trusting position reports; controller report units can differ from G21. */
@@ -676,6 +714,17 @@ class Machine {
   }
 
   private ruidaStart: string | null = null;
+  /** The device's origin corner changed (#681): read the next positions in the new orientation */
+  syncOrigin(d: Device) {
+    if (!this.connected || this.remote || d.id !== this.connectedDevice) return;
+    const f = axisFlipOf(d);
+    if (JSON.stringify(f) === JSON.stringify(this.axisFlip)) return;
+    // Positions already read belong to the old orientation: forget them until the next report
+    if (this.status.mpos || this.status.wpos) this.status = { ...this.status, mpos: null, wpos: null };
+    this.axisFlip = f;
+    this.framePositionAt = -Infinity;
+  }
+
   /** Ruida: tell the link the device's "Start from" setting. A job with absolute coordinates ignores the
    *  user origin on a Ruida, so the link reports positions and drives frames without it; with
    *  "user origin" it moves the head to the origin before a job. */

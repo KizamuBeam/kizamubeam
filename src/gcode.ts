@@ -2,9 +2,9 @@
 // Laufzeit schätzen und Rahmenfahrten erzeugen. Alles in Maschinenkoordinaten (mm, Ursprung unten links, y nach oben).
 // The code lives in src/gcode/, one module per stage (device → moves → order/kerf/scan/cutpath → job/build →
 // estimate/output/frame). This file re-exports their public parts so './gcode' keeps working for the rest of the app.
-export { DEFAULT_DEVICE, DEFAULT_ROTARY, FIRMWARES, LASER_TYPES, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, fwLabel, liveStatus, loadDevices, minObjectDiam, newDevice, noGcode, outAxis, pointerShift, posShift, rotaryCirc, rotaryOn, rotaryScale, saveDevices, scanOffsetAt, separateAxis, taperOn } from './gcode/device';
+export { DEFAULT_DEVICE, DEFAULT_ROTARY, FIRMWARES, LASER_TYPES, SCAN_OFFSET_MAX, SCAN_OFFSET_MAX_ROWS, fwLabel, liveStatus, loadDevices, machineZero, minObjectDiam, newDevice, noGcode, originFlip, originLabel, outAxis, pointerShift, posShift, rotaryCirc, rotaryOn, rotaryScale, saveDevices, scanOffsetAt, separateAxis, taperOn, toMachine } from './gcode/device';
 export type { Device, DeviceStore, Firmware, FirmwareInfo, LaserModule, LaserType, Rotary, RotaryAxis, RuidaLaser, RuidaMagic, RuidaOrigin, ScanOffset, StartFrom } from './gcode/device';
-export { jogHoldLines, jogHoldSupported, jogLines, jogToLines, moveLines, rotaryMoves, rotaryTestLines, zJogLines } from './gcode/rotary';
+export { jogHoldLines, jogHoldSupported, jogLines, jogToLines, machineMoves, moveLines, moveToLines, rotaryMoves, rotaryTestLines, zJogLines } from './gcode/rotary';
 export { MOVE_CUT, MOVE_ENGRAVE, MOVE_TRAVEL, Moves, burns, checkBed, firstLaserMove, moveStartPoint, sameMoves, startHere } from './gcode/moves';
 export type { BedCheck, Box, Job, JobInput } from './gcode/moves';
 export { anchorOf, convexHull } from './gcode/geometry';

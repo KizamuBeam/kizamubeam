@@ -138,6 +138,7 @@ Each laser is a **device** with its own connection, work area and settings. Pick
 **Laser → Device → Device Settings …** holds, among others:
 
 - work area, S value for 100 % power, baud rate, network address,
+- **Controller origin**: the corner where a GRBL, grblHAL, FluidNC, Marlin or Smoothieware controller has X0 Y0, usually where homing ends (front left by default). If your machine homes to the rear left and you keep its settings for other software, pick **Rear left**: KizamuBeam then mirrors jobs, frames, jogging and the reported position for it, and the controller stays unchanged. If the axes run the wrong way in step 4 of the Laser Setup, the wizard offers this setting too. A LightBurn device file brings its origin along. Ruida devices have their own **Machine origin** setting,
 - rapid speed and acceleration (**Read from Machine** fetches them from FluidNC or GRBL),
 - receive buffer size, and the **DTR signal** when the USB port is opened (Auto leaves it unchanged; some controllers reset on DTR),
 - **Whitespace travel (mm/min)**: a faster travel speed over empty areas of images (GRBL, grblHAL, Marlin and FluidNC; blank = rapid moves as before),

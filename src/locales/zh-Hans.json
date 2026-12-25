@@ -6289,7 +6289,6 @@
   "Messen|Werkzeugkasten": "测量",
   "LightBurn-Gerätedateien": "LightBurn 设备文件",
   "„{name}“: Die Steuerung „{driver}“ kennt KizamuBeam nicht, das Gerät wurde als GRBL angelegt.": "“{name}”：KizamuBeam 不认识控制器“{driver}”，因此该设备以 GRBL 方式创建。",
-  "„{name}“: Der Nullpunkt liegt in LightBurn nicht vorne links. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”：在 LightBurn 中原点不在左前方。第一次任务前请检查轴方向。",
   "{n} Gerät aus LightBurn importiert.": "已从 LightBurn 导入 {n} 台设备。",
   "{n} Geräte aus LightBurn importiert.": "已从 LightBurn 导入 {n} 台设备。",
   "Bitte die Einstellungen vor dem ersten Job prüfen.": "第一次任务前请检查设置。",
@@ -6796,5 +6795,13 @@
   "Einstieg Anfänger Deko Technik Alles Oberfläche einfach Workspace": "入门 装饰 技术 全部 界面 简单 workspace",
   "Welche Funktionen Menüs, Leisten und Werkzeugkasten zeigen. Fenster → Arbeitsbereich → Arbeitsbereich wechseln … stellt einzelne Funktionen ein.": "菜单、工具栏和工具箱显示哪些功能。窗口 → 工作区 → 切换工作区 … 可设置单个功能。",
   "Erweitert zuklappen Layer Anfänger": "折叠 高级 图层 入门",
-  "Seltene Optionen in großen Dialogen (z. B. Layer-Einstellungen) unter „Erweitert“ zuklappen. Gilt für den aktuellen Arbeitsbereich.": "将大型对话框（如图层设置）中不常用的选项折叠到“高级”下。适用于当前工作区。"
+  "Seltene Optionen in großen Dialogen (z. B. Layer-Einstellungen) unter „Erweitert“ zuklappen. Gilt für den aktuellen Arbeitsbereich.": "将大型对话框（如图层设置）中不常用的选项折叠到“高级”下。适用于当前工作区。",
+  "Hinten rechts": "右后",
+  "Nullpunkt der Steuerung": "控制器原点",
+  "Vorne links (Standard)": "左前（默认）",
+  "Ecke, in der die Steuerung X0 Y0 hat (meist dort, wo die Referenzfahrt endet). KizamuBeam spiegelt Aufträge, Rahmen, Joggen und die gemeldete Position passend dazu; die Einstellungen der Steuerung bleiben unverändert.": "控制器 X0 Y0 所在的角（通常是回零结束的位置）。KizamuBeam 会相应镜像作业、框选、点动和上报的位置；控制器的设置保持不变。",
+  "Oder: Nullpunkt der Steuerung umstellen": "或者：更改控制器原点",
+  "Soll die Steuerung so bleiben, etwa weil sie auch mit anderer Software läuft, liegt ihr Nullpunkt in einer anderen Ecke. Dann stattdessen diese Ecke in KizamuBeam einstellen: {corner}.": "如果控制器要保持现状（例如它还配合其他软件使用），它的原点就在另一个角。此时请改为在 KizamuBeam 中设置该角：{corner}。",
+  "Nullpunkt: {corner}": "原点：{corner}",
+  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”：控制器原点位于{corner}，已从 LightBurn 导入。首次作业前请检查移动方向。"
 }

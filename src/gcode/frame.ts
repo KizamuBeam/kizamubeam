@@ -1,9 +1,9 @@
 // Frame, pointer and test fire commands.
 import { Pt } from '../model';
-import { type Device, FIRMWARES, outAxis, pointerShift, separateAxis } from './device';
+import { type Device, FIRMWARES, outAxis, pointerShift, separateAxis, toMachine } from './device';
 import { num, sValue } from './format';
 import { type Job, Moves } from './moves';
-import { rotaryMoves } from './rotary';
+import { machineMoves } from './rotary';
 import { rotaryZero } from './output';
 
 // ---------- Rahmen ----------
@@ -29,7 +29,7 @@ export function frameGCode(job: Job, d: Device, contour: boolean, start?: Pt | n
   const raw = new Moves(job.moves.x0, job.moves.y0);
   raw.push(pts[0].x, pts[0].y, 0, 0, 0);
   for (let i = 1; i < pts.length; i++) raw.push(pts[i].x, pts[i].y, d.frameSpeed, 0, 0);
-  const mv = rotaryMoves(raw, d, b).mv;
+  const mv = machineMoves(raw, d, b).mv;
   const axis = outAxis(d);
   const out = ['G21', 'G90', ...rotaryZero(d), ...(d.frameLaser ? fw.frameOn : [])];
   let cf = -1,
@@ -59,7 +59,8 @@ export function frameGCode(job: Job, d: Device, contour: boolean, start?: Pt | n
     // Work coordinates are already in controller units; G92 makes an independent rotary's start zero.
     returnAt = out.length;
     // Ruida uses the marker index, capturing its own native position before moving.
-    out.push(nativeReturn ? 'G0' : `G0 X${num(start!.x)} ${axis}${num(separateAxis(d) ? 0 : start!.y)}`);
+    const to = nativeReturn ? null : toMachine(d, start!);
+    out.push(to ? `G0 X${num(to.x)} ${axis}${num(separateAxis(d) ? 0 : to.y)}` : 'G0');
   }
   out.push(...footer);
   return { lines: out, returnAt };

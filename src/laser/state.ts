@@ -20,6 +20,8 @@ export function deviceChanged() {
 export const onDeviceChange = (f: () => void) => (deviceListeners.add(f), () => deviceListeners.delete(f));
 // Ruida: the link needs the current "Start from" setting (user origin or not)
 onDeviceChange(() => machine.syncRuidaStart(device));
+// A changed origin corner mirrors the positions the controller reports from now on (#681)
+onDeviceChange(() => machine.syncOrigin(device));
 /** Job-Overrides der Schnittreihenfolge (V3, #153): null = Geräte-Preset; sitzungsweit pro Job, nicht gespeichert */
 export const jobOrder: OrderOverride = { innerFirst: null, travel: null, group: null, cornerStart: null };
 /** Effektive Schalter: Override oder Geräte-Preset — eine Stelle für Job, Prüfung (manualOrder) und Anzeige */

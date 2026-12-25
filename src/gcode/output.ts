@@ -7,7 +7,7 @@ import { type Device, FIRMWARES, type StartFrom, outAxis, rotaryOn, separateAxis
 import { type Estimate, formatDuration } from './estimate';
 import { num, sValue } from './format';
 import { type Job, Moves } from './moves';
-import { rotaryMoves } from './rotary';
+import { machineMoves, rotaryMoves } from './rotary';
 import { jobOutputsOn, jobOutputsOff } from '../fluidnc';
 
 // ---------- G-Code ----------
@@ -47,7 +47,7 @@ export interface GCode {
  */
 export function writeGCode(job: Job, d: Device, est: Estimate, name = 'KizamuBeam', annotate = false): GCode {
   const header = gcodeHeader(job, d, est, name);
-  const r = rotaryMoves(job.moves, d, job.bounds, est.t);
+  const r = machineMoves(job.moves, d, job.bounds, est.t);
   return gcodeLines(r.mv, d, { ...est, t: r.t! }, job.air, header, annotate);
 }
 
@@ -351,7 +351,7 @@ export async function prepareGCode(
   const header = gcodeHeader(job, d, est, name);
   if (hasNative()) {
     try {
-      const { mv, t } = rotaryMoves(job.moves, d, job.bounds, est.t);
+      const { mv, t } = machineMoves(job.moves, d, job.bounds, est.t);
       const zs = zInserts(mv, d);
       const dw = dwellInserts(mv, d);
       const inserts = gcodeInserts(mv, d, zs, dw).map(([at, ls]) => [at, ls]);
@@ -363,7 +363,7 @@ export async function prepareGCode(
       /* ältere Desktop-App ohne Rust-Kern: weiter in TypeScript */
     }
   }
-  const r = rotaryMoves(job.moves, d, job.bounds, est.t);
+  const r = machineMoves(job.moves, d, job.bounds, est.t);
   const g = gcodeLines(r.mv, d, { ...est, t: r.t! }, job.air, header);
   return { id: null, lines: g.lines, count: g.lines.length, times: g.times, total: g.total };
 }
