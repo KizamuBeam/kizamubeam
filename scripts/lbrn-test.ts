@@ -303,6 +303,33 @@ await test('Text mit fehlender oder abweichender Schrift bleibt Pfad', async () 
   assert.equal(r2.objs.find((o) => o.name === 'Hallo Welt')!.shape.kind, 'path');
 });
 
+await test('MirrorX/MirrorY: Nullpunkt oben rechts, Punkt (10, 20) liegt 10 mm von rechts und 20 mm von oben', async () => {
+  const xml = (mx: string, my: string) =>
+    `<LightBurnProject MirrorX="${mx}" MirrorY="${my}"><CutSetting type="Cut"><index Value="0"/></CutSetting><Shape Type="Path" CutIndex="0"><XForm>1 0 0 1 10 20</XForm><VertList>V0 0c0x1c1x1V5 0c0x1c1x1</VertList><PrimList>L0 1</PrimList></Shape></LightBurnProject>`;
+  const at = async (mx: string, my: string, bedW?: number) => {
+    const r = await convertLbrn(xml(mx, my), { bedH: 400, bedW, assetId: async () => 'x' });
+    return [apply(r.objs[0].m, 0, 0), apply(r.objs[0].m, 5, 0)];
+  };
+  const [a, a2] = await at('False', 'False', 600);
+  near(a.x, 10), near(a.y, 380), near(a2.x, 15);
+  const [b, b2] = await at('True', 'True', 600);
+  near(b.x, 590), near(b.y, 20), near(b2.x, 585);
+  const [c] = await at('False', 'True', 600);
+  near(c.x, 10), near(c.y, 20);
+  // Text ohne Umrisse steht in jedem Fall aufrecht (keine Drehung, keine Spiegelung)
+  for (const [mx, my, x, y] of [['True', 'True', 590, 20], ['True', 'False', 590, 380], ['False', 'True', 10, 20]] as const) {
+    const tx = await convertLbrn(
+      `<LightBurnProject MirrorX="${mx}" MirrorY="${my}"><CutSetting type="Cut"><index Value="0"/></CutSetting><Shape Type="Text" CutIndex="0" Str="abc" H="10" HasBackupPath="0"><XForm>1 0 0 1 10 20</XForm></Shape></LightBurnProject>`,
+      { bedH: 400, bedW: 600, assetId: async () => 'x' },
+    );
+    const tm = tx.objs[0].m;
+    near(tm[0], 1), near(tm[3], 1), near(tm[1], 0), near(tm[2], 0), near(tm[4], x), near(tm[5], y);
+  }
+  // ohne Bettbreite bleibt x unverändert
+  const [d] = await at('True', 'False');
+  near(d.x, 10), near(d.y, 380);
+});
+
 await test('Bild: Asset, Pixelmaße, Lage, Anpassungen, aufrecht', async () => {
   // LightBurn speichert die unterste Bildzeile zuerst: Die App spiegelt die Bilddaten, die Matrix bleibt ungespiegelt
   let flipped = 0;
@@ -327,6 +354,18 @@ await test('Bild: Asset, Pixelmaße, Lage, Anpassungen, aufrecht', async () => {
     bottom = apply(im.m, 15, 20);
   assert.ok(top.y < bottom.y);
   near(bottom.y - top.y, 40);
+});
+
+await test('Bild mit MirrorX/MirrorY: Das erste gespeicherte Pixel liegt am nächsten zum Nullpunkt der Maschine', async () => {
+  // LightBurn speichert die Pixel entlang der Achsen der Datei; das Bild braucht deshalb keine Korrektur wie der Text
+  for (const [mx, my, x, y] of [['False', 'False', 85, 330], ['True', 'True', 515, 70], ['True', 'False', 515, 330], ['False', 'True', 85, 70]] as const) {
+    const { objs } = await convertLbrn(
+      `<LightBurnProject MirrorX="${mx}" MirrorY="${my}"><CutSetting_Img type="Image"><index Value="0"/></CutSetting_Img><Shape Type="Bitmap" CutIndex="0" W="30" H="20" Data="${PNG}"><XForm>1 0 0 1 100 80</XForm></Shape></LightBurnProject>`,
+      { bedH: 400, bedW: 600, assetId: async () => 'x' },
+    );
+    const first = apply(objs[0].m, 0, 0);
+    near(first.x, x), near(first.y, y);
+  }
 });
 
 await test('Bild ohne Spiegelfunktion: Matrix spiegelt', async () => {
