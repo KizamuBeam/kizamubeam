@@ -59,8 +59,8 @@ const READ_TOOLS: ToolDef[] = [
         ...(ed.guideList().length
           ? {
               guides: ed.guideList().map((g) => {
-                const m = ed.toMachine({ x: g.v, y: g.v });
-                return g.axis === 'x' ? { vertical: true, x: +m.x.toFixed(3) } : { horizontal: true, y: +m.y.toFixed(3) };
+                // The agent API keeps machine coordinates front left with y up, whatever the rulers show
+                return g.axis === 'x' ? { vertical: true, x: +g.v.toFixed(3) } : { horizontal: true, y: +(ed.doc.bed.h - g.v).toFixed(3) };
               }),
             }
           : {}),

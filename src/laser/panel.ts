@@ -1,5 +1,5 @@
 // Laser window: status, cut order, optimize dialog and the Laser tab.
-import { DEFAULT_DEVICE, Device, DirOrder, StartFrom, formatDuration, fwLabel, isManualOrder, moveLines, rotaryOn } from '../gcode';
+import { DEFAULT_DEVICE, Device, DirOrder, StartFrom, formatDuration, fwLabel, isManualOrder, moveLines, rotaryOn, toMachine } from '../gcode';
 import { type Editor } from '../editor';
 import { OVERRIDE, RAPID_OVERRIDE, TOGGLE_FLOOD, TOGGLE_MIST, digitalOutputs, outputCmd, pinNames } from '../fluidnc';
 import { PortInfo, UsbDeviceInfo, isTauri, machine, usbLabel } from '../machine';
@@ -460,8 +460,10 @@ function laserTab(ed: Editor): HTMLElement {
     const [stateLabel, cls] = stateText();
     stTxt.textContent = stateLabel + (machine.connected ? ` · ${machine.where}` : '');
     dot.className = `dot ${cls}`;
-    const p = machine.connected ? machine.status.wpos : null;
-    posTxt.textContent = p ? `X ${dec(p[0].toFixed(2))}  Y ${dec(p[1].toFixed(2))}` : '';
+    // As the controller counts it (#681): the reported position is kept in app coordinates
+    const w = machine.connected ? machine.status.wpos : null;
+    const p = w ? toMachine(device, { x: w[0], y: w[1] }) : null;
+    posTxt.textContent = p ? `X ${dec(p.x.toFixed(2))}  Y ${dec(p.y.toFixed(2))}` : '';
     devSel.disabled = machine.connected || machine.connecting || machine.fire.locked;
     const on = machine.connected,
       busy = machine.running || !!uploading || machine.fire.locked;

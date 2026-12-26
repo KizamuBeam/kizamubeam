@@ -498,21 +498,28 @@ export class EditorRender {
     if (G.show) {
       const levelColor = { fine: T.grid1, major: T.grid10, bold: T.grid100 };
       ctx.save();
-      const xa = Math.max(0, this.toWorld(0, 0).x),
-        xb = Math.min(bed.w, this.toWorld(W, 0).x);
-      // y-Raster von unten (Maschinennull) gezählt: sichtbarer Bereich in Maschinen-y
-      const ya = Math.max(0, bed.h - this.toWorld(0, H).y),
-        yb = Math.min(bed.h, bed.h - this.toWorld(0, 0).y);
+      // Grid lines counted from the controller origin (#681): visible range in shown coordinates
+      const [flipX, flipY] = this.displayFlip ?? [false, false];
+      const wx = (d: number) => (flipX ? bed.w - d : d),
+        wy = (d: number) => (flipY ? d : bed.h - d);
+      const vx0 = this.toWorld(0, 0).x,
+        vx1 = this.toWorld(W, 0).x,
+        vy0 = this.toWorld(0, 0).y,
+        vy1 = this.toWorld(0, H).y;
+      const xa = Math.max(0, Math.min(wx(vx0), wx(vx1))),
+        xb = Math.min(bed.w, Math.max(wx(vx0), wx(vx1)));
+      const ya = Math.max(0, Math.min(wy(vy0), wy(vy1))),
+        yb = Math.min(bed.h, Math.max(wy(vy0), wy(vy1)));
       for (const { level, step } of gridLevels(G)) {
         if (step * z < GRID_MIN_PX) continue;
         ctx.beginPath();
         for (const x of gridLines(step, xa, xb)) {
-          const s = Math.round(x * z + ox) + 0.5;
+          const s = Math.round(wx(x) * z + ox) + 0.5;
           ctx.moveTo(s, p0.y);
           ctx.lineTo(s, p1.y);
         }
         for (const y of gridLines(step, ya, yb)) {
-          const s = Math.round((bed.h - y) * z + oy) + 0.5;
+          const s = Math.round(wy(y) * z + oy) + 0.5;
           ctx.moveTo(p0.x, s);
           ctx.lineTo(p1.x, s);
         }
@@ -527,10 +534,16 @@ export class EditorRender {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
     // Ursprungsmarker
-    ctx.fillStyle = '#e02020';
-    ctx.fillRect(p0.x - 4, p1.y - 4, 8, 8);
-    ctx.fillStyle = '#20a020';
-    ctx.fillRect(p1.x - 4, p0.y - 4, 8, 8);
+    // Red at the controller origin (#681, front left by default), green in the opposite corner
+    {
+      const [flipX, flipY] = this.displayFlip ?? [false, false];
+      const ox0 = flipX ? p1.x : p0.x,
+        oy0 = flipY ? p0.y : p1.y;
+      ctx.fillStyle = '#e02020';
+      ctx.fillRect(ox0 - 4, oy0 - 4, 8, 8);
+      ctx.fillStyle = '#20a020';
+      ctx.fillRect((flipX ? p0.x : p1.x) - 4, (flipY ? p1.y : p0.y) - 4, 8, 8);
+    }
 
     // Objekte
     ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy);
@@ -2460,22 +2473,32 @@ export class EditorRender {
     ctx.font = `${10 * groupFactor(this.typo, 'workspace')}px system-ui, sans-serif`;
     ctx.textBaseline = 'top';
     ctx.beginPath();
-    const x0 = this.toWorld(RULER, 0).x / k,
-      x1 = this.toWorld(W, 0).x / k;
+    // Values count from the controller origin (#681): shown value d ↔ document coordinate a + sgn·d (mm)
+    const [flipX, flipY] = this.displayFlip ?? [false, false];
+    const bedW = this.doc.bed.w,
+      bedH = this.doc.bed.h;
+    const ax0 = flipX ? bedW : 0,
+      sx = flipX ? -1 : 1,
+      ay0 = flipY ? 0 : bedH,
+      sy = flipY ? 1 : -1;
+    const shown = (w0: number, w1: number, a: number, sgn: number) => {
+      const u = (sgn * (w0 - a)) / k,
+        v = (sgn * (w1 - a)) / k;
+      return [Math.min(u, v), Math.max(u, v)];
+    };
+    const [x0, x1] = shown(this.toWorld(RULER, 0).x, this.toWorld(W, 0).x, ax0, sx);
     for (let x = Math.floor(x0 / minor) * minor; x <= x1; x += minor) {
-      const s = Math.round(x * k * z + this.view.ox) + 0.5;
+      const s = Math.round((ax0 + sx * x * k) * z + this.view.ox) + 0.5;
       if (s < RULER) continue;
       const isMajor = Math.abs(x / major - Math.round(x / major)) < 1e-6;
       ctx.moveTo(s, RULER);
       ctx.lineTo(s, RULER - (isMajor ? 10 : 4));
       if (isMajor) ctx.fillText(fmt(x), s + 2, 2);
     }
-    const bedH = this.doc.bed.h;
-    const y0 = (bedH - this.toWorld(0, H).y) / k,
-      y1 = (bedH - this.toWorld(0, RULER).y) / k;
+    const [y0, y1] = shown(this.toWorld(0, RULER).y, this.toWorld(0, H).y, ay0, sy);
     ctx.save();
     for (let y = Math.floor(y0 / minor) * minor; y <= y1; y += minor) {
-      const s = Math.round((bedH - y * k) * z + this.view.oy) + 0.5;
+      const s = Math.round((ay0 + sy * y * k) * z + this.view.oy) + 0.5;
       if (s < RULER) continue;
       const isMajor = Math.abs(y / major - Math.round(y / major)) < 1e-6;
       ctx.moveTo(RULER, s);
