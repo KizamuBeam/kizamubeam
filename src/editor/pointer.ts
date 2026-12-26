@@ -821,7 +821,7 @@ export class EditorPointer {
         }
         d.moved = true;
         this.setGuideLive(d.idx, v);
-        const mv = this.toMachine({ x: v, y: v });
+        const mv = this.toDisplay({ x: v, y: v });
         this.hint = t('Hilfslinie {axis} = {pos} {unit} · zurück ins Lineal ziehen verwirft sie', { axis: d.axis === 'y' ? 'y' : 'x', unit: unitLabel(), pos: dec(fmtLen(d.axis === 'y' ? mv.y : mv.x)) });
         this.emit('doc');
         return;

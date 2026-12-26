@@ -371,6 +371,8 @@ export class Editor {
   arrayCenter: Pt | null = null;
   /** Position des Laserkopfs (Werkstückkoordinaten, y nach oben), solange verbunden */
   laserPos: Pt | null = null;
+  /** Shown coordinates count from the right (x) or from the rear (y): the device's controller origin (#681, toDisplay) */
+  displayFlip: [boolean, boolean] = [false, false];
   /** Punkt auf der Arbeitsfläche abfragen (z. B. „Laser zur Klickposition“): Linksklick ruft ihn mit Weltpunkt auf */
   pickHandler: ((p: Pt) => void) | null = null;
   /** Wird beim Beenden der Abfrage aufgerufen (Esc, Werkzeugwechsel, endPick) */
@@ -635,9 +637,14 @@ export class Editor {
     this.view.oy = sy - wpt.y * z;
     this.emit('view');
   }
-  /** Maschinenkoordinaten (Ursprung unten links) */
-  toMachine(p: Pt): Pt {
-    return { x: p.x, y: this.doc.bed.h - p.y };
+  /**
+   * Coordinates as rulers, grid, position fields and the cursor show them: counted from the corner where the
+   * device's controller has its zero (#681, displayFlip), front left by default with y pointing back.
+   * Mirroring is its own inverse, so the same function turns a shown value back into a document point.
+   */
+  toDisplay(p: Pt): Pt {
+    const [fx, fy] = this.displayFlip ?? [false, false];
+    return { x: fx ? this.doc.bed.w - p.x : p.x, y: fy ? p.y : this.doc.bed.h - p.y };
   }
 
   // ---------- Auswahl ----------
