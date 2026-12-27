@@ -714,6 +714,8 @@ pub(crate) fn decode_base64(s: &str) -> Option<Vec<u8>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Has to be the first plugin: a second start hands over its files and ends before anything else runs
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| startup::second_launch(app, args, cwd)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::default().build())

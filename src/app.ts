@@ -48,7 +48,7 @@ void ensurePacks();
 buildUI(editor);
 initDialogDrag(() => t('Schließen'), () => t('Größe ändern (Doppelklick: Standardgröße)'));
 editor.setTool('select');
-// Files from "Open with" or a double click, once the interface is ready to show them
+// Files from "Open with" or the command line, once the interface is ready to show them
 void openFilesFromStart(editor);
 // Für Tests und Fehlersuche in der Konsole erreichbar
 (window as unknown as { editor: Editor }).editor = editor;
