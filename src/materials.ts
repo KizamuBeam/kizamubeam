@@ -269,7 +269,8 @@ export function lbCutSetting(type: string, imgTag: boolean, val: (...names: stri
     power: num(d.power, 'maxPower'),
     minPower: num(d.minPower, 'minPower'),
     passes: Math.max(1, Math.round(num(d.passes, 'numPasses'))),
-    air: bool(d.air, 'runBlower', 'enableAir', 'airAssist', 'air'),
+    // LightBurn leaves out runBlower when it has its default value, which is on (tool layers have none)
+    air: bool(ty !== 'tool', 'runBlower', 'enableAir', 'airAssist', 'air'),
     kerf: num(d.kerf, 'kerf'),
     tabs: {
       ...dt,
