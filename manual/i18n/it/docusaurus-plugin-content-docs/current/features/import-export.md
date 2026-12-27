@@ -12,6 +12,8 @@ Nell'app desktop, **File → Apri con anteprima …** (Ctrl+O) è lo standard: l
 
 Entrambe le finestre di apertura ricordano l'ultima cartella usata nella sessione. In **Modifica → Impostazioni → File** si possono impostare cartelle predefinite per apertura e salvataggio, con un'opzione per usarle sempre.
 
+Dal gestore file (app desktop), **Apri con** → KizamuBeam o il percorso del file da riga di comando apre subito il file: i progetti (`.kzb`, `.lbrn2`) in una scheda, tutto il resto come importazione in una nuova scheda. KizamuBeam gira una sola volta: un nuovo avvio porta in primo piano la finestra già aperta e apre lì il file.
+
 ## Importare
 
 **File → Importa …** (Ctrl+I), il trascinamento dei file sull’area di lavoro o l’incolla con Ctrl+V da altri programmi funzionano allo stesso modo. I colori vengono associati al colore più vicino della tavolozza, cioè al livello più vicino, e più oggetti arrivano come gruppo.
@@ -34,9 +36,9 @@ La prima pagina del PDF finisce nella pagina corrente, ogni pagina successiva in
 
 ### Progetti LightBurn
 
-I file `.lbrn2` si possono aprire (**File → Apri con anteprima**, come nuovo progetto) o importare nel progetto corrente. Forme, gruppi, immagini con le loro regolazioni e posizioni vengono mantenuti. Le maschere immagine vengono applicate all’immagine e la forma della maschera viene rimossa. I livelli riprendono nome, modalità, velocità, potenza, passaggi, uscita, ordine, impostazioni di riempimento e immagine, sotto-livelli, perforazione, entrate, sovrataglio, rampa di potenza e impostazioni Z. Il testo resta testo modificabile se il font è installato; altrimenti i suoi contorni restano come percorso. Gli elementi non importabili sono elencati nella barra di stato e nel controllo del progetto.
+I file `.lbrn2` si possono aprire (**File → Apri con anteprima**, come nuovo progetto) o importare nel progetto corrente. Forme, gruppi, immagini con le loro regolazioni e posizioni vengono mantenuti. Le maschere immagine vengono applicate all’immagine e la forma della maschera viene rimossa. I livelli riprendono nome, modalità, velocità, potenza, passaggi, uscita, ordine, impostazioni di riempimento e immagine, sotto-livelli, perforazione, entrate, sovrataglio, rampa di potenza, impostazioni Z e aria compressa. Se un livello LightBurn non indica l'aria compressa, viene importata accesa, come in LightBurn. Il testo resta testo modificabile se il font è installato; altrimenti i suoi contorni restano come percorso. Gli elementi non importabili sono elencati nella barra di stato e nel controllo del progetto.
 
-Le librerie di materiali LightBurn (`.clb`) si possono importare nella libreria dei materiali.
+Le librerie di materiali LightBurn (`.clb`) si possono importare nella libreria dei materiali; la loro aria compressa viene ripresa.
 
 ### Modelli 3D
 

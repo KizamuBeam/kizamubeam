@@ -12,6 +12,8 @@ In the desktop app, **File → Open with preview …** (Ctrl+O) is the default: 
 
 Both open dialogs remember the last used folder for the session. Under **Edit → Settings → Files** you can set default folders for opening and saving, with an option to always use them.
 
+From the file manager (desktop app), **Open with** → KizamuBeam or the file path on the command line opens the file straight away: projects (`.kzb`, `.lbrn2`) in a tab, everything else as an import in a new tab. KizamuBeam runs only once: starting it again brings the running window to the front and opens the file there.
+
 ## Importing
 
 **File → Import …** (Ctrl+I), dragging files onto the workspace, or pasting with Ctrl+V from other programs all work the same way. Colours are mapped to the nearest palette colour, which means the nearest layer, and several objects arrive as a group.
@@ -34,9 +36,9 @@ The first PDF page lands on the current page, every further page on a new projec
 
 ### LightBurn projects
 
-`.lbrn2` files can be opened (**File → Open with preview**, as a new project) or imported into the current project. Shapes, groups, images with their adjustments and positions are kept. Image masks are applied to the image, and the mask shape is removed. Layers take over name, mode, speed, power, passes, output, order, fill and image settings, sub-layers, perforation, lead-ins, overcut, power ramp and Z settings. Text stays editable text when the font is installed; otherwise its outlines are kept as a path. Elements that could not be imported are listed in the status bar and in the design check.
+`.lbrn2` files can be opened (**File → Open with preview**, as a new project) or imported into the current project. Shapes, groups, images with their adjustments and positions are kept. Image masks are applied to the image, and the mask shape is removed. Layers take over name, mode, speed, power, passes, output, order, fill and image settings, sub-layers, perforation, lead-ins, overcut, power ramp, Z settings and air assist. If a LightBurn layer does not state air assist, it is imported switched on, as in LightBurn. Text stays editable text when the font is installed; otherwise its outlines are kept as a path. Elements that could not be imported are listed in the status bar and in the design check.
 
-LightBurn material libraries (`.clb`) can be imported in the material library.
+LightBurn material libraries (`.clb`) can be imported in the material library; their air assist setting comes along.
 
 ### 3D models
 

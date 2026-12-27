@@ -12,6 +12,8 @@ In der Desktop-App ist **Datei → Öffnen mit Vorschau …** (Strg+O) der Stand
 
 Beide Öffnen-Dialoge merken sich den zuletzt benutzten Ordner für die Sitzung. Unter **Bearbeiten → Einstellungen → Dateien** lassen sich Standardordner zum Öffnen und Speichern festlegen, auf Wunsch immer geltend.
 
+Aus dem Dateimanager (Desktop-App) öffnet **Öffnen mit** → KizamuBeam oder der Dateipfad auf der Kommandozeile die Datei sofort: Projekte (`.kzb`, `.lbrn2`) in einem Tab, alles andere als Import in einem neuen Tab. KizamuBeam läuft nur einmal: Ein weiterer Start holt das laufende Fenster nach vorn und öffnet die Datei dort.
+
 ## Importieren
 
 **Datei → Importieren …** (Ctrl+I), Dateien auf die Arbeitsfläche ziehen oder mit Ctrl+V aus anderen Programmen einfügen funktioniert jeweils gleich. Farben werden der nächstgelegenen Palettenfarbe zugeordnet, also dem nächstgelegenen Layer, und mehrere Objekte kommen als Gruppe an.
@@ -34,9 +36,9 @@ Die erste PDF-Seite landet auf der aktuellen Seite, jede weitere auf einer neuen
 
 ### LightBurn-Projekte
 
-`.lbrn2`-Dateien lassen sich öffnen (**Datei → Öffnen mit Vorschau**, als neues Projekt) oder in das aktuelle Projekt importieren. Formen, Gruppen, Bilder mit ihren Anpassungen und Positionen bleiben erhalten. Bildmasken werden ins Bild eingerechnet, die Maskenform wird entfernt. Layer übernehmen Name, Modus, Geschwindigkeit, Leistung, Durchgänge, Ausgabe, Reihenfolge, Füll- und Bildeinstellungen, Sub-Layer, Perforation, Anschnitte, Überschnitt, Leistungsrampe und Z-Einstellungen. Text bleibt bearbeitbarer Text, wenn die Schrift installiert ist; sonst bleiben seine Umrisse als Pfad erhalten. Was sich nicht importieren ließ, steht in der Statusleiste und in der Konstruktionsprüfung.
+`.lbrn2`-Dateien lassen sich öffnen (**Datei → Öffnen mit Vorschau**, als neues Projekt) oder in das aktuelle Projekt importieren. Formen, Gruppen, Bilder mit ihren Anpassungen und Positionen bleiben erhalten. Bildmasken werden ins Bild eingerechnet, die Maskenform wird entfernt. Layer übernehmen Name, Modus, Geschwindigkeit, Leistung, Durchgänge, Ausgabe, Reihenfolge, Füll- und Bildeinstellungen, Sub-Layer, Perforation, Anschnitte, Überschnitt, Leistungsrampe, Z-Einstellungen und Luftunterstützung. Fehlt in einem LightBurn-Layer die Angabe zur Luftunterstützung, wird sie wie in LightBurn eingeschaltet übernommen. Text bleibt bearbeitbarer Text, wenn die Schrift installiert ist; sonst bleiben seine Umrisse als Pfad erhalten. Was sich nicht importieren ließ, steht in der Statusleiste und in der Konstruktionsprüfung.
 
-LightBurn-Materialbibliotheken (`.clb`) lassen sich in der Material-Bibliothek importieren.
+LightBurn-Materialbibliotheken (`.clb`) lassen sich in der Material-Bibliothek importieren; ihre Luftunterstützung wird mit übernommen.
 
 ### 3D-Modelle
 
