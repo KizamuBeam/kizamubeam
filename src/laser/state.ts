@@ -1,5 +1,5 @@
 // Selected device and its listeners, job order overrides, click-to-move, laser panel messages.
-import { Device, FIRMWARES, OrderOpts, OrderOverride, StartFrom, effOrderOf, jogToLines, loadDevices, posShift, rotaryOn, saveDevices } from '../gcode';
+import { Device, FIRMWARES, OrderOpts, OrderOverride, StartFrom, effOrderOf, jogToLines, loadDevices, originFlip, posShift, rotaryOn, saveDevices } from '../gcode';
 import { type Editor } from '../editor';
 import { cutOrderGroupOverride } from '../lbrn';
 import { fireLockMessage } from '../fire';
@@ -96,6 +96,14 @@ export function setStartFrom(v: StartFrom) {
 
 /** Arbeitsfläche an das Bett des gewählten Geräts anpassen */
 export function applyBed(ed: Editor) {
+  // Rulers, grid and position fields count from the controller origin (#681)
+  const [fx, fy] = originFlip(device);
+  if (fx !== ed.displayFlip[0] || fy !== ed.displayFlip[1]) {
+    ed.displayFlip = [fx, fy];
+    ed.emit('view');
+    // The position fields show the selection in the new orientation
+    ed.emit('sel');
+  }
   if (ed.doc.bed.w === device.bedW && ed.doc.bed.h === device.bedH) return;
   ed.doc.bed.w = device.bedW;
   ed.doc.bed.h = device.bedH;

@@ -316,8 +316,9 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
     } };
   });
   register('geometry', t('Bezugspunkt'), () => !!ed.selBounds(), () => {
-    const fx = numInput('num', plain(['x'], (v) => ed.setSelBox({ x: v }, ax, ay, lock)), t('X-Position (mm)'), formula('x'), LEN);
-    const fy = numInput('num', plain(['y'], (v) => ed.setSelBox({ y: ed.doc.bed.h - v }, ax, ay, lock)), t('Y-Position (mm, Ursprung unten links)'), formula('y'), LEN);
+    // Shown and typed positions count from the controller origin (#681): toDisplay turns them back as well
+    const fx = numInput('num', plain(['x'], (v) => ed.setSelBox({ x: ed.toDisplay({ x: v, y: 0 }).x }, ax, ay, lock)), t('X-Position (mm, vom Nullpunkt der Steuerung)'), formula('x'), LEN);
+    const fy = numInput('num', plain(['y'], (v) => ed.setSelBox({ y: ed.toDisplay({ x: 0, y: v }).y }, ax, ay, lock)), t('Y-Position (mm, vom Nullpunkt der Steuerung)'), formula('y'), LEN);
     const fw = numInput('num', plain(['w', 'h'], (v) => ed.setSelBox({ w: v }, ax, ay, lock)), t('Breite (mm)'), formula('w'), LEN);
     const fh = numInput('num', plain(['w', 'h'], (v) => ed.setSelBox({ h: v }, ax, ay, lock)), t('Höhe (mm)'), formula('h'), LEN);
     const fwp = numInput('small', (v) => { const b = ed.selBounds(); if (b) ed.setSelBox({ w: b.w * v / 100 }, ax, ay, lock); }, t('Breite in %'));
@@ -356,7 +357,8 @@ export function createEditorToolbarControls(ed: Editor, refresh: () => void): {
         button.classList.toggle('on', on); button.setAttribute('aria-pressed', String(on));
       });
       if (b) {
-        bindField(fx, 'x', fmtLen(b.x + ax * b.w)); bindField(fy, 'y', fmtLen(ed.doc.bed.h - (b.y + ay * b.h)));
+        const at = ed.toDisplay({ x: b.x + ax * b.w, y: b.y + ay * b.h });
+        bindField(fx, 'x', fmtLen(at.x)); bindField(fy, 'y', fmtLen(at.y));
         bindField(fw, 'w', fmtLen(b.w)); bindField(fh, 'h', fmtLen(b.h));
         setVal(fwp, '100'); setVal(fhp, '100'); bindField(fr, 'rot', f2(currentRot()));
       } else [fx, fy, fw, fh, fwp, fhp, fr].forEach((f) => setVal(f, ''));
