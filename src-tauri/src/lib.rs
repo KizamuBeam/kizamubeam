@@ -10,6 +10,7 @@ mod packs;
 mod plugin_net;
 mod remote;
 mod spell;
+mod startup;
 mod sync;
 mod templates;
 mod updater;
@@ -713,6 +714,8 @@ pub(crate) fn decode_base64(s: &str) -> Option<Vec<u8>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Has to be the first plugin: a second start hands over its files and ends before anything else runs
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| startup::second_launch(app, args, cwd)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::default().build())
@@ -728,6 +731,7 @@ pub fn run() {
         .manage(remote::Remote::default())
         .manage(discover::Discovery::default())
         .manage(updater::Pending::default())
+        .manage(startup::StartupFiles::from_env())
         .manage(std::sync::Arc::new(native::Native::default()))
         .setup(|app| {
             use tauri::Manager;
@@ -767,6 +771,7 @@ pub fn run() {
             project_read_file,
             project_roots,
             project_places,
+            startup::startup_files,
             pick_file,
             pick_files,
             read_file,

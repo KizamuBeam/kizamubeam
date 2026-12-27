@@ -15,11 +15,12 @@ import { buildDxf, dpiScale, ExportItem, ExportOp, LayerInfo, limitImageDpi } fr
 import { FallbackResolver, importPdfPages, isPdf } from './pdfimport';
 import { importRuida, isRuidaFile } from './ruida';
 import { importRld, isRld } from './rld';
-import { applyDocJobSettings, device } from './laser';
+import { applyDocJobSettings, applyNewDocDefaults, device } from './laser';
 import { dirOf, resolveStartDir } from './fileDirs';
 import { t, tn } from './i18n';
 import { keepProjectPath, tabNameFromPath, type ProjectTab } from './editor/tabs';
 import { installNativeFileDrop, installDomFileDrop, dispatchNativeFiles } from './nativeFileDrop';
+import { startupFileOpener } from './startupFiles';
 
 const isTauri = () => '__TAURI_INTERNALS__' in window;
 
@@ -217,6 +218,33 @@ export async function applyProjectText(ed: Editor, text: string, name: string, f
   applyDocJobSettings(ed);
   // Fehlende Schriften von Google Fonts nachladen (mit Rückfrage)
   void import('./fontManager').then((m) => m.checkProjectFonts(ed));
+}
+
+/** Open the files the app was started with, now and on every further launch (desktop only), see startupFiles.ts */
+export async function openFilesFromStart(ed: Editor) {
+  if (!isTauri()) return;
+  const { invoke } = await import('@tauri-apps/api/core');
+  const { listen } = await import('@tauri-apps/api/event');
+  const open = startupFileOpener({
+    take: () => invoke<string[]>('startup_files'),
+    isProject: isProjectName,
+    openProject: async (path) => {
+      const f = await invoke<{ path: string; text: string }>('project_read_file', { path, full: true });
+      await applyProjectText(ed, f.text, f.path, f.path);
+      noteOpenedDir(f.path);
+    },
+    importFile: async (path) => {
+      const bytes = new Uint8Array(await invoke<ArrayBuffer>('read_file', { path }));
+      if (!ed.tabIsBlank()) {
+        ed.newTab();
+        applyNewDocDefaults();
+      }
+      await importBytes(ed, path.split(/[\\/]/).pop() ?? path, bytes);
+    },
+    error: (_path, e) => alert(t('Datei konnte nicht geöffnet werden: {message}', { message: e instanceof Error ? e.message : String(e) })),
+  });
+  await listen('startup-files', () => void open());
+  await open();
 }
 
 /** Projektdatei in einem neuen Tab öffnen (oder im aktiven, wenn er leer ist); LightBurn-Projekte werden übersetzt */
