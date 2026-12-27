@@ -76,7 +76,7 @@ export function buildStatus(ed: Editor) {
     remoteHostStatus(ed),
   );
   const refresh = () => {
-    const m = ed.toMachine(ed.cursor);
+    const m = ed.toDisplay(ed.cursor);
     const u = unitLabel();
     coords.textContent = `x ${fmtLen(m.x)}  y ${fmtLen(m.y)} ${u}`;
     const b = ed.selBounds();

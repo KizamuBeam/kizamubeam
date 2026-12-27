@@ -1688,8 +1688,6 @@
   "Vorschau mit Zeitschätzung": "带时间估算的预览",
   "Palette": "调色板",
   "Farbe anklicken = Auswahl diesem Layer zuordnen": "点击颜色 = 将所选内容指定到此图层",
-  "X-Position (mm)": "X 位置 (mm)",
-  "Y-Position (mm, Ursprung unten links)": "Y 位置（mm，原点在左下角）",
   "Breite in %": "宽度 (%)",
   "Höhe in %": "高度 (%)",
   "Drehung in Grad (gegen den Uhrzeigersinn)": "旋转角度（度，逆时针）",
@@ -6803,5 +6801,7 @@
   "Oder: Nullpunkt der Steuerung umstellen": "或者：更改控制器原点",
   "Soll die Steuerung so bleiben, etwa weil sie auch mit anderer Software läuft, liegt ihr Nullpunkt in einer anderen Ecke. Dann stattdessen diese Ecke in KizamuBeam einstellen: {corner}.": "如果控制器要保持现状（例如它还配合其他软件使用），它的原点就在另一个角。此时请改为在 KizamuBeam 中设置该角：{corner}。",
   "Nullpunkt: {corner}": "原点：{corner}",
-  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”：控制器原点位于{corner}，已从 LightBurn 导入。首次作业前请检查移动方向。"
+  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”：控制器原点位于{corner}，已从 LightBurn 导入。首次作业前请检查移动方向。",
+  "X-Position (mm, vom Nullpunkt der Steuerung)": "X 位置（mm，从控制器原点起算）",
+  "Y-Position (mm, vom Nullpunkt der Steuerung)": "Y 位置（mm，从控制器原点起算）"
 }

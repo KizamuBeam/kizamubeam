@@ -135,9 +135,12 @@ export function openCircularArrayDialog(ed: Editor) {
   }
   const st = { ...circState };
   // Mittelpunkt in Maschinenkoordinaten (y nach oben); Vorgabe: unterhalb der Auswahl
-  const bedH = ed.doc.bed.h;
-  const c = { x: b.x + b.w / 2, y: bedH - (b.y + b.h / 2) - Math.max(20, 1.5 * Math.max(b.w, b.h)) };
-  const opts = (): CircularOptions => ({ count: st.count, span: st.span, ccw: st.ccw, rotate: st.rotate, cx: c.x, cy: bedH - c.y });
+  // The centre fields count from the controller origin like the rulers (#681); toDisplay also turns them back
+  const c = ed.toDisplay({ x: b.x + b.w / 2, y: b.y + b.h / 2 + Math.max(20, 1.5 * Math.max(b.w, b.h)) });
+  const opts = (): CircularOptions => {
+    const w = ed.toDisplay(c);
+    return { count: st.count, span: st.span, ccw: st.ccw, rotate: st.rotate, cx: w.x, cy: w.y };
+  };
   const body = [
     h('label', { for: 'circ-count' }, t('Anzahl (mit Original)')), numField('circ-count', st.count, (v) => (st.count = Math.max(1, Math.round(v)))),
     h('label', { for: 'circ-cx' }, t('Mittelpunkt X (mm)')), numField('circ-cx', c.x, (v) => (c.x = v)),

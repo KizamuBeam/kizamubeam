@@ -2154,7 +2154,7 @@ dependencies = [
 
 [[package]]
 name = "kizamubeam"
-version = "2.9.40"
+version = "2.9.41"
 dependencies = [
  "dirs",
  "fontdb",
@@ -2182,7 +2182,7 @@ dependencies = [
 
 [[package]]
 name = "kizamubeam-core"
-version = "2.9.40"
+version = "2.9.41"
 dependencies = [
  "rayon",
  "serde",
@@ -2191,7 +2191,7 @@ dependencies = [
 
 [[package]]
 name = "kizamubeam-link"
-version = "2.9.40"
+version = "2.9.41"
 dependencies = [
  "if-addrs",
  "kizamubeam-core",

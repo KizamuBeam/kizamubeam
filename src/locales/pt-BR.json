@@ -1692,8 +1692,6 @@
   "Vorschau mit Zeitschätzung": "Prévia com estimativa de tempo",
   "Palette": "Paleta",
   "Farbe anklicken = Auswahl diesem Layer zuordnen": "Clicar em uma cor = atribuir a seleção a este layer",
-  "X-Position (mm)": "Posição X (mm)",
-  "Y-Position (mm, Ursprung unten links)": "Posição Y (mm, origem embaixo à esquerda)",
   "Breite in %": "Largura em %",
   "Höhe in %": "Altura em %",
   "Drehung in Grad (gegen den Uhrzeigersinn)": "Rotação em graus (anti-horário)",
@@ -6803,5 +6801,7 @@
   "Oder: Nullpunkt der Steuerung umstellen": "Ou: mudar a origem do controlador",
   "Soll die Steuerung so bleiben, etwa weil sie auch mit anderer Software läuft, liegt ihr Nullpunkt in einer anderen Ecke. Dann stattdessen diese Ecke in KizamuBeam einstellen: {corner}.": "Se o controlador deve ficar como está, por exemplo porque também funciona com outro software, a origem dele está em outro canto. Então ajuste esse canto no KizamuBeam: {corner}.",
   "Nullpunkt: {corner}": "Origem: {corner}",
-  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”: a origem do controlador está {corner}, trazida do LightBurn. Verifique as direções de movimento antes do primeiro trabalho."
+  "„{name}“: Der Nullpunkt der Steuerung liegt {corner}, das wurde aus LightBurn übernommen. Bitte Fahrtrichtungen vor dem ersten Job prüfen.": "“{name}”: a origem do controlador está {corner}, trazida do LightBurn. Verifique as direções de movimento antes do primeiro trabalho.",
+  "X-Position (mm, vom Nullpunkt der Steuerung)": "Posição X (mm, a partir da origem do controlador)",
+  "Y-Position (mm, vom Nullpunkt der Steuerung)": "Posição Y (mm, a partir da origem do controlador)"
 }

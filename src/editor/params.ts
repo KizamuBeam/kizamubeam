@@ -302,8 +302,10 @@ export class EditorParams {
     if (x !== undefined || y !== undefined) {
       const bx = boundsOf([o]);
       if (bx) {
-        const tx = x !== undefined ? x - (bx.x + ax * bx.w) : 0;
-        const ty = y !== undefined ? this.doc.bed.h - y - (bx.y + ay * bx.h) : 0;
+        // Bound X/Y count from the controller origin like the position fields (#681)
+        const at = this.toDisplay({ x: x ?? 0, y: y ?? 0 });
+        const tx = x !== undefined ? at.x - (bx.x + ax * bx.w) : 0;
+        const ty = y !== undefined ? at.y - (bx.y + ay * bx.h) : 0;
         if (Math.abs(tx) > 1e-9 || Math.abs(ty) > 1e-9) o.m = mul(translate(tx, ty), o.m);
       }
     }
