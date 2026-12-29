@@ -1,0 +1,22 @@
+{
+  "id": "creality.falcon-a1",
+  "vendor": "Creality",
+  "name": "Creality Falcon A1",
+  "fw": "grbl",
+  "bedW": 381,
+  "bedH": 305,
+  "sMax": 1000,
+  "rapid": 36000,
+  "accel": 1000,
+  "junction": 0.01,
+  "limitSwitches": "yes",
+  "laser": {
+    "type": "diode",
+    "power": 10
+  },
+  "features": ["enclosure"],
+  "source": "Read from a real machine by Walter Senekal (GitHub Discussion #691); 10 W enclosed model per crealityfalcon.com",
+  "sourceUrl": "https://github.com/KizamuBeam/kizamubeam/discussions/691",
+  "measured": true,
+  "checked": "2026-12-28"
+}
